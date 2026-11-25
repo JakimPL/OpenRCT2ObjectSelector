@@ -4,6 +4,7 @@ from typing import Final
 
 GENERAL_SECTION: Final = "general"
 GAME_PATH_KEY: Final = "game_path"
+RCT1_PATH_KEY: Final = "rct1_path"
 
 
 def unquote_value(raw_value: str) -> str:
@@ -23,9 +24,18 @@ def read_general_value(config_file: Path, key: str) -> str | None:
     return unquote_value(parser.get(GENERAL_SECTION, key))
 
 
-def read_game_path(config_file: Path) -> Path | None:
-    """Returns the RCT2 directory OpenRCT2 was set up with."""
-    value = read_general_value(config_file, GAME_PATH_KEY)
+def read_path(config_file: Path, key: str) -> Path | None:
+    value = read_general_value(config_file, key)
     if not value:
         return None
     return Path(value)
+
+
+def read_game_path(config_file: Path) -> Path | None:
+    """Returns the RCT2 directory OpenRCT2 was set up with."""
+    return read_path(config_file, GAME_PATH_KEY)
+
+
+def read_rct1_path(config_file: Path) -> Path | None:
+    """Returns the optional RCT1 directory, whose images some JSON objects reuse."""
+    return read_path(config_file, RCT1_PATH_KEY)

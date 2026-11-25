@@ -10,3 +10,42 @@ class SelectorError(Exception):
 class GamePathMissingError(SelectorError):
     def __init__(self, config_file: Path) -> None:
         super().__init__(messages.GAME_PATH_MISSING.format(config_file=config_file))
+
+
+class ObjectFormatError(SelectorError):
+    """Raised when an object or image file holds data the readers can't decode."""
+
+
+class TruncatedDataError(ObjectFormatError):
+    def __init__(self, *, position: int, requested: int, available: int) -> None:
+        super().__init__(messages.TRUNCATED_DATA.format(position=position, requested=requested, available=available))
+
+
+class UnknownEncodingError(ObjectFormatError):
+    def __init__(self, encoding: int) -> None:
+        super().__init__(messages.UNKNOWN_ENCODING.format(encoding=encoding))
+
+
+class CorruptChunkError(ObjectFormatError):
+    def __init__(self, position: int) -> None:
+        super().__init__(messages.CORRUPT_CHUNK.format(position=position))
+
+
+class ImageReferenceError(ObjectFormatError):
+    def __init__(self, reference: str) -> None:
+        super().__init__(messages.BAD_IMAGE_REFERENCE.format(reference=reference))
+
+
+class MissingImageSourceError(ObjectFormatError):
+    def __init__(self, reference: str) -> None:
+        super().__init__(messages.MISSING_IMAGE_SOURCE.format(reference=reference))
+
+
+class UnknownObjectTypeError(ObjectFormatError):
+    def __init__(self, type_code: int) -> None:
+        super().__init__(messages.UNKNOWN_OBJECT_TYPE.format(type_code=type_code))
+
+
+class UnsupportedObjectError(ObjectFormatError):
+    def __init__(self, object_type: str) -> None:
+        super().__init__(messages.UNSUPPORTED_OBJECT.format(object_type=object_type))

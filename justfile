@@ -22,6 +22,10 @@ test:
     uv run pytest -n auto
 
 [group("quality")]
+test-integration:
+    uv run pytest -m integration
+
+[group("quality")]
 coverage:
     uv run pytest --cov --cov-report=term-missing
 

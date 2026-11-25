@@ -3,8 +3,8 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from objectselector.errors import GamePathMissingError
-from objectselector.paths import CacheLayout, OpenRCT2Layout, RCT2Layout
-from objectselector.settings.config_file import read_game_path
+from objectselector.paths import CacheLayout, OpenRCT2Layout, RCT1Layout, RCT2Layout
+from objectselector.settings.config_file import read_game_path, read_rct1_path
 
 
 class Settings(BaseModel):
@@ -14,6 +14,7 @@ class Settings(BaseModel):
 
     openrct2: OpenRCT2Layout
     rct2: RCT2Layout
+    rct1: RCT1Layout | None
     cache: CacheLayout
 
 
@@ -23,8 +24,10 @@ def discover_settings(*, user_directory: Path, install_directory: Path, cache_di
     game_path = read_game_path(openrct2.config_file)
     if game_path is None:
         raise GamePathMissingError(openrct2.config_file)
+    rct1_path = read_rct1_path(openrct2.config_file)
     return Settings(
         openrct2=openrct2,
         rct2=RCT2Layout(game_directory=game_path),
+        rct1=RCT1Layout(game_directory=rct1_path) if rct1_path is not None else None,
         cache=CacheLayout(cache_directory=cache_directory),
     )

@@ -57,6 +57,34 @@ class RCT2Layout(BaseModel):
         return self.game_directory / "Data" / "g1.dat"
 
 
+class RCT1Layout(BaseModel):
+    """File layout of an original RollerCoaster Tycoon installation, used for its CSG scenery images."""
+
+    model_config = ConfigDict(frozen=True)
+
+    game_directory: Path
+
+    @property
+    def csg_index_candidates(self) -> tuple[Path, ...]:
+        return (
+            self.game_directory / "Data" / "CSG1I.DAT",
+            self.game_directory / "RCTdeluxe_install" / "Data" / "CSG1I.DAT",
+        )
+
+    @property
+    def csg_data_candidates(self) -> tuple[Path, ...]:
+        return (self.game_directory / "Data" / "CSG1.DAT", self.game_directory / "Data" / "CSG1.1")
+
+    @property
+    def csg_files(self) -> tuple[Path, Path] | None:
+        """The CSG header and data files, or ``None`` when either is missing."""
+        index_file = next((path for path in self.csg_index_candidates if path.is_file()), None)
+        data_file = next((path for path in self.csg_data_candidates if path.is_file()), None)
+        if index_file is None or data_file is None:
+            return None
+        return index_file, data_file
+
+
 class CacheLayout(BaseModel):
     """Files the selector keeps between runs: the catalog database and rendered thumbnails."""
 

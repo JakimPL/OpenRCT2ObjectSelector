@@ -17,3 +17,13 @@ RCT2 folder:          {game_directory}
 Landscapes:           {landscape_directory}
 Quarantine:           {quarantine_directory}
 Selector cache:       {cache_directory}"""
+
+TRUNCATED_DATA: Final = (
+    "The file ends too early: needed {requested} bytes at position {position}, but only {available} are left."
+)
+UNKNOWN_ENCODING: Final = "The object uses an unknown compression type ({encoding})."
+CORRUPT_CHUNK: Final = "The object data is damaged near position {position}."
+BAD_IMAGE_REFERENCE: Final = "The image reference '{reference}' isn't in a format the selector understands."
+MISSING_IMAGE_SOURCE: Final = "The image source for '{reference}' couldn't be found."
+UNKNOWN_OBJECT_TYPE: Final = "The object has an unknown type number ({type_code})."
+UNSUPPORTED_OBJECT: Final = "OpenRCT2 doesn't load objects of this kind from old-style files ({object_type})."
