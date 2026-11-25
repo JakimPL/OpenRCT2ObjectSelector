@@ -2,12 +2,15 @@ import type {
   Decision,
   ExportResult,
   ObjectCard,
+  ObjectDecisionResult,
   ObjectDetail,
   ObjectQuery,
   Page,
   Selection,
   Summary,
   ThemeCard,
+  ThemeDecision,
+  ThemeDecisionResult,
   ThemeDetail,
   ThemeQuery,
 } from "./types";
@@ -53,15 +56,20 @@ export const api = {
     request<Page<ObjectCard>>(`${base(selection)}/objects?${queryString({ ...query, offset, limit })}`),
   object: (selection: number, key: string) => request<ObjectDetail>(`${base(selection)}/objects/${encodeKey(key)}`),
   decideObject: (selection: number, key: string, decision: Decision | null, allColors: boolean) =>
-    request<ObjectDetail>(`${base(selection)}/objects/${encodeKey(key)}/decision`, {
+    request<ObjectDecisionResult>(`${base(selection)}/objects/${encodeKey(key)}/decision`, {
       method: "PUT",
       body: JSON.stringify({ decision, all_colors: allColors }),
     }),
   themes: (selection: number, query: ThemeQuery, offset: number, limit: number) =>
     request<Page<ThemeCard>>(`${base(selection)}/themes?${queryString({ ...query, offset, limit })}`),
   theme: (selection: number, key: string) => request<ThemeDetail>(`${base(selection)}/themes/${encodeKey(key)}`),
-  decideTheme: (selection: number, key: string, decision: Decision | null) =>
-    request<ThemeCard>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {
+  restoreObjects: (selection: number, decisions: Record<string, Decision | null>) =>
+    request<{ previous: Record<string, Decision | null> }>(`${base(selection)}/objects/decisions`, {
+      method: "PUT",
+      body: JSON.stringify({ decisions }),
+    }),
+  decideTheme: (selection: number, key: string, decision: ThemeDecision | null) =>
+    request<ThemeDecisionResult>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {
       method: "PUT",
       body: JSON.stringify({ decision }),
     }),

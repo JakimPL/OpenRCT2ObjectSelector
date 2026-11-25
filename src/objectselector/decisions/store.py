@@ -1,10 +1,9 @@
 import sqlite3
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
-from objectselector.decisions.model import Decision, Selection
-from objectselector.errors import SelectionExistsError, UnknownSelectionError
+from objectselector.decisions.model import THEME_DECISIONS, Decision, Selection
+from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
 
 SCHEMA: Final = """
 CREATE TABLE IF NOT EXISTS selections (
@@ -91,11 +90,13 @@ class DecisionStore:
     def theme_decisions(self, selection: int) -> dict[str, Decision]:
         return self.decisions(THEME_TABLE, selection)
 
-    def write(self, table: str, selection: int, keys: Iterable[str], decision: Decision | None) -> None:
-        """Sets or clears (``None``) the decision for each key."""
+    def apply(self, table: str, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
+        """Sets or clears (``None``) decisions in one transaction and returns what they were before, for undo."""
         self.selection(selection)
+        current = self.decisions(table, selection)
+        previous = {key: current.get(key) for key in changes}
         with self.connection:
-            for key in keys:
+            for key, decision in changes.items():
                 if decision is None:
                     self.connection.execute(f"DELETE FROM {table} WHERE selection = ? AND key = ?", (selection, key))
                 else:
@@ -103,9 +104,12 @@ class DecisionStore:
                         f"INSERT OR REPLACE INTO {table} (selection, key, decision) VALUES (?, ?, ?)",
                         (selection, key, decision.value),
                     )
+        return previous
 
-    def set_objects(self, selection: int, keys: Iterable[str], decision: Decision | None) -> None:
-        self.write(OBJECT_TABLE, selection, keys, decision)
+    def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
+        return self.apply(OBJECT_TABLE, selection, changes)
 
-    def set_theme(self, selection: int, key: str, decision: Decision | None) -> None:
-        self.write(THEME_TABLE, selection, [key], decision)
+    def set_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
+        if decision is not None and decision not in THEME_DECISIONS:
+            raise InvalidThemeDecisionError(decision)
+        return self.apply(THEME_TABLE, selection, {key: decision})[key]

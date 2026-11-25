@@ -3,7 +3,7 @@
   import { app } from "../../lib/app.svelte";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
-  import type { Decision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
+  import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
   import { visible } from "../../lib/visible";
   import Icon from "../Icon.svelte";
   import ThemePanel from "./ThemePanel.svelte";
@@ -45,7 +45,7 @@
     if (openKey === null && themes.items[0]) openKey = themes.items[0].key;
   });
 
-  async function decide(theme: ThemeCard, decision: Decision): Promise<void> {
+  async function decide(theme: ThemeCard, decision: ThemeDecision): Promise<void> {
     await app.guard(async () => {
       await api.decideTheme(selection, theme.key, theme.decision === decision ? null : decision);
       app.changed();

@@ -2,7 +2,7 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import type { Decision, ObjectCard, ThemeDetail } from "../../lib/types";
+  import type { ThemeDecision, ObjectCard, ThemeDetail } from "../../lib/types";
   import Sprite from "../Sprite.svelte";
   import { cycle, ringClass } from "../objects/decisions";
 
@@ -22,7 +22,7 @@
     });
   });
 
-  async function decideTheme(decision: Decision): Promise<void> {
+  async function decideTheme(decision: ThemeDecision): Promise<void> {
     if (detail === null) return;
     const current = detail.theme.decision;
     await app.guard(async () => {

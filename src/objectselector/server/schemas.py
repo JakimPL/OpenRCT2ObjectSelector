@@ -61,6 +61,18 @@ class ObjectDecisionBody(Schema):
     all_colors: bool
 
 
+class DecisionsBody(Schema):
+    """Several object decisions at once, as an undo writes them back; ``None`` means follow themes."""
+
+    decisions: dict[str, Decision | None]
+
+
+class DecisionsResult(Schema):
+    """What each changed object's own decision was before, so the change can be undone."""
+
+    previous: dict[str, Decision | None]
+
+
 class Issue(Schema):
     code: IssueCode
     severity: Severity
@@ -134,6 +146,16 @@ class ThemeCard(Schema):
     own_choices: int
     shared_members: int
     members_with_issues: int
+
+
+class ObjectDecisionResult(Schema):
+    detail: ObjectDetail
+    previous: dict[str, Decision | None]
+
+
+class ThemeDecisionResult(Schema):
+    theme: ThemeCard
+    previous: Decision | None
 
 
 class ThemeDetail(Schema):

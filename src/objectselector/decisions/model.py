@@ -1,13 +1,22 @@
 from enum import StrEnum
+from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
 
 class Decision(StrEnum):
-    """A choice the user made for one object or one theme."""
+    """A choice the user made for one object or one theme.
+
+    ``UNDECIDED`` is an object's explicit "decide later": it overrides its themes the way keep and reject do.
+    Themes take only keep and reject.
+    """
 
     KEEP = "keep"
     REJECT = "reject"
+    UNDECIDED = "undecided"
+
+
+THEME_DECISIONS: Final = frozenset({Decision.KEEP, Decision.REJECT})
 
 
 class State(StrEnum):

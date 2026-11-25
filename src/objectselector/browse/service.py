@@ -48,17 +48,20 @@ class EditorService:
             raise UnknownObjectError(key)
         return theme
 
-    def decide_objects(self, selection: int, keys: list[str], decision: Decision | None) -> None:
-        for key in keys:
+    def decide_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
+        """Writes object decisions and returns the previous ones, so the editor can undo them."""
+        for key in changes:
             self.object(key)
-        self.decisions.set_objects(selection, keys, decision)
+        previous = self.decisions.set_objects(selection, changes)
         self.cached.pop(selection, None)
+        return previous
 
-    def decide_theme(self, selection: int, key: str, decision: Decision | None) -> None:
-        """Changes only the theme's own decision; objects with their own choice keep it."""
+    def decide_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
+        """Changes only the theme's own decision; objects with their own choice keep it. Returns the previous one."""
         self.theme(key)
-        self.decisions.set_theme(selection, key, decision)
+        previous = self.decisions.set_theme(selection, key, decision)
         self.cached.pop(selection, None)
+        return previous
 
     def templates(self) -> list[Path]:
         directory = self.openrct2.landscape_directory

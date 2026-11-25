@@ -4,7 +4,7 @@ import pytest
 
 from objectselector.decisions.model import Decision
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import SelectionExistsError, UnknownSelectionError
+from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
 
 
 @pytest.fixture
@@ -30,15 +30,23 @@ class TestSelectionScenario:
 
     def test_object_and_theme_decisions_are_kept_apart(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
-        store.set_objects(selection, ["a", "b"], Decision.KEEP)
-        store.set_theme(selection, "theme", Decision.REJECT)
-        store.set_objects(selection, ["b"], None)
-        assert store.object_decisions(selection) == {"a": Decision.KEEP}
+        assert store.set_objects(selection, {"a": Decision.KEEP, "b": Decision.UNDECIDED}) == {"a": None, "b": None}
+        assert store.set_theme(selection, "theme", Decision.REJECT) is None
+        assert store.set_objects(selection, {"b": None, "a": Decision.REJECT}) == {
+            "b": Decision.UNDECIDED,
+            "a": Decision.KEEP,
+        }
+        assert store.object_decisions(selection) == {"a": Decision.REJECT}
         assert store.theme_decisions(selection) == {"theme": Decision.REJECT}
+
+    def test_themes_take_only_keep_and_reject(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        with pytest.raises(InvalidThemeDecisionError):
+            store.set_theme(selection, "theme", Decision.UNDECIDED)
 
     def test_deleting_a_selection_drops_its_decisions(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
-        store.set_objects(selection, ["a"], Decision.KEEP)
+        store.set_objects(selection, {"a": Decision.KEEP})
         store.delete(selection)
         again = store.create("Park").identifier
         assert store.object_decisions(again) == {}

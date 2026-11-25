@@ -1,8 +1,13 @@
 import type { Decision, ObjectCard } from "../../lib/types";
 
-const NEXT: Record<"none" | Decision, Decision | null> = { none: "keep", keep: "reject", reject: null };
+const NEXT: Record<"none" | Decision, Decision | null> = {
+  none: "keep",
+  keep: "reject",
+  reject: "undecided",
+  undecided: null,
+};
 
-/** Follow themes → keep → reject → follow themes. */
+/** Follow themes → keep → reject → decide later → follow themes. */
 export function cycle(own: Decision | null): Decision | null {
   return NEXT[own ?? "none"];
 }

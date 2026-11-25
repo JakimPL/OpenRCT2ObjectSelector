@@ -64,8 +64,12 @@ class TestEditorScenario:
         client.put(
             f"/api/selections/1/objects/{path_key(FENCE)}/decision", json={"decision": "reject", "all_colors": False}
         )
-        decided = client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"}).json()
+        result = client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"}).json()
+        decided = result["theme"]
         assert (decided["decision"], decided["kept_members"], decided["own_choices"]) == ("keep", 1, 1)
+        assert result["previous"] is None
+        later = {"decision": "undecided"}
+        assert client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json=later).status_code == 422
         detail = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()
         states = {member["key"]: (member["state"], member["origin"]) for member in detail["members"]}
         assert states == {TREE: ("keep", "theme"), FENCE: ("reject", "own")}
@@ -81,8 +85,20 @@ class TestEditorScenario:
         cleared = client.put(
             f"/api/selections/1/objects/{path_key(TREE)}/decision", json={"decision": None, "all_colors": True}
         ).json()
-        assert cleared["state"] == "undecided"
+        assert cleared["detail"]["state"] == "undecided"
+        assert cleared["previous"] == {TREE: None}
         assert client.get(f"/api/selections/1/objects/{path_key('json:missing')}").status_code == 404
+
+    def test_decisions_can_be_undone(self, client: TestClient) -> None:
+        url = f"/api/selections/1/objects/{path_key(TREE)}/decision"
+        client.put(url, json={"decision": "keep", "all_colors": False})
+        changed = client.put(url, json={"decision": "undecided", "all_colors": False}).json()
+        assert changed["detail"]["origin"] == "own" and changed["detail"]["state"] == "undecided"
+        undone = client.put("/api/selections/1/objects/decisions", json={"decisions": changed["previous"]}).json()
+        assert undone["previous"] == {TREE: "undecided"}
+        assert client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()["own"] == "keep"
+        missing = {"decisions": {"json:missing": "keep"}}
+        assert client.put("/api/selections/1/objects/decisions", json=missing).status_code == 404
 
     def test_images(self, client: TestClient) -> None:
         detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { text, typeNames } from "../../lib/messages";
-  import type { Decision, ObjectType, ThemeCard } from "../../lib/types";
+  import type { ThemeDecision, ObjectType, ThemeCard } from "../../lib/types";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
 
@@ -8,7 +8,7 @@
     theme: ThemeCard;
     open: boolean;
     onOpen: () => void;
-    onDecide: (decision: Decision) => void;
+    onDecide: (decision: ThemeDecision) => void;
   }
 
   let { theme, open, onOpen, onDecide }: Props = $props();

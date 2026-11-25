@@ -21,7 +21,8 @@ export type ObjectType =
   | "peep_animations"
   | "climate";
 
-export type Decision = "keep" | "reject";
+export type Decision = "keep" | "reject" | "undecided";
+export type ThemeDecision = "keep" | "reject";
 export type State = "keep" | "reject" | "undecided";
 export type Origin = "own" | "theme" | "none";
 export type Severity = "critical" | "major" | "minor" | "note";
@@ -79,7 +80,7 @@ export interface FileItem {
 export interface ThemeLink {
   key: string;
   name: string;
-  decision: Decision | null;
+  decision: ThemeDecision | null;
 }
 
 export interface Issue {
@@ -113,11 +114,21 @@ export interface ThemeCard {
   members: number;
   type_counts: Partial<Record<ObjectType, number>>;
   preview: string[];
-  decision: Decision | null;
+  decision: ThemeDecision | null;
   kept_members: number;
   own_choices: number;
   shared_members: number;
   members_with_issues: number;
+}
+
+export interface ObjectDecisionResult {
+  detail: ObjectDetail;
+  previous: Record<string, Decision | null>;
+}
+
+export interface ThemeDecisionResult {
+  theme: ThemeCard;
+  previous: ThemeDecision | null;
 }
 
 export interface ThemeDetail {

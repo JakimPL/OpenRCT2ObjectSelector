@@ -75,6 +75,11 @@ class SelectionExistsError(SelectorError):
         super().__init__(messages.SELECTION_EXISTS.format(name=name))
 
 
+class InvalidThemeDecisionError(SelectorError):
+    def __init__(self, decision: str) -> None:
+        super().__init__(messages.INVALID_THEME_DECISION.format(decision=decision))
+
+
 class UnknownObjectError(SelectorError):
     def __init__(self, key: str) -> None:
         super().__init__(messages.UNKNOWN_OBJECT.format(key=key))

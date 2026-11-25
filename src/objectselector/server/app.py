@@ -12,6 +12,7 @@ from objectselector.browse.service import EditorService
 from objectselector.errors import (
     DestinationExistsError,
     InvalidParkNameError,
+    InvalidThemeDecisionError,
     ObjectLimitError,
     SelectionExistsError,
     SelectorError,
@@ -23,11 +24,14 @@ from objectselector.server import presenters
 from objectselector.server.images import ImageProvider
 from objectselector.server.schemas import (
     DecisionBody,
+    DecisionsBody,
+    DecisionsResult,
     ErrorBody,
     ExportBody,
     ExportResult,
     ObjectCard,
     ObjectDecisionBody,
+    ObjectDecisionResult,
     ObjectDetail,
     ObjectListParameters,
     Page,
@@ -35,6 +39,7 @@ from objectselector.server.schemas import (
     SelectionName,
     Summary,
     ThemeCard,
+    ThemeDecisionResult,
     ThemeDetail,
     ThemeListParameters,
 )
@@ -49,6 +54,7 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     DestinationExistsError: 409,
     ObjectLimitError: 422,
     InvalidParkNameError: 422,
+    InvalidThemeDecisionError: 422,
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
@@ -116,12 +122,17 @@ def objects_router(service: EditorService) -> APIRouter:
         items = [presenters.object_card(service.view, state, key, by_set=parameters.by_set) for key in window]
         return Page[ObjectCard](total=len(keys), offset=parameters.offset, items=items)
 
+    @router.put("/decisions")
+    def decide_objects(selection: int, body: DecisionsBody) -> DecisionsResult:
+        return DecisionsResult(previous=service.decide_objects(selection, body.decisions))
+
     @router.put("/{key:path}/decision")
-    def decide_object(selection: int, key: str, body: ObjectDecisionBody) -> ObjectDetail:
+    def decide_object(selection: int, key: str, body: ObjectDecisionBody) -> ObjectDecisionResult:
         entry = service.object(key)
         keys = service.view.sets[entry.set_key] if body.all_colors else [key]
-        service.decide_objects(selection, keys, body.decision)
-        return presenters.object_detail(service.view, service.state(selection), key)
+        previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision))
+        detail = presenters.object_detail(service.view, service.state(selection), key)
+        return ObjectDecisionResult(detail=detail, previous=previous)
 
     @router.get("/{key:path}")
     def get_object(selection: int, key: str) -> ObjectDetail:
@@ -150,9 +161,11 @@ def themes_router(service: EditorService) -> APIRouter:
         return Page[ThemeCard](total=len(keys), offset=parameters.offset, items=items)
 
     @router.put("/{key:path}/decision")
-    def decide_theme(selection: int, key: str, body: DecisionBody) -> ThemeCard:
-        service.decide_theme(selection, key, body.decision)
-        return presenters.theme_card(service.view, service.state(selection), key)
+    def decide_theme(selection: int, key: str, body: DecisionBody) -> ThemeDecisionResult:
+        previous = service.decide_theme(selection, key, body.decision)
+        return ThemeDecisionResult(
+            theme=presenters.theme_card(service.view, service.state(selection), key), previous=previous
+        )
 
     @router.get("/{key:path}")
     def get_theme(selection: int, key: str) -> ThemeDetail:

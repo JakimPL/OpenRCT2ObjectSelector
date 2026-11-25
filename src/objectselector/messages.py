@@ -71,6 +71,7 @@ ISSUE_NOISY: Final = "The picture looks grainy, like a converted photo."
 ISSUE_NO_NAME: Final = "It has no name."
 UNKNOWN_SELECTION: Final = "There is no selection number {identifier}."
 SELECTION_EXISTS: Final = "A selection called “{name}” already exists."
+INVALID_THEME_DECISION: Final = "A theme can only be kept or rejected, not “{decision}”."
 UNKNOWN_OBJECT: Final = "The selector doesn't know the object or theme “{key}”. Try indexing again."
 DEFAULT_SELECTION_NAME: Final = "My park"
 
