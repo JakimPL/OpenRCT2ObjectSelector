@@ -5,7 +5,7 @@
   import type { Decision, ObjectCard, ObjectDetail } from "../../lib/types";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
-  import { cycle, ringClass } from "./decisions";
+  import { cycle, decisionMessage, ringClass } from "./decisions";
 
   interface Props {
     selection: number;
@@ -26,6 +26,7 @@
     { label: text.followThemes, value: null },
     { label: text.keep, value: "keep" },
     { label: text.reject, value: "reject" },
+    { label: text.later, value: "undecided" },
   ];
 
   $effect(() => {
@@ -40,26 +41,30 @@
 
   let explanation = $derived.by(() => {
     if (detail === null) return "";
-    if (detail.origin === "own") return text.modeOwn;
+    if (detail.origin === "own") return detail.own === "undecided" ? text.modeLater : text.modeOwn;
     if (detail.state === "keep") return text.modeKeptByTheme;
     if (detail.state === "reject") return text.modeRejectedByTheme;
     return text.modeUndecided(detail.themes.length);
   });
 
-  async function setOwn(key: string, decision: Decision | null): Promise<void> {
-    await app.guard(async () => {
-      await api.decideObject(selection, key, decision, false);
-      app.changed();
+  async function setOwn(key: string, name: string, decision: Decision | null): Promise<void> {
+    await app.save(async () => {
+      const result = await api.decideObject(selection, key, decision, false);
+      detail = key === detail?.key ? result.detail : detail;
+      app.notify(decisionMessage(name, decision, 1), async () => {
+        await api.restoreObjects(selection, result.previous);
+      });
     });
+    app.changed();
   }
 
   function decideFocused(decision: Decision | null, allColors: boolean): void {
     if (focusedCard) onDecideFocused(decision, allColors);
-    else if (detail) void setOwn(detail.key, decision);
+    else if (detail) void setOwn(detail.key, detail.name, decision);
   }
 
   function cycleColor(color: ObjectCard): void {
-    void setOwn(color.key, cycle(color.own));
+    void setOwn(color.key, color.name, cycle(color.own));
   }
 </script>
 
@@ -77,6 +82,8 @@
         <button type="button" class="button keep" onclick={() => decideFocused("keep", true)}><kbd>A</kbd>{text.allColors}</button>
       {/if}
       <button type="button" class="button reject" onclick={() => decideFocused("reject", detail?.colors.length !== 1)}><kbd>R</kbd>{text.reject}</button>
+      <button type="button" class="button quiet" onclick={() => decideFocused("undecided", detail?.colors.length !== 1)}><kbd>L</kbd>{text.later}</button>
+      <button type="button" class="button quiet" onclick={() => decideFocused(null, detail?.colors.length !== 1)}><kbd>F</kbd>{text.followThemes}</button>
       <button type="button" class="button quiet" onclick={onNext}><kbd>→</kbd>{text.next}</button>
     </div>
     <span class="faint">{text.keysHint}</span>
@@ -85,7 +92,7 @@
       <h3>{text.decision}</h3>
       <div class="segmented" role="radiogroup" aria-label={text.decision}>
         {#each MODES as mode (mode.label)}
-          <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, mode.value)}>{mode.label}</button>
+          <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, detail.name, mode.value)}>{mode.label}</button>
         {/each}
       </div>
       <span class="faint">{explanation}</span>

@@ -381,3 +381,125 @@ kbd {
   border: 2px solid var(--reject-line) !important;
   opacity: 0.5;
 }
+
+/* Interaction feedback: hover lightens, pressing shrinks slightly, decisions flash their color. */
+.button,
+.chip,
+.filter,
+.segmented button,
+.link,
+.bed,
+.tile {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease,
+    opacity 120ms ease;
+}
+
+.button:hover:not(:disabled) {
+  background-color: #2e333d;
+  border-color: #47505e;
+}
+
+.button.primary:hover:not(:disabled) {
+  background-color: #f6c46a;
+  border-color: #f6c46a;
+}
+
+.button.keep:hover:not(:disabled) {
+  background-color: rgba(47, 107, 77, 0.35);
+}
+
+.button.keep.on:hover:not(:disabled) {
+  background-color: #377b59;
+}
+
+.button.reject:hover:not(:disabled) {
+  background-color: rgba(90, 53, 48, 0.45);
+}
+
+.button.reject.on:hover:not(:disabled) {
+  background-color: #6a3f39;
+}
+
+.button.quiet:hover:not(:disabled) {
+  background-color: var(--raised);
+}
+
+.chip:hover,
+.filter:hover,
+.segmented button:hover {
+  background-color: #2a2f38;
+  color: #ffffff;
+}
+
+.link:hover {
+  color: #ffd28a;
+  text-decoration: underline;
+}
+
+button.bed:hover {
+  background-color: #2f3e33;
+}
+
+.tile:hover {
+  border-color: #47505e;
+}
+
+.button:active:not(:disabled),
+.chip:active,
+.filter:active,
+.segmented button:active,
+button.bed:active {
+  transform: scale(0.96);
+}
+
+@keyframes flash-keep {
+  from {
+    box-shadow: 0 0 0 6px rgba(79, 174, 128, 0.75);
+  }
+}
+
+@keyframes flash-reject {
+  from {
+    box-shadow: 0 0 0 6px rgba(224, 112, 95, 0.75);
+  }
+}
+
+@keyframes flash-neutral {
+  from {
+    box-shadow: 0 0 0 6px rgba(201, 207, 216, 0.6);
+  }
+}
+
+.flash-keep {
+  animation: flash-keep 450ms ease-out;
+}
+
+.flash-reject {
+  animation: flash-reject 450ms ease-out;
+}
+
+.flash-neutral {
+  animation: flash-neutral 450ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .button:active:not(:disabled),
+  .chip:active,
+  .filter:active,
+  .segmented button:active,
+  button.bed:active {
+    transform: none;
+  }
+}

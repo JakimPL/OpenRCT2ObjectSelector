@@ -1,11 +1,12 @@
 <script lang="ts">
   import { api } from "../../lib/api";
-  import { app } from "../../lib/app.svelte";
+  import { app, recall, remember } from "../../lib/app.svelte";
   import { issueLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import type { Decision, IssueCode, ObjectCard, ObjectQuery, ObjectSort, ObjectType, StatusFilter } from "../../lib/types";
   import { visible } from "../../lib/visible";
   import Icon from "../Icon.svelte";
+  import { decisionMessage, flashOf, optimistic, type Flash } from "./decisions";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
@@ -19,10 +20,9 @@
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
   const SORTS: ObjectSort[] = ["name", "theme", "author", "colors", "quality"];
   const SEARCH_DELAY = 250;
+  const FLASH_DURATION = 450;
   const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
-
-  let search = $state("");
-  let query = $state<ObjectQuery>({
+  const DEFAULT_QUERY: ObjectQuery = {
     object_type: "scenery_small",
     text: "",
     by_set: true,
@@ -30,10 +30,15 @@
     theme: "all",
     problem: null,
     sort: "name",
-  });
+  };
+
+  const initialQuery = recall("objects-query", DEFAULT_QUERY);
+  let query = $state<ObjectQuery>(initialQuery);
+  let search = $state(initialQuery.text);
   let focus = $state(0);
   let shownKey = $state<string | null>(null);
-  let filesOpen = $state(false);
+  let filesOpen = $state(recall("files-panel", { open: false }).open);
+  let flashes = $state<Record<string, Flash>>({});
   const objects = new PagedList<ObjectCard>((offset, limit) => api.objects(selection, query, offset, limit));
   let lastSignature = "";
 
@@ -44,8 +49,18 @@
 
   $effect(() => {
     const value = search;
-    const timer = setTimeout(() => (query = { ...query, text: value.trim() }), SEARCH_DELAY);
+    const timer = setTimeout(() => {
+      if (value.trim() !== query.text) query = { ...query, text: value.trim() };
+    }, SEARCH_DELAY);
     return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    remember("objects-query", query);
+  });
+
+  $effect(() => {
+    remember("files-panel", { open: filesOpen });
   });
 
   $effect(() => {
@@ -57,7 +72,13 @@
       focus = 0;
       shownKey = null;
     }
-    void app.guard(() => objects.reload(sameView));
+    const keptKey = sameView ? objects.items[focus]?.key : undefined;
+    void app.guard(async () => {
+      await objects.reload(sameView);
+      const index = keptKey === undefined ? -1 : objects.items.findIndex((item) => item.key === keptKey);
+      if (index >= 0) focus = index;
+      else focus = Math.min(focus, Math.max(0, objects.items.length - 1));
+    });
   });
 
   function setQuery(change: Partial<ObjectQuery>): void {
@@ -67,32 +88,47 @@
   function move(step: number): void {
     shownKey = null;
     focus = Math.max(0, Math.min(objects.items.length - 1, focus + step));
-    document.getElementById(`card-${focus}`)?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`card-${focus}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     if (focus >= objects.items.length - 4) void objects.more();
   }
 
-  /** Records a decision for a card, then moves the outline to the next card in the current order. */
+  function flash(key: string, kind: Flash): void {
+    flashes = { ...flashes, [key]: kind };
+    setTimeout(() => {
+      const { [key]: _, ...rest } = flashes;
+      flashes = rest;
+    }, FLASH_DURATION);
+  }
+
+  /** Shows a decision at once, moves the outline on, then saves it; a failed save puts the card back. */
   async function decide(index: number, decision: Decision | null, allColors: boolean): Promise<void> {
     const card = objects.items[index];
     if (!card) return;
-    await app.guard(async () => {
-      await api.decideObject(selection, card.key, decision, allColors);
-      await objects.reload(true);
-      const stillShown = objects.items.findIndex((item) => item.key === card.key);
-      focus = stillShown >= 0 ? Math.min(stillShown + 1, objects.items.length - 1) : Math.min(index, objects.items.length - 1);
-      shownKey = null;
-      app.changed();
+    objects.patch(card.key, optimistic(decision));
+    flash(card.key, flashOf(decision));
+    if (index === focus && shownKey === null) move(1);
+    const colors = allColors ? card.colors : 1;
+    const saved = await app.save(async () => {
+      const result = await api.decideObject(selection, card.key, decision, allColors);
+      app.notify(decisionMessage(card.name, decision, colors), async () => {
+        await api.restoreObjects(selection, result.previous);
+      });
     });
+    if (!saved) objects.patch(card.key, card);
+    app.changed();
   }
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (TYPING_TARGETS.has(target.tagName) || app.exportOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+    const blocked = app.exportOpen || app.selectionsOpen || event.ctrlKey || event.metaKey || event.altKey;
+    if (TYPING_TARGETS.has(target.tagName) || blocked) return;
     const actions: Record<string, () => void> = {
       k: () => void decide(focus, "keep", false),
       a: () => void decide(focus, "keep", true),
       r: () => void decide(focus, "reject", query.by_set),
-      u: () => void decide(focus, null, query.by_set),
+      l: () => void decide(focus, "undecided", query.by_set),
+      f: () => void decide(focus, null, query.by_set),
+      z: () => void app.undoLast(),
       ArrowRight: () => move(1),
       ArrowLeft: () => move(-1),
     };
@@ -170,6 +206,7 @@
           {card}
           {index}
           focused={index === focus && shownKey === null}
+          flash={flashes[card.key] ?? null}
           onFocus={() => {
             focus = index;
             shownKey = null;

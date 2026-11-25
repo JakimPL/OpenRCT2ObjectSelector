@@ -1,11 +1,12 @@
 <script lang="ts">
   import { api } from "../../lib/api";
-  import { app } from "../../lib/app.svelte";
+  import { app, recall, remember } from "../../lib/app.svelte";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
   import { visible } from "../../lib/visible";
   import Icon from "../Icon.svelte";
+  import { flashOf, themeMessage, type Flash } from "../objects/decisions";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
 
@@ -21,16 +22,31 @@
   const SORTS: ThemeSort[] = ["name", "size"];
   const SEARCH_DELAY = 250;
 
-  let search = $state("");
-  let query = $state<ThemeQuery>({ text: "", source: "all", status: "all", contains: null, sort: "name" });
-  let openKey = $state<string | null>(null);
+  const DEFAULT_QUERY: ThemeQuery = { text: "", source: "all", status: "all", contains: null, sort: "name" };
+  const FLASH_DURATION = 450;
+
+  const initialQuery = recall("themes-query", DEFAULT_QUERY);
+  let query = $state<ThemeQuery>(initialQuery);
+  let search = $state(initialQuery.text);
+  let openKey = $state<string | null>(recall("open-theme", { key: null as string | null }).key);
+  let flashes = $state<Record<string, Flash>>({});
   const themes = new PagedList<ThemeCard>((offset, limit) => api.themes(selection, query, offset, limit));
   let lastSignature = "";
 
   $effect(() => {
     const value = search;
-    const timer = setTimeout(() => (query = { ...query, text: value.trim() }), SEARCH_DELAY);
+    const timer = setTimeout(() => {
+      if (value.trim() !== query.text) query = { ...query, text: value.trim() };
+    }, SEARCH_DELAY);
     return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    remember("themes-query", query);
+  });
+
+  $effect(() => {
+    remember("open-theme", { key: openKey });
   });
 
   $effect(() => {
@@ -45,13 +61,40 @@
     if (openKey === null && themes.items[0]) openKey = themes.items[0].key;
   });
 
+  function flash(key: string, kind: Flash): void {
+    flashes = { ...flashes, [key]: kind };
+    setTimeout(() => {
+      const { [key]: _, ...rest } = flashes;
+      flashes = rest;
+    }, FLASH_DURATION);
+  }
+
+  /** Shows a theme decision at once, then saves it; clicking the active choice clears it. */
   async function decide(theme: ThemeCard, decision: ThemeDecision): Promise<void> {
-    await app.guard(async () => {
-      await api.decideTheme(selection, theme.key, theme.decision === decision ? null : decision);
-      app.changed();
+    const next = theme.decision === decision ? null : decision;
+    themes.patch(theme.key, { decision: next });
+    flash(theme.key, flashOf(next));
+    const saved = await app.save(async () => {
+      const result = await api.decideTheme(selection, theme.key, next);
+      app.notify(themeMessage(theme.name, next), async () => {
+        await api.decideTheme(selection, theme.key, result.previous);
+      });
     });
+    if (!saved) themes.patch(theme.key, theme);
+    app.changed();
+  }
+
+  function onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.exportOpen || app.selectionsOpen) return;
+    if (event.key.toLowerCase() === "z" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      void app.undoLast();
+    }
   }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <div class="layout">
   <aside class="sidebar" aria-label="Filters">
@@ -103,7 +146,7 @@
     </div>
     <div class="grid">
       {#each themes.items as theme (theme.key)}
-        <ThemeTile {theme} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
+        <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
       {/each}
     </div>
     {#if !themes.loading && themes.items.length === 0}

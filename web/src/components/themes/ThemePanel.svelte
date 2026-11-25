@@ -4,7 +4,7 @@
   import { text } from "../../lib/messages";
   import type { ThemeDecision, ObjectCard, ThemeDetail } from "../../lib/types";
   import Sprite from "../Sprite.svelte";
-  import { cycle, ringClass } from "../objects/decisions";
+  import { cycle, decisionMessage, ringClass, themeMessage } from "../objects/decisions";
 
   interface Props {
     selection: number;
@@ -24,18 +24,31 @@
 
   async function decideTheme(decision: ThemeDecision): Promise<void> {
     if (detail === null) return;
-    const current = detail.theme.decision;
-    await app.guard(async () => {
-      await api.decideTheme(selection, themeKey, current === decision ? null : decision);
-      app.changed();
+    const theme = detail.theme;
+    const next = theme.decision === decision ? null : decision;
+    detail = { ...detail, theme: { ...theme, decision: next } };
+    await app.save(async () => {
+      const result = await api.decideTheme(selection, theme.key, next);
+      app.notify(themeMessage(theme.name, next), async () => {
+        await api.decideTheme(selection, theme.key, result.previous);
+      });
     });
+    app.changed();
   }
 
   async function cycleMember(member: ObjectCard): Promise<void> {
-    await app.guard(async () => {
-      await api.decideObject(selection, member.key, cycle(member.own), false);
-      app.changed();
+    const next = cycle(member.own);
+    await app.save(async () => {
+      const result = await api.decideObject(selection, member.key, next, false);
+      if (detail !== null) {
+        const changed = { ...member, own: result.detail.own, state: result.detail.state, origin: result.detail.origin };
+        detail = { ...detail, members: detail.members.map((item) => (item.key === member.key ? changed : item)) };
+      }
+      app.notify(decisionMessage(member.name, next, 1), async () => {
+        await api.restoreObjects(selection, result.previous);
+      });
     });
+    app.changed();
   }
 </script>
 

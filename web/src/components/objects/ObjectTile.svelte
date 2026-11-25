@@ -3,22 +3,28 @@
   import type { ObjectCard } from "../../lib/types";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
-  import { ringClass } from "./decisions";
+  import { ringClass, type Flash } from "./decisions";
 
   interface Props {
     card: ObjectCard;
     index: number;
     focused: boolean;
+    flash: Flash | null;
     onFocus: () => void;
     onKeep: () => void;
     onReject: () => void;
   }
 
-  let { card, index, focused, onFocus, onKeep, onReject }: Props = $props();
+  let { card, index, focused, flash, onFocus, onKeep, onReject }: Props = $props();
   let fromTheme = $derived(card.origin === "theme" && card.state !== "undecided");
 </script>
 
-<article id="card-{index}" class="{ringClass(card)}" class:focused class:dimmed={card.state === "reject" && !focused}>
+<article
+  id="card-{index}"
+  class="tile {ringClass(card)} {flash ? `flash-${flash}` : ''}"
+  class:focused
+  class:dimmed={card.state === "reject" && !focused}
+>
   <button type="button" class="bed picture" aria-label={card.name} onclick={onFocus}>
     <Sprite source={card.thumbnail} width={140} height={112} maximumScale={2} />
   </button>

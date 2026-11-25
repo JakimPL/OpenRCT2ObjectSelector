@@ -3,15 +3,17 @@
   import type { ThemeDecision, ObjectType, ThemeCard } from "../../lib/types";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
+  import type { Flash } from "../objects/decisions";
 
   interface Props {
     theme: ThemeCard;
     open: boolean;
+    flash: Flash | null;
     onOpen: () => void;
     onDecide: (decision: ThemeDecision) => void;
   }
 
-  let { theme, open, onOpen, onDecide }: Props = $props();
+  let { theme, open, flash, onOpen, onDecide }: Props = $props();
 
   let contents = $derived(
     Object.entries(theme.type_counts)
@@ -22,7 +24,12 @@
   );
 </script>
 
-<article class:open class:kept={theme.decision === "keep"} class:rejected={theme.decision === "reject"}>
+<article
+  class="tile {flash ? `flash-${flash}` : ''}"
+  class:open
+  class:kept={theme.decision === "keep"}
+  class:rejected={theme.decision === "reject"}
+>
   <button type="button" class="open-button" onclick={onOpen}>
     <span class="title">
       <span class="icon"><Sprite source={theme.icon} width={36} height={36} maximumScale={1} /></span>

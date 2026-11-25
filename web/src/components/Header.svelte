@@ -54,6 +54,18 @@
     <div class="meter"><div style:width="{Math.round(progress.share * 100)}%"></div></div>
     <span>{progress.label}</span>
   </div>
+  <span class="save" class:failed={app.failure !== null} role="status">
+    {#if app.failure}
+      <Icon name="warning" />{text.saveFailed} {app.failure.message}
+      <button type="button" class="link" onclick={() => void app.failure?.retry()}>{text.retry}</button>
+    {:else if app.pending > 0}
+      <span class="spinner" aria-hidden="true"></span>{text.saving}
+    {:else if app.lastSaved}
+      <Icon name="check" />{text.saved}
+    {:else}
+      {text.autosave}
+    {/if}
+  </span>
   <button type="button" class="button primary" onclick={() => (app.exportOpen = true)}>
     <Icon name="download" />{text.exportLandscape}
   </button>
@@ -93,6 +105,35 @@
     align-items: center;
     gap: 10px;
     flex: 1 1 260px;
+  }
+
+  .save {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .save.failed {
+    color: var(--reject-text);
+    white-space: normal;
+  }
+
+  .spinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 700ms linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .progress .meter {

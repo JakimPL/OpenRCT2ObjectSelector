@@ -5,7 +5,7 @@ export const PAGE_SIZE = 120;
 export type PageLoader<Item> = (offset: number, limit: number) => Promise<Page<Item>>;
 
 /** A growing list fetched page by page; answers to outdated requests are ignored. */
-export class PagedList<Item> {
+export class PagedList<Item extends { key: string }> {
   items = $state<Item[]>([]);
   total = $state(0);
   loading = $state(false);
@@ -15,6 +15,11 @@ export class PagedList<Item> {
 
   get complete(): boolean {
     return this.items.length >= this.total;
+  }
+
+  /** Changes one item in place, so a decision shows before the server answers. */
+  patch(key: string, changes: Partial<Item>): void {
+    this.items = this.items.map((item) => (item.key === key ? { ...item, ...changes } : item));
   }
 
   /** Loads from the start; ``keepLength`` refreshes everything already shown instead of only the first page. */
