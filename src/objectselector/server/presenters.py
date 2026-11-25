@@ -2,15 +2,14 @@ from collections import Counter
 from pathlib import Path
 from typing import Final
 
-from objectselector import messages
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
-from objectselector.catalog.record import ObjectTraits
 from objectselector.decisions.model import State
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import ISSUES, IssueCode
+from objectselector.server.descriptions import describe
 from objectselector.server.schemas import (
     FileItem,
     Issue,
@@ -79,18 +78,6 @@ def object_card(view: CatalogView, state: SelectionState, key: str, *, by_set: b
     )
 
 
-def describe(object_type: ObjectType, traits: ObjectTraits) -> str:
-    parts = [messages.OBJECT_TYPE_NAMES[object_type]]
-    if traits.tile_count is not None and traits.tile_count > 1:
-        parts.append(messages.DESCRIPTION_TILES.format(count=traits.tile_count))
-    if traits.height is not None:
-        parts.append(messages.DESCRIPTION_HEIGHT.format(height=traits.height))
-    colours = sum((traits.has_primary_colour, traits.has_secondary_colour, traits.has_tertiary_colour))
-    if colours:
-        parts.append(messages.DESCRIPTION_RECOLORABLE.format(count=colours))
-    return " · ".join(parts)
-
-
 def display_path(path: str) -> str:
     """Shows a path from the object folder onward, which is the part people recognize."""
     parts = Path(path).parts
@@ -136,7 +123,7 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
         name=entry.name,
         object_type=entry.object_type,
         authors=list(entry.record.authors),
-        description=describe(entry.object_type, entry.record.traits),
+        description=describe(entry.object_type, entry.record),
         views=[
             ViewItem(url=view_url(entry.path, index), role=view.role, number=view.number)
             for index, view in enumerate(entry.record.views)

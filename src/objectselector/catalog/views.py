@@ -3,10 +3,21 @@ from typing import Final
 
 import numpy as np
 
+from objectselector.catalog.record import ObjectView, ViewRole
 from objectselector.graphics.sprite import Sprite
 
 PIXELS_PREFIX: Final = "pixels_"
 OFFSETS_KEY: Final = "offsets"
+
+
+def comparison_sprites(views: tuple[ObjectView, ...], sprites: tuple[Sprite, ...]) -> tuple[Sprite, ...]:
+    """Picks the pictures that tell objects apart when looking for copies and look-alikes.
+
+    Rides are compared by their cars, since many different rides share a preview picture and many copies of
+    one ride come with different ones. Every other object is compared by all its pictures.
+    """
+    cars = tuple(sprite for view, sprite in zip(views, sprites, strict=True) if view.role == ViewRole.CAR)
+    return cars or sprites
 
 
 def encode_views(views: tuple[Sprite, ...]) -> bytes:

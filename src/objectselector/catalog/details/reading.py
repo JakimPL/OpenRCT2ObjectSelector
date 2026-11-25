@@ -5,6 +5,7 @@ from pydantic import JsonValue
 
 from objectselector.catalog.details.model import ObjectDetails
 from objectselector.catalog.details.paths import json_railings, json_surface, legacy_footpath
+from objectselector.catalog.details.rides import json_ride, legacy_ride
 from objectselector.catalog.details.terrain import json_terrain_edge, json_terrain_surface
 from objectselector.catalog.details.water import json_water, legacy_water
 from objectselector.formats.dat.reader import LegacyObject
@@ -14,10 +15,12 @@ type LegacyReader = Callable[[LegacyObject], ObjectDetails]
 type JsonReader = Callable[[dict[str, JsonValue]], ObjectDetails]
 
 LEGACY_READERS: Final[dict[ObjectType, LegacyReader]] = {
+    ObjectType.RIDE: legacy_ride,
     ObjectType.FOOTPATH: legacy_footpath,
     ObjectType.WATER: legacy_water,
 }
 JSON_READERS: Final[dict[ObjectType, JsonReader]] = {
+    ObjectType.RIDE: json_ride,
     ObjectType.FOOTPATH_SURFACE: json_surface,
     ObjectType.FOOTPATH_RAILINGS: json_railings,
     ObjectType.TERRAIN_SURFACE: json_terrain_surface,

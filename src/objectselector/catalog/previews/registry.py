@@ -4,6 +4,7 @@ from objectselector.catalog.previews.buildings import park_entrance_views, stati
 from objectselector.catalog.previews.generic import indexed_views
 from objectselector.catalog.previews.paths import legacy_footpath_views, railings_views
 from objectselector.catalog.previews.paths import surface_views as footpath_surface_views
+from objectselector.catalog.previews.rides import ride_views
 from objectselector.catalog.previews.source import BuiltView, PreviewBuilder, PreviewSource
 from objectselector.catalog.previews.terrain import edge_views
 from objectselector.catalog.previews.terrain import surface_views as terrain_surface_views
@@ -15,7 +16,7 @@ SCENERY_ROTATION_IMAGES: Final = (0, 1, 2, 3)
 FLAT_ROTATION_IMAGES: Final = (0, 1)
 
 PREVIEW_BUILDERS: Final[dict[ObjectType, PreviewBuilder]] = {
-    ObjectType.RIDE: indexed_views(ViewRole.PREVIEW, (0, 1, 2)),
+    ObjectType.RIDE: ride_views,
     ObjectType.SMALL_SCENERY: indexed_views(ViewRole.ROTATION, SCENERY_ROTATION_IMAGES),
     ObjectType.LARGE_SCENERY: indexed_views(ViewRole.ROTATION, SCENERY_ROTATION_IMAGES),
     ObjectType.WALL: indexed_views(ViewRole.ROTATION, FLAT_ROTATION_IMAGES),

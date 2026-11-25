@@ -167,7 +167,8 @@ export const text = {
   objectsWindow: (type: string) => `Objects – ${type}`,
   shown: (count: number) => `${fmt(count)} shown`,
   counted: (title: string, count: number) => `${title} (${fmt(count)})`,
-  viewLabel: (role: ViewRole, position: number) => (role === "rotation" ? `Rotation ${position}` : viewRoles[role]),
+  viewLabel: (role: ViewRole, position: number) =>
+    role === "rotation" || role === "car" ? `${viewRoles[role]} ${position}` : viewRoles[role],
   oneCardPerSet: "One card per color set",
   onlyUndecided: "Only undecided",
   onlyWithoutTheme: "Only objects without a theme",

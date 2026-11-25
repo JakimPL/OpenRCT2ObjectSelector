@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from objectselector.objects.rides import RideCategory
+
 
 class SupportType(StrEnum):
     """How a raised footpath is held up: thin poles or solid box supports."""
@@ -48,6 +50,37 @@ class WaterDetails(BaseModel):
     colors: tuple[tuple[int, int, int], ...]
 
 
+class CarSprites(BaseModel):
+    """Where a car's flat-track images sit in the ride's image table."""
+
+    model_config = ConfigDict(frozen=True)
+
+    first_image: int
+    rotation_frames: int
+    frames_per_rotation: int
+
+
+class RideDetails(BaseModel):
+    """Facts about a ride, shop or stall.
+
+    ``ride_types`` holds the game's identifiers such as ``wooden_rc``. ``expected_images`` is the size the image
+    table needs for the cars the object declares.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["ride"]
+    ride_types: tuple[str, ...]
+    category: RideCategory | None
+    minimum_cars: int
+    maximum_cars: int
+    seats: int
+    sells: tuple[str, ...]
+    cars: tuple[CarSprites, ...]
+    expected_images: int
+
+
 type ObjectDetails = Annotated[
-    FootpathDetails | TerrainSurfaceDetails | TerrainEdgeDetails | WaterDetails, Field(discriminator="kind")
+    FootpathDetails | TerrainSurfaceDetails | TerrainEdgeDetails | WaterDetails | RideDetails,
+    Field(discriminator="kind"),
 ]

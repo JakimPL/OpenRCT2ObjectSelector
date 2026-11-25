@@ -13,14 +13,14 @@ from objectselector.catalog.extraction import Extraction, extract, stamp_of
 from objectselector.catalog.record import FileStamp, ObjectRecord
 from objectselector.catalog.store import CatalogStore
 from objectselector.catalog.thumbnails import thumbnail_png
-from objectselector.catalog.views import encode_views
+from objectselector.catalog.views import comparison_sprites, encode_views
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
 from objectselector.quality.metrics import measure
 from objectselector.quality.report import QualityReport, evaluate
 from objectselector.settings.model import Settings
 from objectselector.similarity.fingerprints import Fingerprint, fingerprint
 
-INDEX_VERSION: Final = 6
+INDEX_VERSION: Final = 7
 BATCH_SIZE: Final = 500
 TASKS_PER_WORKER_CHUNK: Final = 16
 
@@ -76,7 +76,7 @@ def index_source(source: ObjectSource, paths: LibraryPaths) -> IndexedObject:
         record=extraction.record,
         views=encode_views(extraction.views),
         thumbnail=thumbnail_png(extraction.views),
-        fingerprint=fingerprint(object_type, extraction.views),
+        fingerprint=fingerprint(object_type, comparison_sprites(extraction.record.views, extraction.views)),
         quality=evaluate(extraction.record, measure(extraction.views)),
     )
 
