@@ -8,6 +8,7 @@ from objectselector.settings.model import Settings, discover_settings
 class Command(StrEnum):
     PATHS = "paths"
     EXPORT = "export"
+    INDEX = "index"
 
 
 class Arguments(argparse.Namespace):
@@ -20,6 +21,7 @@ class Arguments(argparse.Namespace):
     object_list: Path | None
     objects: list[Path]
     overwrite: bool
+    workers: int
 
 
 def settings_from(arguments: Arguments) -> Settings:

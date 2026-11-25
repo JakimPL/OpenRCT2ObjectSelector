@@ -1,0 +1,85 @@
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict
+
+from objectselector.objects.reference import ObjectReference
+from objectselector.objects.types import ObjectType
+
+
+class SourceKind(StrEnum):
+    """Where an object file lives: the user's object folder, or the objects shipped with OpenRCT2."""
+
+    CUSTOM = "custom"
+    BUILT_IN = "built_in"
+
+
+class FileFormat(StrEnum):
+    DAT = "dat"
+    PARKOBJ = "parkobj"
+    JSON = "json"
+
+
+class LoadStatus(StrEnum):
+    """Whether the selector could read the file the way OpenRCT2 would."""
+
+    OK = "ok"
+    BROKEN = "broken"
+    UNSUPPORTED = "unsupported"
+
+
+class ObjectTraits(BaseModel):
+    """Facts about an object's behavior that matter for previews and comparisons."""
+
+    model_config = ConfigDict(frozen=True)
+
+    has_primary_colour: bool
+    has_secondary_colour: bool
+    has_tertiary_colour: bool
+    is_rotatable: bool
+    height: int | None
+    tile_count: int | None
+
+
+NO_TRAITS = ObjectTraits(
+    has_primary_colour=False,
+    has_secondary_colour=False,
+    has_tertiary_colour=False,
+    is_rotatable=False,
+    height=None,
+    tile_count=None,
+)
+
+
+class FileStamp(BaseModel):
+    """Size and modification time, used to skip unchanged files when indexing again."""
+
+    model_config = ConfigDict(frozen=True)
+
+    path: str
+    size: int
+    modified: float
+
+
+class ObjectRecord(BaseModel):
+    """Everything the catalog knows about one object file."""
+
+    model_config = ConfigDict(frozen=True)
+
+    stamp: FileStamp
+    source: SourceKind
+    file_format: FileFormat
+    status: LoadStatus
+    problem: str | None
+    object_type: ObjectType | None
+    reference: ObjectReference | None
+    name: str | None
+    authors: tuple[str, ...]
+    scenery_group: str | None
+    group_members: tuple[str, ...]
+    legacy_identifier: str | None
+    image_count: int
+    traits: ObjectTraits
+
+    @property
+    def path(self) -> str:
+        return self.stamp.path

@@ -5,6 +5,7 @@ from typing import Final
 
 from objectselector.cli.arguments import Arguments, Command, settings_from
 from objectselector.cli.export_command import run_export
+from objectselector.cli.index_command import run_index_command
 from objectselector.cli.parser import build_parser
 from objectselector.cli.paths_command import run_paths
 from objectselector.errors import SelectorError
@@ -21,6 +22,8 @@ def dispatch(arguments: Arguments) -> int:
             return run_paths(settings_from(arguments))
         case Command.EXPORT:
             return run_export(settings_from(arguments), arguments)
+        case Command.INDEX:
+            return run_index_command(settings_from(arguments), workers=arguments.workers)
 
 
 def main(arguments: Sequence[str] | None = None) -> int:

@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+pytest_plugins = ("tests.fixtures.installation",)
+
 from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, write_object_list

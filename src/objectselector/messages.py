@@ -44,3 +44,8 @@ EXPORT_OVERWRITE_HELP: Final = "Replace the output file if it already exists."
 EXPORT_REPORT: Final = (
     "Saved {path}: added {added} objects, {present} were already there, {skipped} can't be saved in parks."
 )
+INDEX_HELP: Final = "Read every object file and remember what it contains, so the editor opens quickly."
+INDEX_WORKERS_HELP: Final = "How many files to read at the same time."
+INDEX_REPORT: Final = (
+    "Catalog ready: {total} object files, {indexed} read now, {unchanged} unchanged, {removed} removed."
+)

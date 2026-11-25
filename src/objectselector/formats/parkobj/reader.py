@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -43,8 +44,11 @@ class ZipObjectFiles:
         actual = self._names.get(name.replace("\\", "/").lower())
         if actual is None:
             raise MissingImageSourceError(name)
-        with zipfile.ZipFile(io.BytesIO(self.archive_bytes)) as archive:
-            return archive.read(actual)
+        try:
+            with zipfile.ZipFile(io.BytesIO(self.archive_bytes)) as archive:
+                return archive.read(actual)
+        except (zipfile.BadZipFile, zlib.error) as error:
+            raise ObjectFormatError(str(error)) from error
 
 
 @dataclass(frozen=True)
@@ -138,11 +142,11 @@ class ImageTableBuilder:
     def picture_slot(self, entry: ImageEntry) -> ImageSlot:
         def load() -> Sprite:
             path = entry.path if entry.path is not None else ""
-            pixels = import_image(
-                self.load_picture(path),
-                CropBox(x=entry.source_x, y=entry.source_y, width=entry.source_width, height=entry.source_height),
-                keep_palette=entry.keeps_palette,
-            )
+            crop = CropBox(x=entry.source_x, y=entry.source_y, width=entry.source_width, height=entry.source_height)
+            try:
+                pixels = import_image(self.load_picture(path), crop, keep_palette=entry.keeps_palette)
+            except OSError as error:
+                raise ImageReferenceError(path) from error
             return Sprite(pixels=pixels, x_offset=entry.x or 0, y_offset=entry.y or 0)
 
         return DeferredSlot(loader=load)

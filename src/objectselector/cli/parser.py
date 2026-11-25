@@ -1,9 +1,13 @@
 import argparse
+import os
 from pathlib import Path
+from typing import Final
 
 from objectselector import __version__, messages
 from objectselector.cli.arguments import Command
 from objectselector.paths import DEFAULT_CACHE_DIRECTORY, DEFAULT_INSTALL_DIRECTORY, DEFAULT_USER_DIRECTORY
+
+DEFAULT_WORKERS: Final = max(1, (os.cpu_count() or 2) - 1)
 
 
 def add_location_options(parser: argparse.ArgumentParser) -> None:
@@ -25,7 +29,12 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser(Command.PATHS, help=messages.PATHS_HELP)
     add_export_parser(subparsers.add_parser(Command.EXPORT, help=messages.EXPORT_HELP))
+    add_index_parser(subparsers.add_parser(Command.INDEX, help=messages.INDEX_HELP))
     return parser
+
+
+def add_index_parser(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help=messages.INDEX_WORKERS_HELP)
 
 
 def add_export_parser(parser: argparse.ArgumentParser) -> None:
