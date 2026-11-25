@@ -20,7 +20,7 @@ from objectselector.quality.report import QualityReport, evaluate
 from objectselector.settings.model import Settings
 from objectselector.similarity.fingerprints import Fingerprint, fingerprint
 
-INDEX_VERSION: Final = 7
+INDEX_VERSION: Final = 8
 BATCH_SIZE: Final = 500
 TASKS_PER_WORKER_CHUNK: Final = 16
 
@@ -77,7 +77,7 @@ def index_source(source: ObjectSource, paths: LibraryPaths) -> IndexedObject:
         views=encode_views(extraction.views),
         thumbnail=thumbnail_png(extraction.views),
         fingerprint=fingerprint(object_type, comparison_sprites(extraction.record.views, extraction.views)),
-        quality=evaluate(extraction.record, measure(extraction.views)),
+        quality=evaluate(extraction.record, measure(comparison_sprites(extraction.record.views, extraction.views))),
     )
 
 

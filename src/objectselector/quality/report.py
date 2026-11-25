@@ -4,18 +4,28 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from objectselector import messages
-from objectselector.catalog.record import LoadStatus, ObjectRecord
+from objectselector.catalog.details.model import RideDetails
+from objectselector.catalog.record import LoadStatus, ObjectRecord, ViewRole
+from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
+from objectselector.quality.limits import ImageLimits, limits_for
 from objectselector.quality.metrics import ImageMetrics
 
 MAXIMUM_SCORE: Final = 100
-TINY_SPRITE_PIXELS: Final = 20
-STRAY_PIXEL_LIMIT: Final = 0.03
-ANIMATED_COLOR_LIMIT: Final = 0.2
-NOISE_MINIMUM_PIXELS: Final = 200
-ROUGHNESS_LIMIT: Final = 2.6
-SPECKLE_LIMIT: Final = 0.8
 ROTATING_TYPES: Final = frozenset({ObjectType.SMALL_SCENERY, ObjectType.LARGE_SCENERY})
+PREVIEWED_TYPES: Final = frozenset(
+    {
+        ObjectType.RIDE,
+        ObjectType.FOOTPATH,
+        ObjectType.FOOTPATH_SURFACE,
+        ObjectType.FOOTPATH_RAILINGS,
+        ObjectType.TERRAIN_SURFACE,
+        ObjectType.TERRAIN_EDGE,
+        ObjectType.STATION,
+        ObjectType.PARK_ENTRANCE,
+    }
+)
+TRAIN_CATEGORIES: Final = frozenset({RideCategory.ROLLER_COASTER, RideCategory.TRANSPORT, RideCategory.WATER})
 
 
 class Severity(StrEnum):
@@ -44,6 +54,9 @@ class IssueCode(StrEnum):
     FLICKERING_COLORS = "flickering_colors"
     NOISY = "noisy"
     NO_NAME = "no_name"
+    NO_PREVIEW = "no_preview"
+    MISSING_CAR_IMAGES = "missing_car_images"
+    UNKNOWN_RIDE_TYPE = "unknown_ride_type"
 
 
 ISSUES: Final[dict[IssueCode, tuple[Severity, str]]] = {
@@ -57,6 +70,9 @@ ISSUES: Final[dict[IssueCode, tuple[Severity, str]]] = {
     IssueCode.FLICKERING_COLORS: (Severity.MINOR, messages.ISSUE_FLICKERING_COLORS),
     IssueCode.NOISY: (Severity.MINOR, messages.ISSUE_NOISY),
     IssueCode.NO_NAME: (Severity.MINOR, messages.ISSUE_NO_NAME),
+    IssueCode.NO_PREVIEW: (Severity.MINOR, messages.ISSUE_NO_PREVIEW),
+    IssueCode.MISSING_CAR_IMAGES: (Severity.MAJOR, messages.ISSUE_MISSING_CAR_IMAGES),
+    IssueCode.UNKNOWN_RIDE_TYPE: (Severity.MAJOR, messages.ISSUE_UNKNOWN_RIDE_TYPE),
 }
 
 
@@ -87,22 +103,42 @@ def record_issues(record: ObjectRecord) -> list[IssueCode]:
     return issues
 
 
-def image_issues(record: ObjectRecord, metrics: ImageMetrics) -> list[IssueCode]:
-    """Flags measurements beyond what OpenRCT2's own objects reach.
+def ride_issues(record: ObjectRecord, details: RideDetails) -> list[IssueCode]:
+    """Flags rides the game cannot place and trains whose image table ends before their car pictures do.
 
-    The limits sit just above the 99th percentile of the built-in scenery, so the original art rarely trips them.
-    Graininess needs a few hundred pixels to judge, since thin sprites have few same-color neighbors.
+    Stalls and flat rides routinely declare more car pictures than they store, so only rides that run trains
+    on a track are held to the count.
     """
+    issues: list[IssueCode] = []
+    if not details.ride_types:
+        issues.append(IssueCode.UNKNOWN_RIDE_TYPE)
+    if details.category in TRAIN_CATEGORIES and details.expected_images > record.image_count:
+        issues.append(IssueCode.MISSING_CAR_IMAGES)
+    return issues
+
+
+def type_issues(record: ObjectRecord) -> list[IssueCode]:
+    if record.status != LoadStatus.OK:
+        return []
+    issues = ride_issues(record, record.details) if isinstance(record.details, RideDetails) else []
+    has_preview = any(view.role == ViewRole.PREVIEW for view in record.views)
+    if record.object_type in PREVIEWED_TYPES and not has_preview:
+        issues.append(IssueCode.NO_PREVIEW)
+    return issues
+
+
+def image_issues(record: ObjectRecord, metrics: ImageMetrics, limits: ImageLimits) -> list[IssueCode]:
+    """Flags measurements beyond what OpenRCT2's own objects of the same type reach."""
     rotating = record.object_type in ROTATING_TYPES and record.traits.is_rotatable
     checks = (
         (rotating and metrics.visible_views < metrics.view_count, IssueCode.MISSING_VIEWS),
         (rotating and metrics.identical_views, IssueCode.SAME_IN_EVERY_ROTATION),
-        (metrics.opaque_pixels < TINY_SPRITE_PIXELS, IssueCode.TINY),
-        (metrics.stray_pixel_rate > STRAY_PIXEL_LIMIT, IssueCode.STRAY_PIXELS),
-        (metrics.animated_color_rate > ANIMATED_COLOR_LIMIT, IssueCode.FLICKERING_COLORS),
+        (metrics.opaque_pixels < limits.tiny_pixels, IssueCode.TINY),
+        (metrics.stray_pixel_rate > limits.stray_pixel_rate, IssueCode.STRAY_PIXELS),
+        (metrics.animated_color_rate > limits.animated_color_rate, IssueCode.FLICKERING_COLORS),
         (
-            metrics.opaque_pixels >= NOISE_MINIMUM_PIXELS
-            and (metrics.shade_roughness > ROUGHNESS_LIMIT or metrics.speckle_rate > SPECKLE_LIMIT),
+            metrics.opaque_pixels >= limits.noise_minimum_pixels
+            and (metrics.shade_roughness > limits.shade_roughness or metrics.speckle_rate > limits.speckle_rate),
             IssueCode.NOISY,
         ),
     )
@@ -110,7 +146,8 @@ def image_issues(record: ObjectRecord, metrics: ImageMetrics) -> list[IssueCode]
 
 
 def evaluate(record: ObjectRecord, metrics: ImageMetrics | None) -> QualityReport:
-    issues = record_issues(record)
-    if metrics is not None:
-        issues += image_issues(record, metrics)
+    issues = record_issues(record) + type_issues(record)
+    limits = limits_for(record.object_type)
+    if metrics is not None and limits is not None:
+        issues += image_issues(record, metrics, limits)
     return QualityReport(issues=tuple(issues), metrics=metrics)

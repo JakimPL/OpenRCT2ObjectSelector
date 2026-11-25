@@ -36,7 +36,10 @@ export type IssueCode =
   | "stray_pixels"
   | "flickering_colors"
   | "noisy"
-  | "no_name";
+  | "no_name"
+  | "no_preview"
+  | "missing_car_images"
+  | "unknown_ride_type";
 export type StatusFilter = "all" | "undecided" | "kept" | "rejected" | "partly";
 export type ThemeFilter = "all" | "with_theme" | "without_theme";
 export type SourceFilter = "all" | "built_in" | "custom";

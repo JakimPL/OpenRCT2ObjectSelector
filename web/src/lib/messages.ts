@@ -35,6 +35,9 @@ export const issueLabels: Record<IssueCode, string> = {
   flickering_colors: "Flickering colors",
   noisy: "Grainy",
   no_name: "No name",
+  no_preview: "No preview picture",
+  missing_car_images: "Missing car pictures",
+  unknown_ride_type: "Unknown ride type",
 };
 
 export const statusLabels: Record<StatusFilter, string> = {
