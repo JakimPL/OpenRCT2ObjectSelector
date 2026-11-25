@@ -3,8 +3,6 @@
   import { text } from "../lib/messages";
   import Icon from "./Icon.svelte";
 
-  const NEW_SELECTION = "new";
-
   let progress = $derived.by(() => {
     const summary = app.summary;
     if (summary === null) return { label: "", share: 0 };
@@ -14,20 +12,7 @@
   });
 
   function pick(event: Event): void {
-    const select = event.currentTarget as HTMLSelectElement;
-    if (select.value === NEW_SELECTION) {
-      const name = window.prompt(text.newSelectionPrompt);
-      select.value = String(app.selection);
-      if (name?.trim()) void app.createSelection(name.trim());
-      return;
-    }
-    void app.choose(Number(select.value));
-  }
-
-  function rename(): void {
-    const current = app.selections.find((item) => item.identifier === app.selection);
-    const name = window.prompt(text.renamePrompt, current?.name ?? "");
-    if (name?.trim()) void app.renameSelection(name.trim());
+    void app.choose(Number((event.currentTarget as HTMLSelectElement).value));
   }
 </script>
 
@@ -46,10 +31,9 @@
       {#each app.selections as item (item.identifier)}
         <option value={String(item.identifier)}>{item.name}</option>
       {/each}
-      <option value={NEW_SELECTION}>{text.newSelection}</option>
     </select>
   </label>
-  <button type="button" class="link" onclick={rename}>{text.rename}</button>
+  <button type="button" class="button quiet" onclick={() => (app.selectionsOpen = true)}>{text.selections}</button>
   <div class="progress muted">
     <div class="meter"><div style:width="{Math.round(progress.share * 100)}%"></div></div>
     <span>{progress.label}</span>

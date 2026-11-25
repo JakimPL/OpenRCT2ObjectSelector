@@ -1,11 +1,16 @@
 import type {
   Decision,
+  CombineResult,
   ExportResult,
+  ImportResult,
+  MissingMembers,
   ObjectCard,
   ObjectDecisionResult,
   ObjectDetail,
   ObjectQuery,
+  Operation,
   Page,
+  ParkItem,
   Selection,
   Summary,
   ThemeCard,
@@ -51,6 +56,20 @@ export const api = {
     request<Selection>("/api/selections", { method: "POST", body: JSON.stringify({ name }) }),
   renameSelection: (selection: number, name: string) =>
     request<Selection>(base(selection), { method: "PATCH", body: JSON.stringify({ name }) }),
+  duplicateSelection: (selection: number, name: string) =>
+    request<Selection>(`${base(selection)}/duplicate`, { method: "POST", body: JSON.stringify({ name }) }),
+  deleteSelection: (selection: number) => request<void>(base(selection), { method: "DELETE" }),
+  parks: () => request<ParkItem[]>("/api/parks"),
+  importSelection: (name: string, park: string, missingMembers: MissingMembers) =>
+    request<ImportResult>("/api/selections/import", {
+      method: "POST",
+      body: JSON.stringify({ name, park, missing_members: missingMembers }),
+    }),
+  combine: (first: number, second: number, operation: Operation, name: string, dryRun: boolean) =>
+    request<CombineResult>("/api/selections/combine", {
+      method: "POST",
+      body: JSON.stringify({ first, second, operation, name, dry_run: dryRun }),
+    }),
   summary: (selection: number) => request<Summary>(`${base(selection)}/summary`),
   objects: (selection: number, query: ObjectQuery, offset: number, limit: number) =>
     request<Page<ObjectCard>>(`${base(selection)}/objects?${queryString({ ...query, offset, limit })}`),

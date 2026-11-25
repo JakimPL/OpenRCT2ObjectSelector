@@ -168,6 +168,40 @@ export interface ExportResult {
   skipped: number;
 }
 
+export type MissingMembers = "reject" | "theme" | "undecided";
+export type Operation = "union" | "intersection" | "difference" | "symmetric_difference";
+
+export interface ParkItem {
+  identifier: string;
+  folder: string;
+  name: string;
+}
+
+export interface ImportReport {
+  kept_themes: number;
+  kept_objects: number;
+  inherited_objects: number;
+  missing_members: number;
+  unknown: string[];
+}
+
+export interface ImportResult {
+  selection: Selection;
+  report: ImportReport;
+}
+
+export interface KeptCount {
+  object_type: ObjectType;
+  kept: number;
+  limit: number;
+}
+
+export interface CombineResult {
+  selection: Selection | null;
+  kept: KeptCount[];
+  themes: number;
+}
+
 export interface ObjectQuery {
   object_type: ObjectType;
   text: string;

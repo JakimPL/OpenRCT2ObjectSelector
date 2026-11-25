@@ -34,12 +34,19 @@ just web
    ```
 
 3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
-   the outlined card: `K` keep, `A` keep all colors, `R` reject, `U` follow its themes, arrow keys move.
+   the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
+   arrow keys move. Every change is saved at once; the header shows when everything is saved.
 
-4. Click **Export landscape**. The new landscape appears in OpenRCT2's landscape list.
+4. Click **Export landscape**. The new landscape appears in OpenRCT2's landscape list. Undecided objects are left
+   out.
 
 An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
 never changes objects you decided one by one.
+
+**Selections** holds several named sets of decisions. There you can also:
+
+* import a landscape or save you made in OpenRCT2, turning its scenery groups into kept themes;
+* combine two selections (union, intersection, difference or symmetric difference) into a new one.
 
 To export, the selector starts from a landscape you saved in OpenRCT2, by default `Empty.park` in your landscape
 folder.

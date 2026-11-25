@@ -4,6 +4,7 @@
   import ExportDialog from "./components/ExportDialog.svelte";
   import Header from "./components/Header.svelte";
   import Toast from "./components/Toast.svelte";
+  import SelectionsDialog from "./components/selections/SelectionsDialog.svelte";
   import ObjectsView from "./components/objects/ObjectsView.svelte";
   import ThemesView from "./components/themes/ThemesView.svelte";
   import { app } from "./lib/app.svelte";
@@ -29,6 +30,9 @@
     <p class="empty">{text.loading}</p>
   {/if}
   <Toast />
+  {#if app.selectionsOpen}
+    <SelectionsDialog />
+  {/if}
   {#if app.exportOpen && app.selection !== null}
     <ExportDialog selection={app.selection} />
   {/if}
