@@ -3,8 +3,10 @@
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
   import type { Decision, ObjectCard, ObjectDetail } from "../../lib/types";
+  import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
+  import Window from "../Window.svelte";
   import { cycle, decisionMessage, ringClass } from "./decisions";
 
   interface Props {
@@ -68,170 +70,170 @@
   }
 </script>
 
-<aside class="panel" aria-label="Focused object">
-  {#if detail}
-    <div class="heading-block">
-      <span class="label">{detail.description}</span>
-      <h2 class="heading">{detail.name}</h2>
-      {#if detail.authors.length}<span class="muted">{detail.authors.join(", ")}</span>{/if}
-    </div>
-
-    <div class="actions">
-      <button type="button" class="button keep" onclick={() => decideFocused("keep", false)}><kbd>K</kbd>{text.keep}</button>
-      {#if detail.colors.length > 1}
-        <button type="button" class="button keep" onclick={() => decideFocused("keep", true)}><kbd>A</kbd>{text.allColors}</button>
-      {/if}
-      <button type="button" class="button reject" onclick={() => decideFocused("reject", detail?.colors.length !== 1)}><kbd>R</kbd>{text.reject}</button>
-      <button type="button" class="button quiet" onclick={() => decideFocused("undecided", detail?.colors.length !== 1)}><kbd>L</kbd>{text.later}</button>
-      <button type="button" class="button quiet" onclick={() => decideFocused(null, detail?.colors.length !== 1)}><kbd>F</kbd>{text.followThemes}</button>
-      <button type="button" class="button quiet" onclick={onNext}><kbd>→</kbd>{text.next}</button>
-    </div>
-    <span class="faint">{text.keysHint}</span>
-
-    <section aria-label={text.decision}>
-      <h3>{text.decision}</h3>
-      <div class="segmented" role="radiogroup" aria-label={text.decision}>
-        {#each MODES as mode (mode.label)}
-          <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, detail.name, mode.value)}>{mode.label}</button>
-        {/each}
+<Window title={detail?.name ?? text.loading} frame="grey" page="yellow" size="side">
+  <div class="panel">
+    {#if detail}
+      <div class="heading-block">
+        <span>{detail.description}</span>
+        {#if detail.authors.length}<span class="reading">{detail.authors.join(", ")}</span>{/if}
       </div>
-      <span class="faint">{explanation}</span>
-    </section>
 
-    {#if detail.views.length}
-      <section aria-label="Rotations">
-        <div class="bed stage"><Sprite source={detail.views[rotation] ?? null} width={340} height={200} maximumScale={3} /></div>
-        {#if detail.views.length > 1}
-          <div class="rotations">
-            {#each detail.views as view, index (view)}
-              <button type="button" class="bed rotation" class:current={index === rotation} aria-label="Rotation {index + 1}" onclick={() => (rotation = index)}>
-                <Sprite source={view} width={70} height={56} maximumScale={1} />
+      <div class="actions">
+        <button type="button" class="button keep" onclick={() => decideFocused("keep", false)}>{text.keep}<kbd>K</kbd></button>
+        {#if detail.colors.length > 1}
+          <button type="button" class="button keep" onclick={() => decideFocused("keep", true)}>{text.allColors}<kbd>A</kbd></button>
+        {/if}
+        <button type="button" class="button reject" onclick={() => decideFocused("reject", detail?.colors.length !== 1)}>{text.reject}<kbd>R</kbd></button>
+        <button type="button" class="button" onclick={() => decideFocused("undecided", detail?.colors.length !== 1)}>{text.later}<kbd>L</kbd></button>
+        <button type="button" class="button" onclick={() => decideFocused(null, detail?.colors.length !== 1)}>{text.followThemes}<kbd>F</kbd></button>
+        <button type="button" class="button" onclick={onNext}>{text.next}<kbd>▶</kbd></button>
+      </div>
+      <span class="faint">{text.keysHint}</span>
+
+      <GroupBox title={text.decision}>
+        <div class="segmented" role="radiogroup" aria-label={text.decision}>
+          {#each MODES as mode (mode.label)}
+            <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, detail.name, mode.value)}>{mode.label}</button>
+          {/each}
+        </div>
+        <span class="faint">{explanation}</span>
+      </GroupBox>
+
+      {#if detail.views.length}
+        <section aria-label={text.rotations}>
+          <div class="bed stage"><Sprite source={detail.views[rotation] ?? null} width={380} height={236} maximumScale={3} /></div>
+          {#if detail.views.length > 1}
+            <div class="rotations">
+              {#each detail.views as view, index (view)}
+                <button type="button" class="bed rotation" class:current={index === rotation} aria-label={text.rotation(index + 1)} onclick={() => (rotation = index)}>
+                  <Sprite source={view} width={84} height={72} maximumScale={1} />
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {/if}
+
+      {#if detail.colors.length > 1}
+        <GroupBox title={text.counted(text.colorVariants, detail.colors.length)}>
+          <div class="colors">
+            {#each detail.colors as color (color.key)}
+              <button type="button" class="bed color {ringClass(color)}" title={color.name} aria-label={color.name} onclick={() => cycleColor(color)}>
+                <Sprite source={color.thumbnail} width={52} height={48} maximumScale={1} />
               </button>
             {/each}
           </div>
-        {/if}
-      </section>
-    {/if}
-
-    {#if detail.colors.length > 1}
-      <section aria-label={text.colorVariants}>
-        <h3>{text.colorVariants} <span class="faint">{detail.colors.length}</span></h3>
-        <div class="colors">
-          {#each detail.colors as color (color.key)}
-            <button type="button" class="bed color {ringClass(color)}" title={color.name} aria-label={color.name} onclick={() => cycleColor(color)}>
-              <Sprite source={color.thumbnail} width={52} height={48} maximumScale={1} />
-            </button>
-          {/each}
-        </div>
-        <span class="faint">{text.colorVariantsHint} {text.themeMembersHint}</span>
-      </section>
-    {/if}
-
-    <section aria-label={text.filesTitle}>
-      <div class="row">
-        <h3>{text.filesTitle} <span class="faint">{detail.files.length}</span></h3>
-        <button type="button" class="link" onclick={onToggleFiles}><Icon name="files" />{filesOpen ? text.filesHide : text.filesShow}</button>
-      </div>
-    </section>
-
-    <section aria-label={text.themesOfObject}>
-      <h3>{text.themesOfObject}</h3>
-      {#if detail.themes.length}
-        <ul class="themes">
-          {#each detail.themes as theme (theme.key)}
-            <li>
-              <span>{theme.name}</span>
-              <span class="faint">{theme.decision === "keep" ? text.kept : theme.decision === "reject" ? text.rejected : ""}</span>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <span class="faint">{text.noThemes}</span>
+          <span class="faint">{text.colorVariantsHint} {text.themeMembersHint}</span>
+        </GroupBox>
       {/if}
-    </section>
 
-    {#if detail.neighbors.length}
-      <section aria-label={text.looksSimilar}>
-        <h3>{text.looksSimilar}</h3>
-        <div class="neighbors">
-          {#each detail.neighbors as neighbor (neighbor.key)}
-            <button type="button" class="neighbor" onclick={() => onShow(neighbor.key)}>
-              <span class="bed neighbor-picture"><Sprite source={neighbor.thumbnail} width={90} height={52} maximumScale={1} /></span>
-              <span class="neighbor-name">{neighbor.name}</span>
-            </button>
-          {/each}
-        </div>
-      </section>
+      <div class="row">
+        <span>{text.counted(text.filesTitle, detail.files.length)}</span>
+        <button type="button" class="button" class:on={filesOpen} onclick={onToggleFiles}><Icon name="files" />{filesOpen ? text.filesHide : text.filesShow}</button>
+      </div>
+
+      <GroupBox title={text.themesOfObject}>
+        {#if detail.themes.length}
+          <ul class="themes">
+            {#each detail.themes as theme (theme.key)}
+              <li>
+                <span>{theme.name}</span>
+                {#if theme.decision}<span class="badge theme">{theme.decision === "keep" ? text.kept : text.rejected}</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <span class="faint">{text.noThemes}</span>
+        {/if}
+      </GroupBox>
+
+      {#if detail.neighbors.length}
+        <GroupBox title={text.looksSimilar}>
+          <div class="neighbors">
+            {#each detail.neighbors as neighbor (neighbor.key)}
+              <button type="button" class="neighbor" onclick={() => onShow(neighbor.key)}>
+                <span class="bed neighbor-picture"><Sprite source={neighbor.thumbnail} width={100} height={60} maximumScale={1} /></span>
+                <span class="neighbor-name">{neighbor.name}</span>
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+      {/if}
+
+      <GroupBox title={text.checks}>
+        {#each detail.issues as issue (issue.code)}
+          <span class="issue"><Icon name="warning" /><span class="reading">{issue.message}</span></span>
+        {:else}
+          <span class="ok"><Icon name="check" />{text.noProblems}</span>
+        {/each}
+      </GroupBox>
+    {:else}
+      <p>{text.loading}</p>
     {/if}
-
-    <section aria-label={text.checks}>
-      <h3>{text.checks}</h3>
-      {#each detail.issues as issue (issue.code)}
-        <span class="issue"><Icon name="warning" />{issue.message}</span>
-      {:else}
-        <span class="ok"><Icon name="check" />{text.noProblems}</span>
-      {/each}
-    </section>
-  {:else}
-    <p class="muted">{text.loading}</p>
-  {/if}
-</aside>
+  </div>
+</Window>
 
 <style>
   .heading-block {
     display: flex;
     flex-direction: column;
-    gap: 6px;
   }
 
   .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(2 * var(--pixel));
+  }
+
+  .actions .button {
+    justify-content: space-between;
+    padding-inline: calc(4 * var(--pixel));
+  }
+
+  section {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
+    gap: calc(2 * var(--pixel));
   }
 
   .stage {
-    height: 210px;
+    height: 250px;
   }
 
   .rotations {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: calc(2 * var(--pixel));
   }
 
   .rotation {
-    height: 60px;
-    border: 2px solid transparent;
+    height: 84px;
+    border: 0;
     padding: 0;
   }
 
   .rotation.current {
-    border-color: var(--accent);
+    box-shadow: inset 0 0 0 var(--pixel) var(--attention);
   }
 
   .colors {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
+    gap: calc(2 * var(--pixel));
   }
 
   .color {
-    height: 54px;
-    padding: 2px;
-    border: 2px solid var(--border);
+    height: 56px;
+    padding: 0;
+    border: 0;
   }
 
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-  }
-
-  .link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    gap: calc(4 * var(--pixel));
   }
 
   .themes {
@@ -240,40 +242,43 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 6px;
   }
 
   .themes li {
     display: flex;
     justify-content: space-between;
-    gap: 8px;
+    align-items: center;
+    gap: calc(4 * var(--pixel));
   }
 
   .neighbors {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: calc(2 * var(--pixel));
   }
 
   .neighbor {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: calc(2 * var(--pixel));
     align-items: stretch;
-    padding: 6px;
-    background: var(--raised);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 12px;
-    color: var(--text-soft);
+    padding: calc(3 * var(--pixel));
+    border: 0;
+    color: var(--ink);
+    font-family: var(--font-detail);
+    background: var(--shade-light);
+    box-shadow: var(--bevel-raised);
+  }
+
+  .neighbor:hover {
+    background: var(--shade-lighter);
   }
 
   .neighbor-picture {
-    height: 56px;
+    height: 64px;
   }
 
   .neighbor-name {
-    line-height: 1.25;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -284,16 +289,15 @@
   .issue,
   .ok {
     display: flex;
-    gap: 8px;
+    gap: calc(4 * var(--pixel));
     align-items: center;
-    color: var(--text-soft);
   }
 
   .issue {
-    color: var(--warning-text);
+    color: var(--reject);
   }
 
   .ok {
-    color: var(--keep-text);
+    color: var(--keep-ink);
   }
 </style>

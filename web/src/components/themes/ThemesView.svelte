@@ -5,7 +5,9 @@
   import { PagedList } from "../../lib/paged.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
   import { visible } from "../../lib/visible";
+  import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
+  import Window from "../Window.svelte";
   import { flashOf, themeMessage, type Flash } from "../objects/decisions";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
@@ -97,70 +99,81 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="layout">
-  <aside class="sidebar" aria-label="Filters">
-    <div class="sidebar-group">
-      <span class="label">{text.source}</span>
-      {#each SOURCES as source (source)}
-        <button type="button" class="filter" aria-pressed={query.source === source} onclick={() => (query = { ...query, source })}>
-          {sourceLabels[source]}
-        </button>
-      {/each}
-    </div>
-    <div class="sidebar-group">
-      <span class="label">{text.decision}</span>
-      {#each STATUSES as status (status)}
-        <button type="button" class="filter" aria-pressed={query.status === status} onclick={() => (query = { ...query, status })}>
-          {statusLabels[status]}
-        </button>
-      {/each}
-    </div>
-    <div class="sidebar-group">
-      <span class="label">{text.contains}</span>
-      <button type="button" class="filter" aria-pressed={query.contains === null} onclick={() => (query = { ...query, contains: null })}>
-        {statusLabels.all}
-      </button>
-      {#each CONTENTS as contains (contains)}
-        <button type="button" class="filter" aria-pressed={query.contains === contains} onclick={() => (query = { ...query, contains })}>
-          {typeNames[contains]}
-        </button>
-      {/each}
-    </div>
-  </aside>
+  <Window title={text.themes} frame="brown" page="green" size="fill">
+    <div class="content">
+      <aside class="sidebar" aria-label={text.filters}>
+        <GroupBox title={text.source}>
+          <div class="list">
+            {#each SOURCES as source (source)}
+              <button type="button" class="filter" aria-pressed={query.source === source} onclick={() => (query = { ...query, source })}>
+                {sourceLabels[source]}
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+        <GroupBox title={text.decision}>
+          <div class="list">
+            {#each STATUSES as status (status)}
+              <button type="button" class="filter" aria-pressed={query.status === status} onclick={() => (query = { ...query, status })}>
+                {statusLabels[status]}
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+        <GroupBox title={text.contains}>
+          <div class="list">
+            <button type="button" class="filter" aria-pressed={query.contains === null} onclick={() => (query = { ...query, contains: null })}>
+              {statusLabels.all}
+            </button>
+            {#each CONTENTS as contains (contains)}
+              <button type="button" class="filter" aria-pressed={query.contains === contains} onclick={() => (query = { ...query, contains })}>
+                {typeNames[contains]}
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+      </aside>
 
-  <main>
-    <div class="toolbar">
-      <label class="search">
-        <Icon name="search" size={16} />
-        <span class="visually-hidden">{text.searchThemes}</span>
-        <input type="search" placeholder={text.searchThemes} bind:value={search} />
-      </label>
-      <span class="muted">{text.themeCount(themes.total)}</span>
-      <label class="sort muted">
-        {text.sort}
-        <select class="field" value={query.sort} onchange={(event) => (query = { ...query, sort: event.currentTarget.value as ThemeSort })}>
-          {#each SORTS as sort (sort)}
-            <option value={sort}>{text.sortNames[sort]}</option>
-          {/each}
-        </select>
-      </label>
+      <main>
+        <div class="toolbar">
+          <label class="search">
+            <Icon name="search" size={16} />
+            <span class="visually-hidden">{text.searchThemes}</span>
+            <input type="search" placeholder={text.searchThemes} bind:value={search} />
+          </label>
+          <span>{text.themeCount(themes.total)}</span>
+          <label class="sort">
+            {text.sort}
+            <select class="field" value={query.sort} onchange={(event) => (query = { ...query, sort: event.currentTarget.value as ThemeSort })}>
+              {#each SORTS as sort (sort)}
+                <option value={sort}>{text.sortNames[sort]}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+        <div class="scroller">
+          <div class="grid">
+            {#each themes.items as theme (theme.key)}
+              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
+            {/each}
+          </div>
+          {#if !themes.loading && themes.items.length === 0}
+            <p class="empty">{text.nothingFound}</p>
+          {/if}
+          {#if !themes.complete}
+            <div class="more" use:visible={() => void themes.more()}>{text.loading}</div>
+          {/if}
+        </div>
+      </main>
     </div>
-    <div class="grid">
-      {#each themes.items as theme (theme.key)}
-        <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
-      {/each}
-    </div>
-    {#if !themes.loading && themes.items.length === 0}
-      <p class="empty">{text.nothingFound}</p>
-    {/if}
-    {#if !themes.complete}
-      <div class="more" use:visible={() => void themes.more()}>{text.loading}</div>
-    {/if}
-  </main>
+  </Window>
 
   {#if openKey !== null}
     <ThemePanel {selection} themeKey={openKey} />
   {:else}
-    <aside class="panel"><p class="muted">{text.pickTheme}</p></aside>
+    <Window title={text.themes} frame="grey" page="yellow" size="side">
+      <p class="panel">{text.pickTheme}</p>
+    </Window>
   {/if}
 </div>
 
@@ -169,31 +182,47 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    gap: calc(3 * var(--pixel));
+  }
+
+  .content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
 
   main {
     flex: 1;
     min-width: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 calc(4 * var(--pixel)) calc(4 * var(--pixel)) 0;
   }
 
   .sort {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: calc(4 * var(--pixel));
+  }
+
+  .scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--shade-mid-light);
+    box-shadow: var(--bevel-inset);
   }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 14px;
-    padding: 16px 20px 28px;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: calc(4 * var(--pixel));
+    padding: calc(4 * var(--pixel));
   }
 
   .more {
-    padding: 20px;
-    color: var(--faint);
+    padding: calc(8 * var(--pixel));
     text-align: center;
   }
 </style>

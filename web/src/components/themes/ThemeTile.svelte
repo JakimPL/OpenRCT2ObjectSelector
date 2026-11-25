@@ -1,7 +1,6 @@
 <script lang="ts">
   import { text, typeNames } from "../../lib/messages";
   import type { ThemeDecision, ObjectType, ThemeCard } from "../../lib/types";
-  import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
   import type { Flash } from "../objects/decisions";
 
@@ -27,15 +26,16 @@
 <article
   class="tile {flash ? `flash-${flash}` : ''}"
   class:open
-  class:kept={theme.decision === "keep"}
-  class:rejected={theme.decision === "reject"}
+  class:ring-own-keep={theme.decision === "keep"}
+  class:ring-own-reject={theme.decision === "reject"}
+  class:dimmed={theme.decision === "reject" && !open}
 >
   <button type="button" class="open-button" onclick={onOpen}>
     <span class="title">
-      <span class="icon"><Sprite source={theme.icon} width={36} height={36} maximumScale={1} /></span>
+      <span class="bed icon"><Sprite source={theme.icon} width={36} height={36} maximumScale={1} /></span>
       <span class="names">
         <span class="name">{theme.name}</span>
-        <span class="faint">{text.themeObjects(theme.members)} · {contents}</span>
+        <span class="summary">{text.themeObjects(theme.members)} · {contents}</span>
       </span>
     </span>
     <span class="bed strip">
@@ -53,12 +53,8 @@
     {/if}
   </div>
   <div class="actions">
-    <button type="button" class="button keep" class:on={theme.decision === "keep"} aria-pressed={theme.decision === "keep"} onclick={() => onDecide("keep")}>
-      <Icon name="check" />{text.keepTheme}
-    </button>
-    <button type="button" class="button reject" class:on={theme.decision === "reject"} aria-pressed={theme.decision === "reject"} onclick={() => onDecide("reject")}>
-      <Icon name="cross" />{text.reject}
-    </button>
+    <button type="button" class="button keep" class:on={theme.decision === "keep"} aria-pressed={theme.decision === "keep"} onclick={() => onDecide("keep")}>{text.keepTheme}</button>
+    <button type="button" class="button reject" class:on={theme.decision === "reject"} aria-pressed={theme.decision === "reject"} onclick={() => onDecide("reject")}>{text.reject}</button>
   </div>
 </article>
 
@@ -66,30 +62,29 @@
   article {
     display: flex;
     flex-direction: column;
-    background: var(--surface);
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px var(--border);
-  }
-
-  article.kept {
-    box-shadow: 0 0 0 2px var(--keep-line);
-  }
-
-  article.rejected {
-    box-shadow: 0 0 0 2px var(--reject-line);
-    opacity: 0.6;
+    gap: calc(3 * var(--pixel));
+    padding: calc(3 * var(--pixel));
+    background: var(--shade-light);
+    box-shadow: var(--bevel-raised);
   }
 
   article.open {
-    box-shadow: 0 0 0 3px var(--accent);
-    opacity: 1;
+    box-shadow:
+      var(--bevel-raised),
+      0 0 0 var(--pixel) var(--ink),
+      0 0 0 calc(3 * var(--pixel)) var(--attention);
+  }
+
+  article.dimmed .strip {
+    opacity: 0.45;
   }
 
   .open-button {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 14px 10px;
+    gap: calc(3 * var(--pixel));
+    padding: 0;
+    color: var(--ink);
     background: transparent;
     border: 0;
     text-align: left;
@@ -98,30 +93,30 @@
   .title {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: calc(4 * var(--pixel));
     width: 100%;
   }
 
   .icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     flex: none;
-    background: var(--raised);
-    border-radius: 8px;
   }
 
   .names {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
   }
 
   .name {
-    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .summary {
+    font-family: var(--font-detail);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -129,10 +124,10 @@
 
   .strip {
     width: 100%;
-    height: 84px;
+    height: 88px;
     align-items: flex-end;
     justify-content: space-around;
-    padding: 4px;
+    padding: calc(2 * var(--pixel));
   }
 
   .cell {
@@ -146,18 +141,13 @@
   .badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 14px;
+    gap: calc(2 * var(--pixel));
+    margin-top: auto;
   }
 
   .actions {
-    display: flex;
-    gap: 6px;
-    padding: 10px 14px 14px;
-  }
-
-  .actions .button {
-    flex: 1;
-    font-size: 13px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(2 * var(--pixel));
   }
 </style>

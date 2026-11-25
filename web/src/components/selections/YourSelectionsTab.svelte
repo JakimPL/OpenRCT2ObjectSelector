@@ -55,22 +55,22 @@
 <div class="stack">
   <ul>
     {#each app.selections as item (item.identifier)}
-      <li class:current={item.identifier === app.selection}>
+      <li class:current={item.identifier === app.selection} class:scheme-red={deleting === item.identifier}>
         {#if editing === item.identifier}
           <form class="row grow" onsubmit={(event) => { event.preventDefault(); void rename(item); }}>
             <input class="field grow" bind:value={draft} aria-label={text.name} />
             <button type="submit" class="button primary">{text.save}</button>
-            <button type="button" class="button quiet" onclick={() => (editing = null)}>{text.cancel}</button>
+            <button type="button" class="button" onclick={() => (editing = null)}>{text.cancel}</button>
           </form>
         {:else if deleting === item.identifier}
           <span class="grow">{text.confirmDelete(item.name)}</span>
           <button type="button" class="button reject on" onclick={() => remove(item)}>{text.yesDelete}</button>
-          <button type="button" class="button quiet" onclick={() => (deleting = null)}>{text.keepIt}</button>
+          <button type="button" class="button" onclick={() => (deleting = null)}>{text.keepIt}</button>
         {:else}
-          <span class="grow name">{item.name}{#if item.identifier === app.selection} <span class="badge theme">{text.current}</span>{/if}</span>
-          <button type="button" class="button quiet" onclick={() => open(item)}>{text.open}</button>
-          <button type="button" class="button quiet" onclick={() => { editing = item.identifier; draft = item.name; }}>{text.rename}</button>
-          <button type="button" class="button quiet" onclick={() => duplicate(item)}>{text.duplicate}</button>
+          <span class="grow">{item.name}{#if item.identifier === app.selection} <span class="badge theme">{text.current}</span>{/if}</span>
+          <button type="button" class="button" onclick={() => open(item)}>{text.open}</button>
+          <button type="button" class="button" onclick={() => { editing = item.identifier; draft = item.name; }}>{text.rename}</button>
+          <button type="button" class="button" onclick={() => duplicate(item)}>{text.duplicate}</button>
           <button type="button" class="button reject" onclick={() => (deleting = item.identifier)}>{text.delete}</button>
         {/if}
       </li>
@@ -88,30 +88,25 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: calc(2 * var(--pixel));
   }
 
   li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    background: var(--raised);
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    gap: calc(2 * var(--pixel));
+    padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
+    background: var(--shade-light);
+    box-shadow: var(--bevel-raised);
   }
 
   li.current {
-    border-color: var(--accent);
+    background: var(--shade-lighter);
   }
 
   .grow {
     flex: 1;
     min-width: 0;
-  }
-
-  .name {
-    font-weight: 500;
   }
 </style>

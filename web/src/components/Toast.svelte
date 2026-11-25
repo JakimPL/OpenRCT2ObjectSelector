@@ -1,18 +1,17 @@
 <script lang="ts">
   import { app } from "../lib/app.svelte";
   import { text } from "../lib/messages";
-  import Icon from "./Icon.svelte";
 </script>
 
 <div class="region" role="status" aria-live="polite">
   {#if app.toast}
     {#key app.toast}
-      <div class="toast">
+      <div class="toast scheme-yellow raised">
         <span>{app.toast.message}</span>
         {#if app.toast.undo}
-          <button type="button" class="button quiet undo" onclick={() => void app.undoLast()}><kbd>Z</kbd>{text.undo}</button>
+          <button type="button" class="button" onclick={() => void app.undoLast()}>{text.undo}<kbd>Z</kbd></button>
         {/if}
-        <button type="button" class="button quiet close" aria-label={text.dismiss} onclick={() => (app.toast = null)}><Icon name="close" /></button>
+        <button type="button" class="button dismiss" aria-label={text.dismiss} onclick={() => (app.toast = null)}>✕</button>
       </div>
     {/key}
   {/if}
@@ -22,7 +21,7 @@
   .region {
     position: fixed;
     left: 50%;
-    bottom: 24px;
+    bottom: calc(26 * var(--pixel));
     transform: translateX(-50%);
     z-index: 20;
     pointer-events: none;
@@ -31,32 +30,23 @@
   .toast {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 8px 8px 16px;
-    background: #2a2f38;
-    border: 1px solid #3c4350;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    gap: calc(5 * var(--pixel));
+    padding: calc(3 * var(--pixel)) calc(3 * var(--pixel)) calc(3 * var(--pixel)) calc(6 * var(--pixel));
+    box-shadow:
+      var(--bevel-raised),
+      calc(2 * var(--pixel)) calc(2 * var(--pixel)) 0 var(--backdrop);
     pointer-events: auto;
-    animation: rise 180ms ease-out;
-    max-width: min(640px, calc(100vw - 32px));
+    animation: rise 180ms steps(3, end);
+    max-width: min(720px, calc(100vw - 32px));
   }
 
-  .undo {
-    color: var(--accent);
-    font-weight: 600;
-    border-color: transparent;
-  }
-
-  .close {
-    border-color: transparent;
-    padding: 8px;
+  .dismiss {
+    padding-inline: calc(3 * var(--pixel));
   }
 
   @keyframes rise {
     from {
-      opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(calc(6 * var(--pixel)));
     }
   }
 </style>

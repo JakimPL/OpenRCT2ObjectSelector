@@ -7,8 +7,8 @@
 
   let { operation }: Props = $props();
   const id = $props.id();
-  const FILL = "var(--accent)";
-  const OUTLINE = "var(--text-soft)";
+  const FILL = "var(--attention)";
+  const OUTLINE = "var(--ink)";
 
   let showFirstOnly = $derived(operation === "union" || operation === "difference" || operation === "symmetric_difference");
   let showSecondOnly = $derived(operation === "union" || operation === "symmetric_difference");
@@ -30,6 +30,6 @@
   {#if showFirstOnly}<circle cx="15" cy="13" r="10" fill={FILL} mask="url(#{id}-outside-second)" />{/if}
   {#if showSecondOnly}<circle cx="25" cy="13" r="10" fill={FILL} mask="url(#{id}-outside-first)" />{/if}
   {#if showBoth}<circle cx="25" cy="13" r="10" fill={FILL} clip-path="url(#{id}-inside-first)" />{/if}
-  <circle cx="15" cy="13" r="10" fill="none" stroke={OUTLINE} stroke-width="1.2" />
-  <circle cx="25" cy="13" r="10" fill="none" stroke={OUTLINE} stroke-width="1.2" />
+  <circle cx="15" cy="13" r="10" fill="none" stroke={OUTLINE} stroke-width="2" />
+  <circle cx="25" cy="13" r="10" fill="none" stroke={OUTLINE} stroke-width="2" />
 </svg>

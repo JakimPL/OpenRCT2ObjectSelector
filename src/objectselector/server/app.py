@@ -23,7 +23,9 @@ from objectselector.errors import (
     UnknownTemplateError,
 )
 from objectselector.export.limits import OBJECT_LIMITS
+from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
+from objectselector.server.fonts import FontProvider
 from objectselector.server.images import ImageProvider
 from objectselector.server.schemas import (
     CombineBody,
@@ -54,6 +56,7 @@ from objectselector.server.schemas import (
 )
 
 PNG_TYPE: Final = "image/png"
+FONT_TYPE: Final = "font/ttf"
 IMAGE_CACHE_HEADER: Final = {"Cache-Control": "max-age=86400"}
 ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownSelectionError: 404,
@@ -74,6 +77,7 @@ NOT_FOUND: Final = 404
 class AppContext:
     service: EditorService
     images: ImageProvider
+    fonts: FontProvider
 
 
 def selections_router(service: EditorService) -> APIRouter:
@@ -233,10 +237,24 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     return router
 
 
-def png_response(data: bytes | None) -> Response:
+def interface_router(fonts: FontProvider) -> APIRouter:
+    router = APIRouter(prefix="/api/interface")
+
+    @router.get("/fonts/{style}")
+    def font(style: FontStyle) -> Response:
+        return cached_response(fonts.font(style), FONT_TYPE)
+
+    return router
+
+
+def cached_response(data: bytes | None, media_type: str) -> Response:
     if data is None:
         return Response(status_code=NOT_FOUND)
-    return Response(content=data, media_type=PNG_TYPE, headers=IMAGE_CACHE_HEADER)
+    return Response(content=data, media_type=media_type, headers=IMAGE_CACHE_HEADER)
+
+
+def png_response(data: bytes | None) -> Response:
+    return cached_response(data, PNG_TYPE)
 
 
 def error_status(error: SelectorError) -> int:
@@ -265,5 +283,6 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
     app.include_router(files_router(context.service, context.images))
+    app.include_router(interface_router(context.fonts))
     mount_web(app, web_directory)
     return app

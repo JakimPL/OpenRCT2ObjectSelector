@@ -3,125 +3,82 @@
   import { text } from "../lib/messages";
   import Icon from "./Icon.svelte";
 
-  let progress = $derived.by(() => {
-    const summary = app.summary;
-    if (summary === null) return { label: "", share: 0 };
-    return app.view === "themes"
-      ? { label: text.progressThemes(summary.decided_themes, summary.themes), share: summary.decided_themes / Math.max(1, summary.themes) }
-      : { label: text.progressSets(summary.decided_sets, summary.sets), share: summary.decided_sets / Math.max(1, summary.sets) };
-  });
-
   function pick(event: Event): void {
     void app.choose(Number((event.currentTarget as HTMLSelectElement).value));
   }
 </script>
 
 <header>
-  <div class="brand">
-    <span class="logo"><Icon name="logo" size={24} /></span>
-    <span class="heading">{text.appName}</span>
+  <div class="block scheme-blue raised">
+    <span class="brand"><Icon name="logo" size={20} />{text.appName}</span>
+    <nav class="segmented" aria-label={text.views}>
+      <button type="button" aria-current={app.view === "themes" ? "page" : undefined} onclick={() => app.show("themes")}>{text.themes}</button>
+      <button type="button" aria-current={app.view === "objects" ? "page" : undefined} onclick={() => app.show("objects")}>{text.objects}</button>
+    </nav>
   </div>
-  <nav class="segmented" aria-label="Views">
-    <button type="button" aria-current={app.view === "themes" ? "page" : undefined} onclick={() => app.show("themes")}>{text.themes}</button>
-    <button type="button" aria-current={app.view === "objects" ? "page" : undefined} onclick={() => app.show("objects")}>{text.objects}</button>
-  </nav>
-  <label class="selection muted">
-    {text.selection}
-    <select class="field" value={String(app.selection)} onchange={pick}>
-      {#each app.selections as item (item.identifier)}
-        <option value={String(item.identifier)}>{item.name}</option>
-      {/each}
-    </select>
-  </label>
-  <button type="button" class="button quiet" onclick={() => (app.selectionsOpen = true)}>{text.selections}</button>
-  <div class="progress muted">
-    <div class="meter"><div style:width="{Math.round(progress.share * 100)}%"></div></div>
-    <span>{progress.label}</span>
+  <div class="block wide scheme-blue raised">
+    <label class="selection">
+      {text.selection}
+      <select class="field" value={String(app.selection)} onchange={pick}>
+        {#each app.selections as item (item.identifier)}
+          <option value={String(item.identifier)}>{item.name}</option>
+        {/each}
+      </select>
+    </label>
+    <button type="button" class="button" onclick={() => (app.selectionsOpen = true)}>{text.selections}</button>
   </div>
-  <span class="save" class:failed={app.failure !== null} role="status">
-    {#if app.failure}
-      <Icon name="warning" />{text.saveFailed} {app.failure.message}
-      <button type="button" class="link" onclick={() => void app.failure?.retry()}>{text.retry}</button>
-    {:else if app.pending > 0}
-      <span class="spinner" aria-hidden="true"></span>{text.saving}
-    {:else if app.lastSaved}
-      <Icon name="check" />{text.saved}
-    {:else}
-      {text.autosave}
-    {/if}
-  </span>
-  <button type="button" class="button primary" onclick={() => (app.exportOpen = true)}>
-    <Icon name="download" />{text.exportLandscape}
-  </button>
+  <div class="spacer"></div>
+  <div class="block scheme-brown raised">
+    <button type="button" class="button" onclick={() => (app.exportOpen = true)}>
+      <Icon name="download" />{text.exportLandscape}
+    </button>
+  </div>
 </header>
 
 <style>
   header {
     display: flex;
     flex-wrap: wrap;
+    align-items: stretch;
+    gap: calc(3 * var(--pixel));
+  }
+
+  .block {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    padding: 10px 20px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    gap: calc(4 * var(--pixel));
+    padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 18px;
+    gap: calc(3 * var(--pixel));
+    color: var(--attention);
+    text-shadow: var(--text-outline);
   }
 
-  .logo {
-    color: var(--accent);
-    display: flex;
+  .wide {
+    flex: 0 1 640px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .selection {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: calc(4 * var(--pixel));
   }
 
-  .progress {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1 1 260px;
+  .selection select {
+    flex: 1;
+    min-width: 120px;
   }
 
-  .save {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--muted);
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .save.failed {
-    color: var(--reject-text);
-    white-space: normal;
-  }
-
-  .spinner {
-    width: 12px;
-    height: 12px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 700ms linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .progress .meter {
-    flex: 0 1 200px;
-    height: 6px;
+  .spacer {
+    flex: 1;
   }
 </style>

@@ -83,24 +83,24 @@
     {#each OPERATIONS as item (item)}
       <button type="button" role="radio" aria-checked={operation === item} class="operation" onclick={() => (operation = item)}>
         <VennIcon operation={item} />
-        <span class="operation-name">{text.operations[item][0]}</span>
+        <span>{text.operations[item][0]}</span>
         <span class="faint">{text.operations[item][1]}</span>
       </button>
     {/each}
   </div>
   <span class="faint">{text.combineHint}</span>
-  <section class="preview" aria-label={text.preview}>
-    <h2>{text.preview}</h2>
+  <fieldset class="group preview">
+    <legend>{text.preview}</legend>
     {#if preview}
-      <span class="muted">{text.previewThemes(preview.themes)}</span>
+      <span>{text.previewThemes(preview.themes)}</span>
       {#if preview.kept.length === 0}
-        <span class="muted">{text.nothingKept}</span>
+        <span>{text.nothingKept}</span>
       {:else}
         <ul>
           {#each preview.kept as item (item.object_type)}
             <li class:bad={item.kept > item.limit}>
               <span>{typeNames[item.object_type]}</span>
-              <span>{item.kept.toLocaleString("en-US")} <span class="faint">of {item.limit.toLocaleString("en-US")}</span></span>
+              <span>{text.countOfLimit(item.kept, item.limit)}</span>
             </li>
           {/each}
         </ul>
@@ -109,7 +109,7 @@
         <p class="notice bad">{text.overLimit(typeNames[item.object_type], item.limit, item.kept - item.limit)}</p>
       {/each}
     {/if}
-  </section>
+  </fieldset>
   <label class="field-label">{text.name}<input class="field" bind:value={name} oninput={() => (edited = true)} /></label>
   <div class="row end">
     <button type="button" class="button primary" disabled={busy || !name.trim()} onclick={create}>{text.createSelection}</button>
@@ -120,58 +120,42 @@
   .pickers {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: calc(6 * var(--pixel));
   }
 
   .operations {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: calc(2 * var(--pixel));
   }
 
   .operation {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    padding: 10px 12px;
-    background: var(--raised);
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    gap: calc(2 * var(--pixel));
+    padding: calc(4 * var(--pixel));
+    border: 0;
+    color: var(--ink);
     text-align: left;
-    transition: border-color 120ms ease, transform 120ms ease;
+    background: var(--shade-light);
+    box-shadow: var(--bevel-raised);
   }
 
   .operation:hover {
-    border-color: #47505e;
+    background: var(--shade-lighter);
   }
 
+  .operation[aria-checked="true"],
   .operation:active {
-    transform: scale(0.97);
-  }
-
-  .operation[aria-checked="true"] {
-    border-color: var(--accent);
-    background: #2c2a22;
-  }
-
-  .operation-name {
-    font-weight: 600;
+    background: var(--shade-lighter);
+    box-shadow: var(--bevel-pressed);
   }
 
   .preview {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px 14px;
-    background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 15px;
+    gap: calc(2 * var(--pixel));
   }
 
   ul {
@@ -180,17 +164,18 @@
     list-style: none;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 20px;
+    gap: 0 calc(10 * var(--pixel));
   }
 
   li {
     display: flex;
     justify-content: space-between;
-    gap: 8px;
+    gap: calc(4 * var(--pixel));
   }
 
   li.bad {
-    color: var(--reject-text);
-    font-weight: 600;
+    padding: 0 calc(2 * var(--pixel));
+    color: var(--paper);
+    background: var(--reject);
   }
 </style>

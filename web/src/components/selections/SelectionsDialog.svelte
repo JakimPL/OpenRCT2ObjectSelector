@@ -3,7 +3,6 @@
 
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import Icon from "../Icon.svelte";
   import CombineTab from "./CombineTab.svelte";
   import ImportTab from "./ImportTab.svelte";
   import YourSelectionsTab from "./YourSelectionsTab.svelte";
@@ -26,17 +25,17 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="selections-title" onclose={() => (app.selectionsOpen = false)}>
-  <div class="head">
-    <h1 id="selections-title" class="heading">{text.selectionsTitle}</h1>
-    <button type="button" class="button quiet close" aria-label={text.close} onclick={close}><Icon name="close" size={18} /></button>
+<dialog bind:this={dialog} class="window scheme-grey" aria-labelledby="selections-title" onclose={() => (app.selectionsOpen = false)}>
+  <div class="window-caption">
+    <h1 id="selections-title" class="window-title">{text.selectionsTitle}</h1>
+    <button type="button" class="window-close" aria-label={text.close} onclick={close}>✕</button>
   </div>
-  <div class="tabs" role="tablist">
+  <div class="tabs scheme-blue" role="tablist">
     {#each TABS as item (item.key)}
-      <button type="button" role="tab" aria-selected={tab === item.key} onclick={() => (tab = item.key)}>{item.label}</button>
+      <button type="button" class="tab" role="tab" aria-selected={tab === item.key} onclick={() => (tab = item.key)}>{item.label}</button>
     {/each}
   </div>
-  <div class="body" role="tabpanel">
+  <div class="window-page scheme-blue body" role="tabpanel">
     {#if tab === "yours"}
       <YourSelectionsTab onDone={close} />
     {:else if tab === "import"}
@@ -49,63 +48,11 @@
 
 <style>
   dialog {
-    width: min(780px, calc(100vw - 32px));
-    padding: 0;
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-  }
-
-  dialog::backdrop {
-    background: rgba(8, 9, 12, 0.7);
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 22px;
-  }
-
-  .close {
-    border: 0;
-  }
-
-  .tabs {
-    display: flex;
-    gap: 4px;
-    padding: 10px 24px 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tabs button {
-    padding: 10px 14px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    transition: color 120ms ease, border-color 120ms ease;
-  }
-
-  .tabs button:hover {
-    color: var(--text);
-  }
-
-  .tabs button[aria-selected="true"] {
-    border-bottom-color: var(--accent);
-    color: var(--text);
-    font-weight: 600;
+    width: min(860px, calc(100vw - 32px));
   }
 
   .body {
-    padding: 20px 24px 24px;
+    padding: calc(6 * var(--pixel));
     max-height: 70vh;
     overflow-y: auto;
   }
@@ -113,37 +60,20 @@
   .body :global(.stack) {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: calc(5 * var(--pixel));
   }
 
   .body :global(.field-label) {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    color: var(--muted);
-  }
-
-  .body :global(.notice) {
-    margin: 0;
-    padding: 12px 14px;
-    border-radius: 10px;
-    line-height: 1.45;
-    background: #1f2a26;
-    border: 1px solid var(--keep);
-    color: var(--keep-text);
-  }
-
-  .body :global(.notice.bad) {
-    background: #2a1f1d;
-    border-color: #5a3530;
-    color: #f6d0ca;
+    gap: calc(2 * var(--pixel));
   }
 
   .body :global(.row) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: calc(3 * var(--pixel));
   }
 
   .body :global(.end) {

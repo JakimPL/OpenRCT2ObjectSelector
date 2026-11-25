@@ -3,6 +3,7 @@
 
   import ExportDialog from "./components/ExportDialog.svelte";
   import Header from "./components/Header.svelte";
+  import StatusBar from "./components/StatusBar.svelte";
   import Toast from "./components/Toast.svelte";
   import SelectionsDialog from "./components/selections/SelectionsDialog.svelte";
   import ObjectsView from "./components/objects/ObjectsView.svelte";
@@ -18,7 +19,7 @@
 <div class="shell">
   <Header />
   {#if app.error}
-    <p class="error" role="alert">{text.errorPrefix} {app.error}</p>
+    <p class="error scheme-red raised" role="alert">{text.errorPrefix} {app.error}</p>
   {/if}
   {#if app.selection !== null}
     {#if app.view === "themes"}
@@ -27,8 +28,9 @@
       <ObjectsView selection={app.selection} />
     {/if}
   {:else}
-    <p class="empty">{text.loading}</p>
+    <p class="empty outlined">{text.loading}</p>
   {/if}
+  <StatusBar />
   <Toast />
   {#if app.selectionsOpen}
     <SelectionsDialog />
@@ -43,13 +45,12 @@
     height: 100vh;
     display: flex;
     flex-direction: column;
+    gap: calc(3 * var(--pixel));
+    padding: calc(3 * var(--pixel));
   }
 
   .error {
     margin: 0;
-    padding: 10px 20px;
-    background: #2a1f1d;
-    color: #f6d0ca;
-    border-bottom: 1px solid #5a3530;
+    padding: calc(3 * var(--pixel)) calc(6 * var(--pixel));
   }
 </style>

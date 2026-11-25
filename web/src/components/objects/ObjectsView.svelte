@@ -5,7 +5,9 @@
   import { PagedList } from "../../lib/paged.svelte";
   import type { Decision, IssueCode, ObjectCard, ObjectQuery, ObjectSort, ObjectType, StatusFilter } from "../../lib/types";
   import { visible } from "../../lib/visible";
+  import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
+  import Window from "../Window.svelte";
   import { decisionMessage, flashOf, optimistic, type Flash } from "./decisions";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
@@ -143,82 +145,88 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="layout">
-  <aside class="sidebar" aria-label={text.objectTypes}>
-    <div class="sidebar-group">
-      <span class="label">{text.objectTypes}</span>
-      {#each types as item (item.object_type)}
-        <button type="button" class="filter" aria-pressed={query.object_type === item.object_type} onclick={() => setQuery({ object_type: item.object_type as ObjectType })}>
-          {typeNames[item.object_type]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
-        </button>
-      {/each}
-    </div>
-    <div class="sidebar-group">
-      <span class="label">{text.decision}</span>
-      {#each STATUSES as status (status)}
-        <button type="button" class="filter" aria-pressed={query.status === status} onclick={() => setQuery({ status })}>{statusLabels[status]}</button>
-      {/each}
-    </div>
-    <div class="sidebar-group">
-      <span class="label">{text.problemsFound}</span>
-      <button type="button" class="filter" aria-pressed={query.problem === null} onclick={() => setQuery({ problem: null })}>{statusLabels.all}</button>
-      {#each app.summary?.problems ?? [] as problem (problem.code)}
-        <button type="button" class="filter" aria-pressed={query.problem === problem.code} onclick={() => setQuery({ problem: problem.code as IssueCode })}>
-          {issueLabels[problem.code]}<span class="count">{problem.count.toLocaleString("en-US")}</span>
-        </button>
-      {/each}
-    </div>
-  </aside>
+  <Window title={text.objectsWindow(typeNames[query.object_type])} frame="purple" page="grey" size="fill">
+    <div class="content">
+      <aside class="sidebar" aria-label={text.objectTypes}>
+        <GroupBox title={text.objectTypes}>
+          <div class="list">
+            {#each types as item (item.object_type)}
+              <button type="button" class="filter" aria-pressed={query.object_type === item.object_type} onclick={() => setQuery({ object_type: item.object_type as ObjectType })}>
+                {typeNames[item.object_type]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+        <GroupBox title={text.decision}>
+          <div class="list">
+            {#each STATUSES as status (status)}
+              <button type="button" class="filter" aria-pressed={query.status === status} onclick={() => setQuery({ status })}>{statusLabels[status]}</button>
+            {/each}
+          </div>
+        </GroupBox>
+        <GroupBox title={text.problemsFound}>
+          <div class="list">
+            <button type="button" class="filter" aria-pressed={query.problem === null} onclick={() => setQuery({ problem: null })}>{statusLabels.all}</button>
+            {#each app.summary?.problems ?? [] as problem (problem.code)}
+              <button type="button" class="filter" aria-pressed={query.problem === problem.code} onclick={() => setQuery({ problem: problem.code as IssueCode })}>
+                {issueLabels[problem.code]}<span class="count">{problem.count.toLocaleString("en-US")}</span>
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+      </aside>
 
-  <main>
-    <div class="toolbar">
-      <label class="search">
-        <Icon name="search" size={16} />
-        <span class="visually-hidden">{text.searchObjects}</span>
-        <input type="search" placeholder={text.searchObjects} bind:value={search} />
-      </label>
-      <button type="button" class="chip" aria-pressed={query.by_set} onclick={() => setQuery({ by_set: !query.by_set })}>
-        {#if query.by_set}<Icon name="check" />{/if}{text.oneCardPerSet}
-      </button>
-      <button type="button" class="chip" aria-pressed={query.theme === "without_theme"} onclick={() => setQuery({ theme: query.theme === "without_theme" ? "all" : "without_theme" })}>
-        {#if query.theme === "without_theme"}<Icon name="check" />{/if}{text.onlyWithoutTheme}
-      </button>
-      <label class="sort muted">
-        {text.sort}
-        <select class="field" value={query.sort} onchange={(event) => setQuery({ sort: event.currentTarget.value as ObjectSort })}>
-          {#each SORTS as sort (sort)}<option value={sort}>{text.sortNames[sort]}</option>{/each}
-        </select>
-      </label>
-    </div>
-    <div class="status muted">
-      <span class="heading type-name">{typeNames[query.object_type]}</span>
-      {#if budget}<span>{text.setsSummary(budget.objects, budget.sets)}</span>{/if}
-      <span>· {objects.total.toLocaleString("en-US")} shown</span>
-      {#if budget}
-        <div class="budget">
-          <span>{text.kept_of_allowed(budget.kept, budget.limit)}</span>
-          <div class="meter" class:over={budget.kept > budget.limit}><div style:width="{Math.min(100, (budget.kept / budget.limit) * 100)}%"></div></div>
+      <main>
+        <div class="toolbar">
+          <label class="search">
+            <Icon name="search" size={16} />
+            <span class="visually-hidden">{text.searchObjects}</span>
+            <input type="search" placeholder={text.searchObjects} bind:value={search} />
+          </label>
+          <button type="button" class="chip" aria-pressed={query.by_set} onclick={() => setQuery({ by_set: !query.by_set })}>{text.oneCardPerSet}</button>
+          <button type="button" class="chip" aria-pressed={query.theme === "without_theme"} onclick={() => setQuery({ theme: query.theme === "without_theme" ? "all" : "without_theme" })}>
+            {text.onlyWithoutTheme}
+          </button>
+          <label class="sort">
+            {text.sort}
+            <select class="field" value={query.sort} onchange={(event) => setQuery({ sort: event.currentTarget.value as ObjectSort })}>
+              {#each SORTS as sort (sort)}<option value={sort}>{text.sortNames[sort]}</option>{/each}
+            </select>
+          </label>
         </div>
-      {/if}
+        <div class="status">
+          {#if budget}<span>{text.setsSummary(budget.objects, budget.sets)}</span>{/if}
+          <span>{text.shown(objects.total)}</span>
+          {#if budget}
+            <div class="budget">
+              <span>{text.kept_of_allowed(budget.kept, budget.limit)}</span>
+              <div class="meter" class:over={budget.kept > budget.limit}><div style:width="{Math.min(100, (budget.kept / budget.limit) * 100)}%"></div></div>
+            </div>
+          {/if}
+        </div>
+        <div class="scroller">
+          <div class="grid">
+            {#each objects.items as card, index (card.key)}
+              <ObjectTile
+                {card}
+                {index}
+                focused={index === focus && shownKey === null}
+                flash={flashes[card.key] ?? null}
+                onFocus={() => {
+                  focus = index;
+                  shownKey = null;
+                }}
+                onKeep={() => decide(index, card.own === "keep" ? null : "keep", false)}
+                onReject={() => decide(index, card.own === "reject" ? null : "reject", query.by_set)}
+              />
+            {/each}
+          </div>
+          {#if !objects.loading && objects.items.length === 0}<p class="empty">{text.nothingFound}</p>{/if}
+          {#if !objects.complete}<div class="more" use:visible={() => void objects.more()}>{text.loading}</div>{/if}
+        </div>
+      </main>
     </div>
-    <div class="grid">
-      {#each objects.items as card, index (card.key)}
-        <ObjectTile
-          {card}
-          {index}
-          focused={index === focus && shownKey === null}
-          flash={flashes[card.key] ?? null}
-          onFocus={() => {
-            focus = index;
-            shownKey = null;
-          }}
-          onKeep={() => decide(index, card.own === "keep" ? null : "keep", false)}
-          onReject={() => decide(index, card.own === "reject" ? null : "reject", query.by_set)}
-        />
-      {/each}
-    </div>
-    {#if !objects.loading && objects.items.length === 0}<p class="empty">{text.nothingFound}</p>{/if}
-    {#if !objects.complete}<div class="more" use:visible={() => void objects.more()}>{text.loading}</div>{/if}
-  </main>
+  </Window>
 
   {#if panelKey !== null}
     <ObjectPanel
@@ -235,7 +243,9 @@
       <FilesPanel {selection} objectKey={panelKey} onClose={() => (filesOpen = false)} />
     {/if}
   {:else}
-    <aside class="panel"><p class="muted">{text.pickObject}</p></aside>
+    <Window title={text.objects} frame="grey" page="yellow" size="side">
+      <p class="panel">{text.pickObject}</p>
+    </Window>
   {/if}
 </div>
 
@@ -244,55 +254,66 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    gap: calc(3 * var(--pixel));
+  }
+
+  .content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
 
   main {
     flex: 1;
     min-width: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 calc(4 * var(--pixel)) calc(4 * var(--pixel)) 0;
   }
 
   .sort {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: calc(4 * var(--pixel));
   }
 
   .status {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 12px 20px;
-  }
-
-  .type-name {
-    font-size: 20px;
-    color: var(--text);
+    gap: calc(2 * var(--pixel)) calc(8 * var(--pixel));
+    padding: 0 calc(4 * var(--pixel)) calc(4 * var(--pixel));
   }
 
   .budget {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: calc(4 * var(--pixel));
   }
 
   .budget .meter {
     width: 160px;
   }
 
+  .scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--shade-mid-light);
+    box-shadow: var(--bevel-inset);
+  }
+
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-    gap: 12px;
-    padding: 4px 20px 28px;
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: calc(4 * var(--pixel));
+    padding: calc(4 * var(--pixel));
   }
 
   .more {
-    padding: 20px;
-    color: var(--faint);
+    padding: calc(8 * var(--pixel));
     text-align: center;
   }
 </style>

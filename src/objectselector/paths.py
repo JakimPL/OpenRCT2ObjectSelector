@@ -60,6 +60,10 @@ class OpenRCT2Layout(BaseModel):
     def vanilla_object_directory(self) -> Path:
         return self.install_directory / "data" / "object"
 
+    @property
+    def fonts_file(self) -> Path:
+        return self.install_directory / "data" / "fonts.dat"
+
 
 class RCT2Layout(BaseModel):
     """File layout of an original RollerCoaster Tycoon 2 installation."""

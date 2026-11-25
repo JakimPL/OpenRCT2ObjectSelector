@@ -175,6 +175,16 @@ class TestEditorScenario:
         assert "editor" in client.get("/").text
 
 
+def test_game_font_is_served_from_the_installation(
+    client: TestClient, settings: Settings, font_file_bytes: bytes
+) -> None:
+    assert client.get("/api/interface/fonts/small").status_code == 404
+    settings.openrct2.fonts_file.write_bytes(font_file_bytes)
+    response = client.get("/api/interface/fonts/medium")
+    assert (response.status_code, response.headers["content-type"]) == (200, "font/ttf")
+    assert client.get("/api/interface/fonts/huge").status_code == 422
+
+
 def test_missing_web_build_explains_itself(settings: Settings, tmp_path: Path) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)

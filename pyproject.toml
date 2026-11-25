@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 authors = [{ name = "Jakim (Stage Magician)", email = "jakimpl@gmail.com" }]
 dependencies = [
     "fastapi>=0.165.0",
+    "fonttools>=4.69.1",
     "numpy>=2.5.5",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
@@ -63,6 +64,10 @@ explicit_package_bases = true
 disallow_subclassing_any = true
 warn_unused_ignores = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["fontTools.*"]
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

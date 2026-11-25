@@ -1,0 +1,62 @@
+/* A solid ring is the user's own choice; a dashed ring is a choice inherited from a theme. */
+.ring-theme-keep {
+  outline: calc(2 * var(--pixel)) dashed var(--keep-line);
+  outline-offset: calc(-2 * var(--pixel));
+}
+
+.ring-own-keep {
+  outline: calc(2 * var(--pixel)) solid var(--keep-line);
+  outline-offset: calc(-2 * var(--pixel));
+}
+
+.ring-theme-reject {
+  outline: calc(2 * var(--pixel)) dashed var(--reject-line);
+  outline-offset: calc(-2 * var(--pixel));
+}
+
+.ring-own-reject {
+  outline: calc(2 * var(--pixel)) solid var(--reject-line);
+  outline-offset: calc(-2 * var(--pixel));
+}
+
+@keyframes flash-keep {
+  from {
+    filter: brightness(1.5);
+    box-shadow: 0 0 0 calc(3 * var(--pixel)) var(--keep-line);
+  }
+}
+
+@keyframes flash-reject {
+  from {
+    filter: brightness(1.5);
+    box-shadow: 0 0 0 calc(3 * var(--pixel)) var(--reject-line);
+  }
+}
+
+@keyframes flash-neutral {
+  from {
+    filter: brightness(1.5);
+    box-shadow: 0 0 0 calc(3 * var(--pixel)) var(--paper);
+  }
+}
+
+.flash-keep {
+  animation: flash-keep 450ms steps(4, end);
+}
+
+.flash-reject {
+  animation: flash-reject 450ms steps(4, end);
+}
+
+.flash-neutral {
+  animation: flash-neutral 450ms steps(4, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

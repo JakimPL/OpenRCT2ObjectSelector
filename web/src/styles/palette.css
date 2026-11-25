@@ -1,0 +1,107 @@
+:root {
+  --grey-0: #172323;
+  --grey-1: #233333;
+  --grey-2: #2f4343;
+  --grey-3: #3f5353;
+  --grey-4: #4b6363;
+  --grey-5: #5b7373;
+  --grey-6: #6f8383;
+  --grey-7: #839797;
+  --grey-8: #9fafaf;
+  --grey-9: #b7c3c3;
+  --grey-10: #d3dbdb;
+  --grey-11: #eff3f3;
+
+  --purple-2: #333767;
+  --purple-3: #3f4377;
+  --purple-4: #53538b;
+  --purple-5: #63639b;
+  --purple-6: #7777af;
+  --purple-7: #8b8bbf;
+  --purple-8: #9f9fcf;
+  --purple-9: #b7b7df;
+  --purple-11: #efefff;
+
+  --blue-2: #0733a7;
+  --blue-3: #0f43bb;
+  --blue-4: #1b53cb;
+  --blue-5: #2b67df;
+  --blue-6: #4387e3;
+  --blue-7: #5ba3e7;
+  --blue-8: #77bbef;
+  --blue-9: #8fd3f3;
+  --blue-11: #d7f7ff;
+
+  --green-2: #17471f;
+  --green-3: #23532b;
+  --green-4: #2f633b;
+  --green-5: #3b734b;
+  --green-6: #4f875f;
+  --green-7: #639b77;
+  --green-8: #7baf8b;
+  --green-9: #93c7a7;
+  --green-10: #afdbc3;
+  --green-11: #cff3df;
+
+  --brown-1: #371f07;
+  --brown-2: #472f0f;
+  --brown-3: #5b3f1f;
+  --brown-4: #6b5333;
+  --brown-5: #7b674b;
+  --brown-6: #8f7f6b;
+  --brown-7: #a3937f;
+  --brown-8: #bbab93;
+  --brown-10: #e7dbc3;
+
+  --bordeaux-2: #5f0707;
+  --bordeaux-3: #6f0f0f;
+  --bordeaux-4: #7f1b1b;
+  --bordeaux-5: #8f2727;
+  --bordeaux-6: #a33b3b;
+  --bordeaux-7: #b34f4f;
+  --bordeaux-8: #c76767;
+  --bordeaux-9: #d77f7f;
+  --bordeaux-11: #ffbfbf;
+
+  --bright-green-0: #0f3f00;
+  --bright-green-4: #278f07;
+  --bright-green-6: #47af27;
+  --bright-green-8: #6fcf57;
+  --bright-green-9: #8bdf73;
+
+  --red-3: #8f0000;
+  --red-5: #c70000;
+  --red-8: #ff4f43;
+  --red-9: #ff7b73;
+
+  --yellow-0: #471b00;
+  --yellow-1: #5f2b00;
+  --yellow-2: #773f00;
+  --yellow-3: #8f5307;
+  --yellow-4: #a76f07;
+  --yellow-5: #bf8b0f;
+  --yellow-6: #d7a713;
+  --yellow-7: #f3cb1b;
+  --yellow-9: #fff35f;
+  --orange-9: #ffb76b;
+  --lavender: #d7c3f3;
+
+  --ink: var(--grey-0);
+  --paper: var(--grey-11);
+  --ground: var(--green-3);
+  --keep: var(--bright-green-6);
+  --keep-edge-dark: var(--bright-green-4);
+  --keep-edge-light: var(--bright-green-9);
+  --keep-line: var(--bright-green-8);
+  --keep-ink: var(--bright-green-0);
+  --reject: var(--red-5);
+  --reject-edge-dark: var(--red-3);
+  --reject-edge-light: var(--red-9);
+  --reject-line: var(--red-8);
+  --attention: var(--yellow-9);
+  --tooltip: var(--orange-9);
+  --tooltip-edge: var(--yellow-3);
+  --backdrop: rgb(23 35 35 / 0.6);
+
+  color-scheme: dark;
+}

@@ -66,13 +66,13 @@
     </label>
     <span class="faint">{text.parksHint}</span>
     <label class="field-label">{text.name}<input class="field" bind:value={name} /></label>
-    <fieldset>
+    <fieldset class="group">
       <legend>{text.missingTitle}</legend>
       {#each OPTIONS as option (option)}
         <label class="option" class:chosen={missing === option}>
           <input type="radio" name="missing" value={option} bind:group={missing} />
           <span>
-            <span class="option-title">{text.missingOptions[option][0]}</span>
+            <span>{text.missingOptions[option][0]}</span>
             <span class="faint">{text.missingOptions[option][1]}</span>
           </span>
         </label>
@@ -98,51 +98,34 @@
 
 <style>
   fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-  }
-
-  legend {
-    margin-bottom: 8px;
-    color: var(--muted);
+    gap: calc(2 * var(--pixel));
   }
 
   .option {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    background: var(--raised);
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    gap: calc(4 * var(--pixel));
+    padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
     cursor: pointer;
-    transition: border-color 120ms ease;
   }
 
-  .option:hover {
-    border-color: #47505e;
+  .option:hover,
+  .option.chosen {
+    background: var(--shade-lighter);
   }
 
   .option.chosen {
-    border-color: var(--accent);
+    box-shadow: inset 0 0 0 var(--pixel) var(--shade-mid-dark);
   }
 
   .option input {
-    margin-top: 3px;
-    accent-color: var(--accent);
+    margin-top: calc(1 * var(--pixel));
   }
 
   .option > span {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-  }
-
-  .option-title {
-    font-weight: 600;
   }
 </style>

@@ -51,12 +51,12 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="export-title" onclose={() => (app.exportOpen = false)}>
-  <div class="head">
-    <h1 id="export-title" class="heading">{text.exportTitle}</h1>
-    <button type="button" class="button quiet close" aria-label={text.close} onclick={close}><Icon name="close" size={18} /></button>
+<dialog bind:this={dialog} class="window scheme-green" aria-labelledby="export-title" onclose={() => (app.exportOpen = false)}>
+  <div class="window-caption">
+    <h1 id="export-title" class="window-title">{text.exportTitle}</h1>
+    <button type="button" class="window-close" aria-label={text.close} onclick={close}>✕</button>
   </div>
-  <div class="body">
+  <div class="window-page body">
     <div class="fields">
       <label>{text.landscapeName}<input class="field" type="text" bind:value={name} /></label>
       <label>
@@ -66,101 +66,71 @@
         </select>
       </label>
     </div>
-    {#if templates.length === 0}<p class="warning">{text.noTemplates}</p>{/if}
+    {#if templates.length === 0}<p class="notice bad">{text.noTemplates}</p>{/if}
     <div class="table">
-      <span class="label">{text.objectType}</span><span class="label">{text.keptColumn}</span><span class="label">{text.roomColumn}</span>
+      <span class="head">{text.objectType}</span><span class="head">{text.keptColumn}</span><span class="head">{text.roomColumn}</span>
       {#each rows as row (row.object_type)}
         <span class:bad={row.kept > row.limit}>{typeNames[row.object_type]}</span>
         <span class="number" class:bad={row.kept > row.limit}>{row.kept.toLocaleString("en-US")}</span>
         <span class="room">
           <span class="meter" class:over={row.kept > row.limit}><span style:width="{Math.min(100, (row.kept / row.limit) * 100)}%"></span></span>
-          <span class="faint">of {row.limit.toLocaleString("en-US")}</span>
+          <span class="limit">{text.ofLimit(row.limit)}</span>
         </span>
       {/each}
     </div>
     {#each over as row (row.object_type)}
-      <p class="warning" role="alert"><Icon name="warning" />{text.overLimit(typeNames[row.object_type], row.limit, row.kept - row.limit)}</p>
+      <p class="notice bad" role="alert"><Icon name="warning" />{text.overLimit(typeNames[row.object_type], row.limit, row.kept - row.limit)}</p>
     {/each}
     <label class="check"><input type="checkbox" bind:checked={overwrite} />{text.replaceExisting}</label>
-    {#if result}<p class="success" role="status">{result}</p>{/if}
-    {#if failure}<p class="warning" role="alert">{failure}</p>{/if}
-  </div>
-  <div class="foot">
-    <button type="button" class="button quiet" onclick={close}>{text.cancel}</button>
-    <button type="button" class="button primary" disabled={busy || over.length > 0 || !template || !name.trim()} onclick={exportPark}>
-      <Icon name="download" />{busy ? text.exporting : text.exportLandscape}
-    </button>
+    {#if result}<p class="notice" role="status">{result}</p>{/if}
+    {#if failure}<p class="notice bad" role="alert">{failure}</p>{/if}
+    <div class="foot">
+      <button type="button" class="button" onclick={close}>{text.cancel}</button>
+      <button type="button" class="button primary" disabled={busy || over.length > 0 || !template || !name.trim()} onclick={exportPark}>
+        <Icon name="download" />{busy ? text.exporting : text.exportLandscape}
+      </button>
+    </div>
   </div>
 </dialog>
 
 <style>
   dialog {
-    width: min(760px, calc(100vw - 32px));
-    padding: 0;
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-  }
-
-  dialog::backdrop {
-    background: rgba(8, 9, 12, 0.7);
-  }
-
-  .head,
-  .foot {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 24px;
-  }
-
-  .head {
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .foot {
-    justify-content: flex-end;
-    border-top: 1px solid var(--border);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 22px;
-  }
-
-  .close {
-    border: 0;
+    width: min(820px, calc(100vw - 32px));
   }
 
   .body {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 20px 24px;
-    max-height: 70vh;
+    gap: calc(5 * var(--pixel));
+    padding: calc(6 * var(--pixel));
+    max-height: 80vh;
     overflow-y: auto;
   }
 
   .fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: calc(6 * var(--pixel));
   }
 
   .fields label {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    color: var(--muted);
+    gap: calc(2 * var(--pixel));
   }
 
   .table {
     display: grid;
     grid-template-columns: 1.4fr 0.6fr 2fr;
-    gap: 10px 12px;
+    gap: calc(1 * var(--pixel)) calc(6 * var(--pixel));
     align-items: center;
+    padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
+    background: var(--shade-mid-light);
+    box-shadow: var(--bevel-inset);
+  }
+
+  .head {
+    color: var(--shade-bright);
   }
 
   .number {
@@ -170,7 +140,7 @@
   .room {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: calc(4 * var(--pixel));
   }
 
   .room .meter {
@@ -181,51 +151,40 @@
   .room .meter span {
     display: block;
     height: 100%;
-    background: var(--accent);
+    background: var(--keep);
+    box-shadow:
+      inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) 0 var(--keep-edge-dark),
+      inset var(--pixel) var(--pixel) 0 var(--keep-edge-light);
   }
 
   .room .meter.over span {
-    background: #e0705f;
+    background: var(--reject);
+    box-shadow:
+      inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) 0 var(--reject-edge-dark),
+      inset var(--pixel) var(--pixel) 0 var(--reject-edge-light);
+  }
+
+  .limit {
+    flex: 0 0 5.5em;
+    font-family: var(--font-detail);
   }
 
   .bad {
-    color: var(--reject-text);
-    font-weight: 600;
-  }
-
-  .warning,
-  .success {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin: 0;
-    padding: 12px 14px;
-    border-radius: 10px;
-    line-height: 1.45;
-  }
-
-  .warning {
-    background: #2a1f1d;
-    border: 1px solid #5a3530;
-    color: #f6d0ca;
-  }
-
-  .success {
-    background: #1f2a26;
-    border: 1px solid var(--keep);
-    color: var(--keep-text);
+    padding: 0 calc(2 * var(--pixel));
+    color: var(--paper);
+    background: var(--reject);
   }
 
   .check {
     display: flex;
     align-items: center;
-    gap: 10px;
-    color: var(--text-soft);
+    gap: calc(4 * var(--pixel));
+    cursor: pointer;
   }
 
-  .check input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent);
+  .foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: calc(3 * var(--pixel));
   }
 </style>

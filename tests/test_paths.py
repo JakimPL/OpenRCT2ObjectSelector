@@ -8,6 +8,7 @@ def test_landscape_path_places_bare_names(tmp_path: Path) -> None:
     assert layout.landscape_path(Path("Mine")) == tmp_path / "landscape" / "Mine.park"
     assert layout.landscape_path(tmp_path / "x.park") == tmp_path / "x.park"
     assert layout.default_template == tmp_path / "landscape" / "Empty.park"
+    assert layout.fonts_file == tmp_path / "data" / "fonts.dat"
 
 
 def test_csg_files_need_both_header_and_data(tmp_path: Path) -> None:
