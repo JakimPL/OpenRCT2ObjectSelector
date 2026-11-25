@@ -1,0 +1,183 @@
+from typing import Final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
+from objectselector.catalog.record import FileFormat, SourceKind
+from objectselector.decisions.model import Decision, Origin, State
+from objectselector.objects.types import ObjectType
+from objectselector.quality.report import IssueCode, Severity
+
+PAGE_SIZE: Final = 200
+MAXIMUM_PAGE_SIZE: Final = 2000
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class PageParameters(Schema):
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=PAGE_SIZE, ge=1, le=MAXIMUM_PAGE_SIZE)
+
+
+class ObjectListParameters(PageParameters):
+    """Query string of the object list; ``by_set`` shows one card per color set."""
+
+    object_type: ObjectType
+    text: str = ""
+    by_set: bool = True
+    status: StatusFilter = StatusFilter.ALL
+    theme: ThemeFilter = ThemeFilter.ALL
+    problem: IssueCode | None = None
+    sort: ObjectSort = ObjectSort.NAME
+
+
+class ThemeListParameters(PageParameters):
+    text: str = ""
+    source: SourceFilter = SourceFilter.ALL
+    status: StatusFilter = StatusFilter.ALL
+    contains: ObjectType | None = None
+    sort: ThemeSort = ThemeSort.NAME
+
+
+class SelectionItem(Schema):
+    identifier: int
+    name: str
+
+
+class SelectionName(Schema):
+    name: str
+
+
+class DecisionBody(Schema):
+    """A decision to store; ``None`` clears it so the object follows its themes again."""
+
+    decision: Decision | None
+
+
+class ObjectDecisionBody(Schema):
+    decision: Decision | None
+    all_colors: bool
+
+
+class Issue(Schema):
+    code: IssueCode
+    severity: Severity
+    message: str
+
+
+class ObjectCard(Schema):
+    """One tile in a grid: a color set, or a single object when sets are split."""
+
+    key: str
+    name: str
+    object_type: ObjectType
+    thumbnail: str | None
+    colors: int
+    files: int
+    issues: list[IssueCode]
+    own: Decision | None
+    state: State
+    origin: Origin
+    mixed: bool
+    themes: int
+
+
+class Page[Item](Schema):
+    total: int
+    offset: int
+    items: list[Item]
+
+
+class FileItem(Schema):
+    identifier: str
+    path: str
+    file_format: FileFormat
+    source: SourceKind
+    used: bool
+
+
+class ThemeLink(Schema):
+    key: str
+    name: str
+    decision: Decision | None
+
+
+class ObjectDetail(Schema):
+    key: str
+    name: str
+    object_type: ObjectType
+    authors: list[str]
+    description: str
+    views: list[str]
+    own: Decision | None
+    state: State
+    origin: Origin
+    colors: list[ObjectCard]
+    files: list[FileItem]
+    neighbors: list[ObjectCard]
+    issues: list[Issue]
+    themes: list[ThemeLink]
+
+
+class ThemeCard(Schema):
+    key: str
+    name: str
+    icon: str | None
+    source: SourceKind
+    members: int
+    type_counts: dict[ObjectType, int]
+    preview: list[str]
+    decision: Decision | None
+    kept_members: int
+    own_choices: int
+    shared_members: int
+    members_with_issues: int
+
+
+class ThemeDetail(Schema):
+    theme: ThemeCard
+    members: list[ObjectCard]
+
+
+class TypeCount(Schema):
+    object_type: ObjectType
+    objects: int
+    sets: int
+    kept: int
+    limit: int
+
+
+class ProblemCount(Schema):
+    code: IssueCode
+    message: str
+    count: int
+
+
+class Summary(Schema):
+    types: list[TypeCount]
+    problems: list[ProblemCount]
+    extra_copies: int
+    damaged_files: int
+    themes: int
+    decided_themes: int
+    sets: int
+    decided_sets: int
+
+
+class ExportBody(Schema):
+    name: str
+    template: str
+    overwrite: bool
+
+
+class ExportResult(Schema):
+    path: str
+    added: int
+    already_present: int
+    skipped: int
+
+
+class ErrorBody(Schema):
+    message: str

@@ -1,0 +1,163 @@
+import hashlib
+import logging
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Final
+
+from objectselector.catalog.record import LoadStatus, ObjectRecord
+from objectselector.catalog.store import CatalogStore
+from objectselector.objects.reference import ObjectReference
+from objectselector.objects.types import ObjectType
+from objectselector.quality.report import QualityReport
+from objectselector.similarity.grouping import ObjectGroups, preference
+from objectselector.similarity.store import SimilarityStore
+from objectselector.themes.store import ThemeStore
+
+FILE_ID_LENGTH: Final = 16
+
+logger = logging.getLogger(__name__)
+
+
+def file_id(path: str) -> str:
+    """A short stable name for a file, used in image addresses."""
+    return hashlib.blake2b(path.encode("utf-8"), digest_size=FILE_ID_LENGTH // 2).hexdigest()
+
+
+@dataclass
+class ObjectEntry:
+    """One object as the editor shows it: its preferred file plus every copy, keyed by park identity."""
+
+    key: str
+    record: ObjectRecord
+    reference: ObjectReference
+    files: list[str]
+    quality: QualityReport
+    set_key: str = ""
+    themes: list[str] = field(default_factory=list)
+
+    @property
+    def path(self) -> str:
+        return self.record.path
+
+    @property
+    def object_type(self) -> ObjectType:
+        return self.reference.object_type
+
+    @property
+    def name(self) -> str:
+        return self.record.name or self.reference.key
+
+    @property
+    def search_text(self) -> str:
+        parts = [self.name, self.record.legacy_identifier or "", self.reference.key, *self.record.authors]
+        return " ".join(parts).lower()
+
+
+@dataclass
+class ThemeEntry:
+    """A scenery group and the objects it shows in its tab."""
+
+    key: str
+    object: ObjectEntry
+    members: list[str]
+
+    @property
+    def name(self) -> str:
+        return self.object.name
+
+
+@dataclass
+class CatalogView:
+    """Everything the editor browses, loaded once into memory and indexed by object and theme keys."""
+
+    objects: dict[str, ObjectEntry]
+    sets: dict[str, list[str]]
+    themes: dict[str, ThemeEntry]
+    files: dict[str, str]
+    broken: list[ObjectRecord]
+    records: dict[str, ObjectRecord]
+    neighbors_of: dict[str, list[str]]
+
+    def object(self, key: str) -> ObjectEntry | None:
+        return self.objects.get(key)
+
+
+def head_files(records: dict[str, ObjectRecord], groups: dict[str, ObjectGroups]) -> dict[str, list[str]]:
+    files: dict[str, list[str]] = defaultdict(list)
+    for path, item in groups.items():
+        files[item.duplicate].append(path)
+    for paths in files.values():
+        paths.sort(key=lambda path: preference(records[path]))
+    return files
+
+
+def build_objects(
+    records: dict[str, ObjectRecord], groups: dict[str, ObjectGroups], quality: dict[str, QualityReport]
+) -> dict[str, ObjectEntry]:
+    entries: dict[str, ObjectEntry] = {}
+    for head, paths in head_files(records, groups).items():
+        record = records[head]
+        if record.reference is None:
+            continue
+        entries[head] = ObjectEntry(
+            key=record.reference.key,
+            record=record,
+            reference=record.reference,
+            files=paths,
+            quality=quality[head],
+        )
+    return entries
+
+
+def link_sets(by_path: dict[str, ObjectEntry], groups: dict[str, ObjectGroups]) -> dict[str, list[str]]:
+    sets: dict[str, list[str]] = defaultdict(list)
+    for path, entry in by_path.items():
+        variant_head = by_path[groups[path].variant]
+        entry.set_key = variant_head.key
+        sets[variant_head.key].append(entry.key)
+    return {set_key: head_first(set_key, members) for set_key, members in sets.items()}
+
+
+def head_first(head: str, members: list[str]) -> list[str]:
+    return [head] + sorted(member for member in members if member != head)
+
+
+def link_themes(by_path: dict[str, ObjectEntry], members: dict[str, set[str]]) -> dict[str, ThemeEntry]:
+    themes: dict[str, ThemeEntry] = {}
+    for theme_path, items in members.items():
+        theme = by_path.get(theme_path)
+        if theme is None:
+            continue
+        member_entries = sorted((by_path[path] for path in items if path in by_path), key=lambda entry: entry.name)
+        for entry in member_entries:
+            entry.themes.append(theme.key)
+        themes[theme.key] = ThemeEntry(key=theme.key, object=theme, members=[entry.key for entry in member_entries])
+    return themes
+
+
+def load_view(catalog: CatalogStore) -> CatalogView:
+    """Reads the catalog database into memory; takes a few seconds for tens of thousands of objects."""
+    logger.info("Loading the catalog")
+    records = {record.path: record for record in catalog.records()}
+    similarity = SimilarityStore(catalog.connection)
+    groups = similarity.groups()
+    by_path = build_objects(records, groups, catalog.quality_reports())
+    sets = link_sets(by_path, groups)
+    themes = link_themes(by_path, ThemeStore(catalog.connection).members())
+    neighbors_of = {
+        by_path[path].key: [by_path[item.path].key for item in items if item.path in by_path]
+        for path, items in similarity.all_neighbors().items()
+        if path in by_path
+    }
+    objects = {entry.key: entry for entry in by_path.values()}
+    broken = [record for record in records.values() if record.status != LoadStatus.OK]
+    logger.info("Loaded %d objects, %d sets and %d themes", len(objects), len(sets), len(themes))
+    return CatalogView(
+        objects=objects,
+        sets=sets,
+        themes=themes,
+        files={file_id(path): path for path in records},
+        broken=broken,
+        records=records,
+        neighbors_of=neighbors_of,
+    )

@@ -10,6 +10,7 @@ class Command(StrEnum):
     EXPORT = "export"
     INDEX = "index"
     GROUP = "group"
+    SERVE = "serve"
 
 
 class Arguments(argparse.Namespace):
@@ -17,12 +18,14 @@ class Arguments(argparse.Namespace):
     user_directory: Path
     install_directory: Path
     cache_directory: Path
+    data_directory: Path
     template: Path | None
     output: Path
     object_list: Path | None
     objects: list[Path]
     overwrite: bool
     workers: int
+    port: int
 
 
 def settings_from(arguments: Arguments) -> Settings:
@@ -30,4 +33,5 @@ def settings_from(arguments: Arguments) -> Settings:
         user_directory=arguments.user_directory,
         install_directory=arguments.install_directory,
         cache_directory=arguments.cache_directory,
+        data_directory=arguments.data_directory,
     )

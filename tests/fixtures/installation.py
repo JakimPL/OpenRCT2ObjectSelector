@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from objectselector.paths import CacheLayout, OpenRCT2Layout, RCT2Layout
+from objectselector.paths import CacheLayout, DataLayout, OpenRCT2Layout, RCT2Layout
 from objectselector.settings.model import Settings
 from tests.builders import RawImage, dat_file, descriptor_bytes, raw_image_table, string_table
 
@@ -47,7 +47,7 @@ def settings(tmp_path: Path) -> Settings:
     group = {
         "id": "rct2.scenery_group.scgtrees",
         "objectType": "scenery_group",
-        "properties": {"entries": ["rct2.scenery_small.tree1", 5]},
+        "properties": {"entries": ["TREE1", "a.scenery_wall.fence", 5]},
         "images": ["$G1[0]", "$G1[0]"],
     }
     (install / "data" / "object" / "rct2" / "scgtrees.json").write_text(json.dumps(group), encoding="utf-8")
@@ -56,4 +56,5 @@ def settings(tmp_path: Path) -> Settings:
         rct2=RCT2Layout(game_directory=game),
         rct1=None,
         cache=CacheLayout(cache_directory=tmp_path / "cache"),
+        data=DataLayout(data_directory=tmp_path / "data"),
     )

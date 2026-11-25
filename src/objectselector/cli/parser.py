@@ -5,9 +5,15 @@ from typing import Final
 
 from objectselector import __version__, messages
 from objectselector.cli.arguments import Command
-from objectselector.paths import DEFAULT_CACHE_DIRECTORY, DEFAULT_INSTALL_DIRECTORY, DEFAULT_USER_DIRECTORY
+from objectselector.paths import (
+    DEFAULT_CACHE_DIRECTORY,
+    DEFAULT_DATA_DIRECTORY,
+    DEFAULT_INSTALL_DIRECTORY,
+    DEFAULT_USER_DIRECTORY,
+)
 
 DEFAULT_WORKERS: Final = max(1, (os.cpu_count() or 2) - 1)
+DEFAULT_PORT: Final = 8737
 
 
 def add_location_options(parser: argparse.ArgumentParser) -> None:
@@ -20,6 +26,9 @@ def add_location_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--cache-directory", type=Path, default=DEFAULT_CACHE_DIRECTORY, help=messages.CACHE_DIRECTORY_HELP
     )
+    parser.add_argument(
+        "--data-directory", type=Path, default=DEFAULT_DATA_DIRECTORY, help=messages.DATA_DIRECTORY_HELP
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_export_parser(subparsers.add_parser(Command.EXPORT, help=messages.EXPORT_HELP))
     add_index_parser(subparsers.add_parser(Command.INDEX, help=messages.INDEX_HELP))
     subparsers.add_parser(Command.GROUP, help=messages.GROUP_HELP)
+    serve = subparsers.add_parser(Command.SERVE, help=messages.SERVE_HELP)
+    serve.add_argument("--port", type=int, default=DEFAULT_PORT, help=messages.SERVE_PORT_HELP)
     return parser
 
 

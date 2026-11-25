@@ -1,0 +1,202 @@
+from collections import Counter
+from pathlib import Path
+from typing import Final
+
+from objectselector import messages
+from objectselector.browse.selection import kept_counts
+from objectselector.browse.states import SelectionState
+from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
+from objectselector.catalog.record import ObjectTraits
+from objectselector.catalog.views import view_indices
+from objectselector.decisions.model import State
+from objectselector.export.limits import OBJECT_LIMITS
+from objectselector.objects.types import ObjectType
+from objectselector.quality.report import ISSUES, IssueCode
+from objectselector.server.schemas import (
+    FileItem,
+    Issue,
+    ObjectCard,
+    ObjectDetail,
+    ProblemCount,
+    Summary,
+    ThemeCard,
+    ThemeDetail,
+    ThemeLink,
+    TypeCount,
+)
+
+THEME_PREVIEW_SIZE: Final = 6
+OBJECT_FOLDER_MARKER: Final = "object"
+BROWSABLE_TYPES: Final[tuple[ObjectType, ...]] = (
+    ObjectType.SMALL_SCENERY,
+    ObjectType.LARGE_SCENERY,
+    ObjectType.WALL,
+    ObjectType.RIDE,
+    ObjectType.FOOTPATH,
+    ObjectType.PATH_ADDITION,
+    ObjectType.BANNER,
+    ObjectType.PARK_ENTRANCE,
+    ObjectType.WATER,
+    ObjectType.TERRAIN_SURFACE,
+    ObjectType.TERRAIN_EDGE,
+    ObjectType.STATION,
+    ObjectType.FOOTPATH_SURFACE,
+    ObjectType.FOOTPATH_RAILINGS,
+    ObjectType.MUSIC,
+)
+
+
+def thumbnail_url(path: str) -> str:
+    return f"/api/files/{file_id(path)}/thumbnail"
+
+
+def view_url(path: str, index: int) -> str:
+    return f"/api/files/{file_id(path)}/views/{index}"
+
+
+def object_card(view: CatalogView, state: SelectionState, key: str, *, by_set: bool) -> ObjectCard:
+    entry = view.objects[key]
+    members = view.sets[key] if by_set else [key]
+    summary = state.summarize_set(members)
+    resolution = state.objects[key]
+    member_entries = [view.objects[member] for member in members]
+    return ObjectCard(
+        key=key,
+        name=entry.name,
+        object_type=entry.object_type,
+        thumbnail=thumbnail_url(entry.path) if entry.record.image_count else None,
+        colors=len(view.sets[entry.set_key]),
+        files=sum(len(member.files) for member in member_entries),
+        issues=sorted({issue for member in member_entries for issue in member.quality.issues}),
+        own=state.own.get(key),
+        state=summary.state if by_set else resolution.state,
+        origin=resolution.origin,
+        mixed=summary.mixed and by_set,
+        themes=len(entry.themes),
+    )
+
+
+def describe(object_type: ObjectType, traits: ObjectTraits) -> str:
+    parts = [messages.OBJECT_TYPE_NAMES[object_type]]
+    if traits.tile_count is not None and traits.tile_count > 1:
+        parts.append(messages.DESCRIPTION_TILES.format(count=traits.tile_count))
+    if traits.height is not None:
+        parts.append(messages.DESCRIPTION_HEIGHT.format(height=traits.height))
+    colours = sum((traits.has_primary_colour, traits.has_secondary_colour, traits.has_tertiary_colour))
+    if colours:
+        parts.append(messages.DESCRIPTION_RECOLORABLE.format(count=colours))
+    return " · ".join(parts)
+
+
+def display_path(path: str) -> str:
+    """Shows a path from the object folder onward, which is the part people recognize."""
+    parts = Path(path).parts
+    lowered = [part.lower() for part in parts]
+    if OBJECT_FOLDER_MARKER in lowered:
+        return str(Path(*parts[lowered.index(OBJECT_FOLDER_MARKER) + 1 :]))
+    return Path(path).name
+
+
+def file_items(view: CatalogView, entry: ObjectEntry) -> list[FileItem]:
+    """Lists every file of an object; the first is the preferred copy that exports use."""
+    return [
+        FileItem(
+            identifier=file_id(path),
+            path=display_path(path),
+            file_format=view.records[path].file_format,
+            source=view.records[path].source,
+            used=index == 0,
+        )
+        for index, path in enumerate(entry.files)
+    ]
+
+
+def issue_items(codes: tuple[IssueCode, ...]) -> list[Issue]:
+    return [Issue(code=code, severity=ISSUES[code][0], message=ISSUES[code][1]) for code in codes]
+
+
+def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectDetail:
+    entry = view.objects[key]
+    resolution = state.objects[key]
+    visible_views = sum(1 for index in view_indices(entry.object_type) if index < entry.record.image_count)
+    return ObjectDetail(
+        key=key,
+        name=entry.name,
+        object_type=entry.object_type,
+        authors=list(entry.record.authors),
+        description=describe(entry.object_type, entry.record.traits),
+        views=[view_url(entry.path, index) for index in range(visible_views)],
+        own=state.own.get(key),
+        state=resolution.state,
+        origin=resolution.origin,
+        colors=[object_card(view, state, member, by_set=False) for member in view.sets[entry.set_key]],
+        files=file_items(view, entry),
+        neighbors=[
+            object_card(view, state, neighbor, by_set=True)
+            for neighbor in view.neighbors_of.get(entry.set_key, [])
+            if neighbor in view.sets
+        ],
+        issues=issue_items(entry.quality.issues),
+        themes=[
+            ThemeLink(key=theme, name=view.themes[theme].name, decision=state.themes.get(theme))
+            for theme in entry.themes
+        ],
+    )
+
+
+def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
+    theme: ThemeEntry = view.themes[key]
+    summary = state.summarize_theme(key, theme.members)
+    members = [view.objects[member] for member in theme.members]
+    with_pictures = [member for member in members if member.record.image_count]
+    return ThemeCard(
+        key=key,
+        name=theme.name,
+        icon=thumbnail_url(theme.object.path) if theme.object.record.image_count else None,
+        source=theme.object.record.source,
+        members=len(members),
+        type_counts=dict(Counter(member.object_type for member in members)),
+        preview=[thumbnail_url(member.path) for member in with_pictures[:THEME_PREVIEW_SIZE]],
+        decision=summary.decision,
+        kept_members=summary.kept_members,
+        own_choices=summary.own_choices,
+        shared_members=sum(1 for member in members if len(member.themes) > 1),
+        members_with_issues=sum(1 for member in members if member.quality.issues),
+    )
+
+
+def theme_detail(view: CatalogView, state: SelectionState, key: str) -> ThemeDetail:
+    return ThemeDetail(
+        theme=theme_card(view, state, key),
+        members=[object_card(view, state, member, by_set=False) for member in view.themes[key].members],
+    )
+
+
+def selection_summary(view: CatalogView, state: SelectionState) -> Summary:
+    objects = Counter(entry.object_type for entry in view.objects.values())
+    sets = Counter(view.objects[key].object_type for key in view.sets)
+    kept = kept_counts(view, state)
+    problems = Counter(issue for entry in view.objects.values() for issue in entry.quality.issues)
+    decided_sets = sum(1 for members in view.sets.values() if state.summarize_set(members).state != State.UNDECIDED)
+    return Summary(
+        types=[
+            TypeCount(
+                object_type=object_type,
+                objects=objects[object_type],
+                sets=sets[object_type],
+                kept=kept[object_type],
+                limit=OBJECT_LIMITS[object_type],
+            )
+            for object_type in BROWSABLE_TYPES
+            if objects[object_type]
+        ],
+        problems=[
+            ProblemCount(code=code, message=ISSUES[code][1], count=count) for code, count in problems.most_common()
+        ],
+        extra_copies=sum(len(entry.files) - 1 for entry in view.objects.values()),
+        damaged_files=len(view.broken),
+        themes=len(view.themes),
+        decided_themes=sum(1 for key in view.themes if key in state.themes),
+        sets=len(view.sets),
+        decided_sets=decided_sets,
+    )

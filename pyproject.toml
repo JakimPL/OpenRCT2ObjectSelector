@@ -6,10 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Jakim (Stage Magician)", email = "jakimpl@gmail.com" }]
 dependencies = [
+    "fastapi>=0.165.0",
     "numpy>=2.5.5",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "tqdm>=4.70.1",
+    "uvicorn>=0.54.0",
     "zstandard>=0.25.0",
 ]
 
@@ -24,6 +26,7 @@ objectselector = "objectselector.cli.main:main"
 [dependency-groups]
 dev = [
     "black==26.10.1",
+    "httpx>=0.28.1",
     "isort==9.0.2",
     "mypy==2.4.1",
     "pre-commit==4.7.0",

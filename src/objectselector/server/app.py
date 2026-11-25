@@ -1,0 +1,216 @@
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Final
+
+from fastapi import APIRouter, FastAPI, Query, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from objectselector import messages
+from objectselector.browse.queries import ObjectQuery, ThemeQuery, find_objects, find_themes
+from objectselector.browse.service import EditorService
+from objectselector.errors import (
+    DestinationExistsError,
+    InvalidParkNameError,
+    ObjectLimitError,
+    SelectionExistsError,
+    SelectorError,
+    UnknownObjectError,
+    UnknownSelectionError,
+    UnknownTemplateError,
+)
+from objectselector.server import presenters
+from objectselector.server.images import ImageProvider
+from objectselector.server.schemas import (
+    DecisionBody,
+    ErrorBody,
+    ExportBody,
+    ExportResult,
+    ObjectCard,
+    ObjectDecisionBody,
+    ObjectDetail,
+    ObjectListParameters,
+    Page,
+    SelectionItem,
+    SelectionName,
+    Summary,
+    ThemeCard,
+    ThemeDetail,
+    ThemeListParameters,
+)
+
+PNG_TYPE: Final = "image/png"
+IMAGE_CACHE_HEADER: Final = {"Cache-Control": "max-age=86400"}
+ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
+    UnknownSelectionError: 404,
+    UnknownObjectError: 404,
+    UnknownTemplateError: 404,
+    SelectionExistsError: 409,
+    DestinationExistsError: 409,
+    ObjectLimitError: 422,
+    InvalidParkNameError: 422,
+}
+BAD_REQUEST: Final = 400
+NOT_FOUND: Final = 404
+
+
+@dataclass(frozen=True)
+class AppContext:
+    service: EditorService
+    images: ImageProvider
+
+
+def selections_router(service: EditorService) -> APIRouter:
+    router = APIRouter(prefix="/api/selections")
+
+    @router.get("")
+    def list_selections() -> list[SelectionItem]:
+        return [SelectionItem(identifier=item.identifier, name=item.name) for item in service.selections()]
+
+    @router.post("", status_code=201)
+    def create_selection(body: SelectionName) -> SelectionItem:
+        created = service.decisions.create(body.name.strip())
+        return SelectionItem(identifier=created.identifier, name=created.name)
+
+    @router.patch("/{selection}")
+    def rename_selection(selection: int, body: SelectionName) -> SelectionItem:
+        renamed = service.decisions.rename(selection, body.name.strip())
+        return SelectionItem(identifier=renamed.identifier, name=renamed.name)
+
+    @router.delete("/{selection}", status_code=204)
+    def delete_selection(selection: int) -> None:
+        service.decisions.delete(selection)
+        service.cached.pop(selection, None)
+
+    @router.get("/{selection}/summary")
+    def get_summary(selection: int) -> Summary:
+        return presenters.selection_summary(service.view, service.state(selection))
+
+    @router.post("/{selection}/export")
+    def export(selection: int, body: ExportBody) -> ExportResult:
+        path, report = service.export(selection, name=body.name, template=body.template, overwrite=body.overwrite)
+        return ExportResult(
+            path=str(path), added=report.added_total, already_present=report.already_present, skipped=report.skipped
+        )
+
+    return router
+
+
+def objects_router(service: EditorService) -> APIRouter:
+    router = APIRouter(prefix="/api/selections/{selection}/objects")
+
+    @router.get("")
+    def list_objects(selection: int, parameters: Annotated[ObjectListParameters, Query()]) -> Page[ObjectCard]:
+        state = service.state(selection)
+        query = ObjectQuery(
+            object_type=parameters.object_type,
+            text=parameters.text,
+            by_set=parameters.by_set,
+            status=parameters.status,
+            theme=parameters.theme,
+            problem=parameters.problem,
+            sort=parameters.sort,
+        )
+        keys = find_objects(service.view, state, query)
+        window = keys[parameters.offset : parameters.offset + parameters.limit]
+        items = [presenters.object_card(service.view, state, key, by_set=parameters.by_set) for key in window]
+        return Page[ObjectCard](total=len(keys), offset=parameters.offset, items=items)
+
+    @router.put("/{key:path}/decision")
+    def decide_object(selection: int, key: str, body: ObjectDecisionBody) -> ObjectDetail:
+        entry = service.object(key)
+        keys = service.view.sets[entry.set_key] if body.all_colors else [key]
+        service.decide_objects(selection, keys, body.decision)
+        return presenters.object_detail(service.view, service.state(selection), key)
+
+    @router.get("/{key:path}")
+    def get_object(selection: int, key: str) -> ObjectDetail:
+        service.object(key)
+        return presenters.object_detail(service.view, service.state(selection), key)
+
+    return router
+
+
+def themes_router(service: EditorService) -> APIRouter:
+    router = APIRouter(prefix="/api/selections/{selection}/themes")
+
+    @router.get("")
+    def list_themes(selection: int, parameters: Annotated[ThemeListParameters, Query()]) -> Page[ThemeCard]:
+        state = service.state(selection)
+        query = ThemeQuery(
+            text=parameters.text,
+            source=parameters.source,
+            status=parameters.status,
+            contains=parameters.contains,
+            sort=parameters.sort,
+        )
+        keys = find_themes(service.view, state, query)
+        window = keys[parameters.offset : parameters.offset + parameters.limit]
+        items = [presenters.theme_card(service.view, state, key) for key in window]
+        return Page[ThemeCard](total=len(keys), offset=parameters.offset, items=items)
+
+    @router.put("/{key:path}/decision")
+    def decide_theme(selection: int, key: str, body: DecisionBody) -> ThemeCard:
+        service.decide_theme(selection, key, body.decision)
+        return presenters.theme_card(service.view, service.state(selection), key)
+
+    @router.get("/{key:path}")
+    def get_theme(selection: int, key: str) -> ThemeDetail:
+        service.theme(key)
+        return presenters.theme_detail(service.view, service.state(selection), key)
+
+    return router
+
+
+def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
+    router = APIRouter(prefix="/api")
+
+    @router.get("/templates")
+    def list_templates() -> list[str]:
+        return [path.name for path in service.templates()]
+
+    @router.get("/files/{identifier}/thumbnail")
+    def thumbnail(identifier: str) -> Response:
+        return png_response(images.thumbnail(identifier))
+
+    @router.get("/files/{identifier}/views/{index}")
+    def view(identifier: str, index: int) -> Response:
+        return png_response(images.view_png(identifier, index))
+
+    return router
+
+
+def png_response(data: bytes | None) -> Response:
+    if data is None:
+        return Response(status_code=NOT_FOUND)
+    return Response(content=data, media_type=PNG_TYPE, headers=IMAGE_CACHE_HEADER)
+
+
+def error_status(error: SelectorError) -> int:
+    return next((status for kind, status in ERROR_STATUS.items() if isinstance(error, kind)), BAD_REQUEST)
+
+
+def mount_web(app: FastAPI, web_directory: Path) -> None:
+    """Serves the built editor page; before the first build, the root explains how to build it."""
+    if (web_directory / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=web_directory, html=True), name="web")
+        return
+
+    @app.get("/", response_class=HTMLResponse)
+    def missing_web() -> str:
+        return f"<p>{messages.WEB_BUILD_MISSING}</p>"
+
+
+def create_app(context: AppContext, web_directory: Path) -> FastAPI:
+    app = FastAPI(title="Object Selector")
+
+    @app.exception_handler(SelectorError)
+    def handle_selector_error(_: Request, error: SelectorError) -> JSONResponse:
+        return JSONResponse(status_code=error_status(error), content=ErrorBody(message=str(error)).model_dump())
+
+    app.include_router(selections_router(context.service))
+    app.include_router(objects_router(context.service))
+    app.include_router(themes_router(context.service))
+    app.include_router(files_router(context.service, context.images))
+    mount_web(app, web_directory)
+    return app

@@ -63,3 +63,28 @@ class ObjectLimitError(SelectorError):
 class DestinationExistsError(SelectorError):
     def __init__(self, path: Path) -> None:
         super().__init__(messages.DESTINATION_EXISTS.format(path=path))
+
+
+class UnknownSelectionError(SelectorError):
+    def __init__(self, identifier: int) -> None:
+        super().__init__(messages.UNKNOWN_SELECTION.format(identifier=identifier))
+
+
+class SelectionExistsError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.SELECTION_EXISTS.format(name=name))
+
+
+class UnknownObjectError(SelectorError):
+    def __init__(self, key: str) -> None:
+        super().__init__(messages.UNKNOWN_OBJECT.format(key=key))
+
+
+class UnknownTemplateError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.UNKNOWN_TEMPLATE.format(name=name))
+
+
+class InvalidParkNameError(SelectorError):
+    def __init__(self) -> None:
+        super().__init__(messages.INVALID_PARK_NAME)

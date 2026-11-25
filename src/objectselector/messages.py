@@ -4,6 +4,7 @@ PROGRAM_DESCRIPTION: Final = "Group, review and select OpenRCT2 objects, then ex
 USER_DIRECTORY_HELP: Final = "Your OpenRCT2 folder, the one that contains config.ini and the object folder."
 INSTALL_DIRECTORY_HELP: Final = "The folder where OpenRCT2 is installed."
 CACHE_DIRECTORY_HELP: Final = "Where the selector keeps its catalog and thumbnails."
+DATA_DIRECTORY_HELP: Final = "Where the selector keeps your selections."
 PATHS_HELP: Final = "Show the folders the selector will use."
 
 GAME_PATH_MISSING: Final = (
@@ -16,7 +17,8 @@ Built-in objects:     {vanilla_object_directory}
 RCT2 folder:          {game_directory}
 Landscapes:           {landscape_directory}
 Quarantine:           {quarantine_directory}
-Selector cache:       {cache_directory}"""
+Selector cache:       {cache_directory}
+Your selections:      {data_directory}"""
 
 TRUNCATED_DATA: Final = (
     "The file ends too early: needed {requested} bytes at position {position}, but only {available} are left."
@@ -54,7 +56,8 @@ GROUP_REPORT: Final = """Grouped {objects} readable objects:
   {duplicate_groups} sets of copies hold {redundant_copies} extra files you can drop
   {variant_groups} sets of color variants hold {variant_members} extra recolors
   {families} named series
-  {with_neighbors} objects have look-alikes"""
+  {with_neighbors} objects have look-alikes
+  {themes} themes hold objects"""
 
 ISSUE_UNREADABLE: Final = "The file is damaged or isn't an object, so OpenRCT2 can't load it."
 ISSUE_UNSUPPORTED: Final = "OpenRCT2 ignores this kind of old-style object."
@@ -66,3 +69,42 @@ ISSUE_STRAY_PIXELS: Final = "There are loose pixels around the picture."
 ISSUE_FLICKERING_COLORS: Final = "It uses many animated colors, which can make it flicker in the game."
 ISSUE_NOISY: Final = "The picture looks grainy, like a converted photo."
 ISSUE_NO_NAME: Final = "It has no name."
+UNKNOWN_SELECTION: Final = "There is no selection number {identifier}."
+SELECTION_EXISTS: Final = "A selection called “{name}” already exists."
+UNKNOWN_OBJECT: Final = "The selector doesn't know the object or theme “{key}”. Try indexing again."
+DEFAULT_SELECTION_NAME: Final = "My park"
+
+OBJECT_TYPE_NAMES: Final[dict[str, str]] = {
+    "ride": "Ride or stall",
+    "scenery_small": "Small scenery",
+    "scenery_large": "Large scenery",
+    "scenery_wall": "Wall",
+    "footpath_banner": "Banner",
+    "footpath_legacy": "Footpath",
+    "footpath_item": "Path addition",
+    "scenery_group": "Theme",
+    "park_entrance": "Park entrance",
+    "water": "Water",
+    "scenario_meta": "Scenario text",
+    "terrain_surface": "Terrain surface",
+    "terrain_edge": "Terrain edge",
+    "station": "Station",
+    "music": "Music",
+    "footpath_surface": "Footpath surface",
+    "footpath_railings": "Footpath railings",
+    "audio": "Sounds",
+    "peep_names": "Guest names",
+    "peep_animations": "Guest animations",
+    "climate": "Climate",
+}
+DESCRIPTION_TILES: Final = "{count} tiles"
+DESCRIPTION_HEIGHT: Final = "{height} units tall"
+DESCRIPTION_RECOLORABLE: Final = "recolorable in {count} places"
+UNKNOWN_TEMPLATE: Final = "There is no landscape called “{name}” to start from."
+INVALID_PARK_NAME: Final = (
+    "A landscape name can't contain slashes, colons or other characters Windows doesn't allow in file names."
+)
+SERVE_HELP: Final = "Open the editor in your web browser."
+SERVE_PORT_HELP: Final = "The port the editor listens on."
+SERVE_READY: Final = "The editor is running at {url} – press Ctrl+C to stop it."
+WEB_BUILD_MISSING: Final = "The editor's web page hasn't been built yet. Run “just web” first."

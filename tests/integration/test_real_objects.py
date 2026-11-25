@@ -7,7 +7,12 @@ from objectselector.errors import ObjectFormatError
 from objectselector.formats.dat.reader import read_legacy_file
 from objectselector.formats.parkobj.reader import read_park_object_file
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
-from objectselector.paths import DEFAULT_CACHE_DIRECTORY, DEFAULT_INSTALL_DIRECTORY, DEFAULT_USER_DIRECTORY
+from objectselector.paths import (
+    DEFAULT_CACHE_DIRECTORY,
+    DEFAULT_DATA_DIRECTORY,
+    DEFAULT_INSTALL_DIRECTORY,
+    DEFAULT_USER_DIRECTORY,
+)
 from objectselector.settings.model import Settings, discover_settings
 
 SAMPLE_SIZE = 200
@@ -25,6 +30,7 @@ def settings() -> Settings:
         user_directory=DEFAULT_USER_DIRECTORY,
         install_directory=DEFAULT_INSTALL_DIRECTORY,
         cache_directory=DEFAULT_CACHE_DIRECTORY,
+        data_directory=DEFAULT_DATA_DIRECTORY,
     )
 
 

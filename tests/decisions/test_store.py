@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import pytest
+
+from objectselector.decisions.model import Decision
+from objectselector.decisions.store import DecisionStore
+from objectselector.errors import SelectionExistsError, UnknownSelectionError
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> DecisionStore:
+    return DecisionStore(tmp_path / "data" / "selections.sqlite")
+
+
+class TestSelectionScenario:
+    """Creates selections, records decisions and removes them again."""
+
+    def test_selections_are_named_and_unique(self, store: DecisionStore) -> None:
+        park = store.create("Park")
+        city = store.create("City")
+        assert [item.name for item in store.selections()] == ["City", "Park"]
+        assert store.rename(park.identifier, "Fantasy").name == "Fantasy"
+        with pytest.raises(SelectionExistsError):
+            store.create("City")
+        with pytest.raises(SelectionExistsError):
+            store.rename(park.identifier, "City")
+        store.delete(city.identifier)
+        with pytest.raises(UnknownSelectionError):
+            store.selection(city.identifier)
+
+    def test_object_and_theme_decisions_are_kept_apart(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        store.set_objects(selection, ["a", "b"], Decision.KEEP)
+        store.set_theme(selection, "theme", Decision.REJECT)
+        store.set_objects(selection, ["b"], None)
+        assert store.object_decisions(selection) == {"a": Decision.KEEP}
+        assert store.theme_decisions(selection) == {"theme": Decision.REJECT}
+
+    def test_deleting_a_selection_drops_its_decisions(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        store.set_objects(selection, ["a"], Decision.KEEP)
+        store.delete(selection)
+        again = store.create("Park").identifier
+        assert store.object_decisions(again) == {}
+
+    def test_writing_to_a_missing_selection_fails(self, store: DecisionStore) -> None:
+        with pytest.raises(UnknownSelectionError):
+            store.set_theme(42, "theme", Decision.KEEP)

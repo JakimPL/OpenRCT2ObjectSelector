@@ -49,6 +49,15 @@ class SimilarityStore:
             for path, duplicate, variant, family in rows
         }
 
+    def all_neighbors(self) -> dict[str, list[Neighbor]]:
+        found: dict[str, list[Neighbor]] = {}
+        rows = self.connection.execute(
+            "SELECT path, neighbor, distance FROM neighbors ORDER BY path, distance, neighbor"
+        )
+        for path, neighbor, distance in rows:
+            found.setdefault(path, []).append(Neighbor(path=neighbor, distance=distance))
+        return found
+
     def neighbors(self, path: str) -> list[Neighbor]:
         rows = self.connection.execute(
             "SELECT neighbor, distance FROM neighbors WHERE path = ? ORDER BY distance, neighbor", (path,)

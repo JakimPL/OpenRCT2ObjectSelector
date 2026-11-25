@@ -62,7 +62,7 @@ def test_json_object_record(sources: dict[str, ObjectSource], library: ImageSour
 
 def test_scenery_group_members(sources: dict[str, ObjectSource], library: ImageSourceLibrary) -> None:
     extraction = extract(sources["scgtrees.json"], library)
-    assert extraction.record.group_members == ("rct2.scenery_small.tree1",)
+    assert extraction.record.group_members == ("TREE1", "a.scenery_wall.fence")
     assert len(extraction.views) == 1
 
 

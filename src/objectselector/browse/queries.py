@@ -1,0 +1,174 @@
+from collections.abc import Callable
+from enum import StrEnum
+from typing import Final
+
+from pydantic import BaseModel, ConfigDict
+
+from objectselector.browse.states import SelectionState
+from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.catalog.record import SourceKind
+from objectselector.decisions.model import Decision, State
+from objectselector.objects.types import ObjectType
+from objectselector.quality.report import IssueCode
+
+
+class StatusFilter(StrEnum):
+    ALL = "all"
+    UNDECIDED = "undecided"
+    KEPT = "kept"
+    REJECTED = "rejected"
+    PARTLY = "partly"
+
+
+class ThemeFilter(StrEnum):
+    ALL = "all"
+    WITH_THEME = "with_theme"
+    WITHOUT_THEME = "without_theme"
+
+
+class SourceFilter(StrEnum):
+    ALL = "all"
+    BUILT_IN = "built_in"
+    CUSTOM = "custom"
+
+
+class ObjectSort(StrEnum):
+    NAME = "name"
+    THEME = "theme"
+    AUTHOR = "author"
+    COLORS = "colors"
+    QUALITY = "quality"
+
+
+class ThemeSort(StrEnum):
+    NAME = "name"
+    SIZE = "size"
+
+
+class ObjectQuery(BaseModel):
+    """Filters and order for the Objects view; ``by_set`` shows one card per color set."""
+
+    model_config = ConfigDict(frozen=True)
+
+    object_type: ObjectType
+    text: str
+    by_set: bool
+    status: StatusFilter
+    theme: ThemeFilter
+    problem: IssueCode | None
+    sort: ObjectSort
+
+
+class ThemeQuery(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    text: str
+    source: SourceFilter
+    status: StatusFilter
+    contains: ObjectType | None
+    sort: ThemeSort
+
+
+STATE_FILTERS: Final[dict[StatusFilter, State]] = {
+    StatusFilter.UNDECIDED: State.UNDECIDED,
+    StatusFilter.KEPT: State.KEEP,
+    StatusFilter.REJECTED: State.REJECT,
+}
+
+
+def card_members(view: CatalogView, key: str, *, by_set: bool) -> list[str]:
+    return view.sets[key] if by_set else [key]
+
+
+def object_matches(entry: ObjectEntry, query: ObjectQuery, members: list[ObjectEntry]) -> bool:
+    if query.text and not any(query.text.lower() in member.search_text for member in members):
+        return False
+    if query.theme == ThemeFilter.WITH_THEME and not any(member.themes for member in members):
+        return False
+    if query.theme == ThemeFilter.WITHOUT_THEME and any(member.themes for member in members):
+        return False
+    if query.problem is not None and not any(query.problem in member.quality.issues for member in members):
+        return False
+    return entry.object_type == query.object_type
+
+
+def status_matches(view: CatalogView, state: SelectionState, key: str, query: ObjectQuery) -> bool:
+    summary = state.summarize_set(card_members(view, key, by_set=query.by_set))
+    if query.status == StatusFilter.ALL:
+        return True
+    if query.status == StatusFilter.PARTLY:
+        return summary.mixed
+    return summary.state == STATE_FILTERS[query.status]
+
+
+def object_sort_key(view: CatalogView, query: ObjectQuery) -> Callable[[ObjectEntry], tuple[str | int, ...]]:
+    def themes_of(entry: ObjectEntry) -> str:
+        return min((view.themes[theme].name.lower() for theme in entry.themes), default="￿")
+
+    def key(entry: ObjectEntry) -> tuple[str | int, ...]:
+        name = entry.name.lower()
+        match query.sort:
+            case ObjectSort.THEME:
+                return (themes_of(entry), name)
+            case ObjectSort.AUTHOR:
+                return ((entry.record.authors or ("￿",))[0].lower(), name)
+            case ObjectSort.COLORS:
+                return (-len(view.sets[entry.set_key]), name)
+            case ObjectSort.QUALITY:
+                return (entry.quality.score, name)
+            case _:
+                return (name,)
+
+    return key
+
+
+def find_objects(view: CatalogView, state: SelectionState, query: ObjectQuery) -> list[str]:
+    """Returns card keys in display order: set keys when grouping by set, object keys otherwise."""
+    candidates = view.sets if query.by_set else {key: [key] for key in view.objects}
+    found: list[ObjectEntry] = []
+    for key, member_keys in candidates.items():
+        entry = view.objects[key]
+        members = [view.objects[member] for member in member_keys]
+        if object_matches(entry, query, members) and status_matches(view, state, key, query):
+            found.append(entry)
+    found.sort(key=object_sort_key(view, query))
+    return [entry.key for entry in found]
+
+
+def theme_status_matches(state: SelectionState, theme: ThemeEntry, status: StatusFilter) -> bool:
+    summary = state.summarize_theme(theme.key, theme.members)
+    match status:
+        case StatusFilter.ALL:
+            return True
+        case StatusFilter.UNDECIDED:
+            return summary.decision is None
+        case StatusFilter.KEPT:
+            return summary.decision == Decision.KEEP
+        case StatusFilter.REJECTED:
+            return summary.decision == Decision.REJECT
+        case StatusFilter.PARTLY:
+            return summary.partly_kept
+
+
+def theme_matches(view: CatalogView, state: SelectionState, theme: ThemeEntry, query: ThemeQuery) -> bool:
+    record = theme.object.record
+    if query.source == SourceFilter.BUILT_IN and record.source != SourceKind.BUILT_IN:
+        return False
+    if query.source == SourceFilter.CUSTOM and record.source != SourceKind.CUSTOM:
+        return False
+    if query.text and query.text.lower() not in theme.object.search_text:
+        return False
+    if query.contains is not None and not any(
+        view.objects[member].object_type == query.contains for member in theme.members
+    ):
+        return False
+    return theme_status_matches(state, theme, query.status)
+
+
+def find_themes(view: CatalogView, state: SelectionState, query: ThemeQuery) -> list[str]:
+    found = [theme for theme in view.themes.values() if theme_matches(view, state, theme, query)]
+    if query.sort == ThemeSort.SIZE:
+        found.sort(key=lambda theme: (-len(theme.members), theme.name.lower()))
+    else:
+        found.sort(key=lambda theme: theme.name.lower())
+    return [theme.key for theme in found]

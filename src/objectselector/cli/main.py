@@ -9,6 +9,7 @@ from objectselector.cli.group_command import run_group_command
 from objectselector.cli.index_command import run_index_command
 from objectselector.cli.parser import build_parser
 from objectselector.cli.paths_command import run_paths
+from objectselector.cli.serve_command import run_serve_command
 from objectselector.errors import SelectorError
 
 LOG_FORMAT: Final = "%(message)s"
@@ -25,6 +26,8 @@ def dispatch(arguments: Arguments) -> int:
             return run_export(settings_from(arguments), arguments)
         case Command.GROUP:
             return run_group_command(settings_from(arguments))
+        case Command.SERVE:
+            return run_serve_command(settings_from(arguments), port=arguments.port)
         case Command.INDEX:
             return run_index_command(settings_from(arguments), workers=arguments.workers)
 

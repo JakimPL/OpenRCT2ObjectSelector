@@ -1,0 +1,123 @@
+from collections.abc import Iterator
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+from fastapi.testclient import TestClient
+
+from objectselector.catalog.indexer import run_index
+from objectselector.catalog.store import CatalogStore
+from objectselector.decisions.store import DecisionStore
+from objectselector.formats.park.container import ParkContainer, write_park
+from objectselector.server.app import create_app
+from objectselector.server.context import open_context
+from objectselector.settings.model import Settings
+from objectselector.similarity.analysis import run_grouping
+from objectselector.similarity.store import SimilarityStore
+from objectselector.themes.analysis import run_theme_analysis
+from objectselector.themes.store import ThemeStore
+
+THEME = "json:rct2.scenery_group.scgtrees"
+TREE = "dat:00000001|TREE1   |00000005"
+FENCE = "json:a.scenery_wall.fence"
+
+
+@pytest.fixture
+def client(settings: Settings, container: ParkContainer, tmp_path: Path) -> Iterator[TestClient]:
+    catalog = CatalogStore(settings.cache.catalog_file)
+    run_index(settings, catalog, workers=1)
+    similarity = SimilarityStore(catalog.connection)
+    run_grouping(catalog, similarity)
+    run_theme_analysis(catalog, similarity, ThemeStore(catalog.connection))
+    settings.openrct2.landscape_directory.mkdir(parents=True)
+    (settings.openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
+    decisions = DecisionStore(settings.data.selections_file)
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<p>editor</p>", encoding="utf-8")
+    with TestClient(create_app(open_context(settings, catalog, decisions), web)) as test_client:
+        yield test_client
+    decisions.close()
+    catalog.close()
+
+
+def path_key(key: str) -> str:
+    return quote(key, safe="")
+
+
+class TestEditorScenario:
+    """Walks through the editor: browse, decide a theme, override an object, export."""
+
+    def test_selections(self, client: TestClient) -> None:
+        assert client.get("/api/selections").json() == [{"identifier": 1, "name": "My park"}]
+        created = client.post("/api/selections", json={"name": "City"}).json()
+        assert client.post("/api/selections", json={"name": "City"}).status_code == 409
+        assert client.patch(f"/api/selections/{created['identifier']}", json={"name": "Town"}).json()["name"] == "Town"
+        assert client.delete(f"/api/selections/{created['identifier']}").status_code == 204
+        assert client.get("/api/selections/99/summary").status_code == 404
+
+    def test_theme_decision_reaches_members_but_not_own_choices(self, client: TestClient) -> None:
+        themes = client.get("/api/selections/1/themes").json()
+        assert themes["total"] == 1
+        card = themes["items"][0]
+        assert (card["key"], card["members"]) == (THEME, 2)
+        client.put(
+            f"/api/selections/1/objects/{path_key(FENCE)}/decision", json={"decision": "reject", "all_colors": False}
+        )
+        decided = client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"}).json()
+        assert (decided["decision"], decided["kept_members"], decided["own_choices"]) == ("keep", 1, 1)
+        detail = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()
+        states = {member["key"]: (member["state"], member["origin"]) for member in detail["members"]}
+        assert states == {TREE: ("keep", "theme"), FENCE: ("reject", "own")}
+
+    def test_objects_list_and_detail(self, client: TestClient) -> None:
+        page = client.get("/api/selections/1/objects", params={"object_type": "scenery_small"}).json()
+        assert [item["key"] for item in page["items"]] == [TREE]
+        detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
+        assert detail["themes"][0]["key"] == THEME
+        assert len(detail["views"]) == 4
+        assert detail["files"][0]["used"]
+        assert "Small scenery" in detail["description"]
+        cleared = client.put(
+            f"/api/selections/1/objects/{path_key(TREE)}/decision", json={"decision": None, "all_colors": True}
+        ).json()
+        assert cleared["state"] == "undecided"
+        assert client.get(f"/api/selections/1/objects/{path_key('json:missing')}").status_code == 404
+
+    def test_images(self, client: TestClient) -> None:
+        detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
+        thumbnail = client.get(
+            client.get("/api/selections/1/objects", params={"object_type": "scenery_small"}).json()["items"][0][
+                "thumbnail"
+            ]
+        )
+        assert thumbnail.headers["content-type"] == "image/png"
+        assert client.get(detail["views"][1]).status_code == 200
+        assert client.get(detail["views"][0].replace("/views/0", "/views/9")).status_code == 404
+        assert client.get("/api/files/unknown/thumbnail").status_code == 404
+        assert client.get("/api/files/unknown/views/0").status_code == 404
+
+    def test_summary_and_export(self, client: TestClient, settings: Settings) -> None:
+        client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
+        summary = client.get("/api/selections/1/summary").json()
+        assert (summary["themes"], summary["decided_themes"], summary["damaged_files"]) == (1, 1, 1)
+        assert client.get("/api/templates").json() == ["Empty.park"]
+        body = {"name": "Mine", "template": "Empty.park", "overwrite": False}
+        result = client.post("/api/selections/1/export", json=body).json()
+        assert result["added"] == 3
+        assert (settings.openrct2.landscape_directory / "Mine.park").is_file()
+        assert client.post("/api/selections/1/export", json=body).status_code == 409
+        assert client.post("/api/selections/1/export", json=body | {"name": "../x"}).status_code == 422
+        assert client.post("/api/selections/1/export", json=body | {"template": "Nope.park"}).status_code == 404
+
+    def test_web_page_is_served(self, client: TestClient) -> None:
+        assert "editor" in client.get("/").text
+
+
+def test_missing_web_build_explains_itself(settings: Settings, tmp_path: Path) -> None:
+    catalog = CatalogStore(settings.cache.catalog_file)
+    decisions = DecisionStore(settings.data.selections_file)
+    with TestClient(create_app(open_context(settings, catalog, decisions), tmp_path / "none")) as test_client:
+        assert "just web" in test_client.get("/").text
+    decisions.close()
+    catalog.close()

@@ -12,6 +12,7 @@ def describe_paths(settings: Settings) -> str:
         landscape_directory=settings.openrct2.landscape_directory,
         quarantine_directory=settings.openrct2.quarantine_directory,
         cache_directory=settings.cache.cache_directory,
+        data_directory=settings.data.data_directory,
     )
 
 

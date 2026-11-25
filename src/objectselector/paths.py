@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 DEFAULT_USER_DIRECTORY: Final = Path.home() / "Documents" / "OpenRCT2"
 DEFAULT_INSTALL_DIRECTORY: Final = Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "OpenRCT2"
 DEFAULT_CACHE_DIRECTORY: Final = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".cache")) / "objectselector"
+DEFAULT_DATA_DIRECTORY: Final = Path(os.environ.get("APPDATA", Path.home() / ".local" / "share")) / "objectselector"
 
 PACKAGE_DIRECTORY: Final = Path(__file__).resolve().parent
 WEB_BUILD_DIRECTORY: Final = PACKAGE_DIRECTORY / "server" / "static"
@@ -94,6 +95,18 @@ class RCT1Layout(BaseModel):
         if index_file is None or data_file is None:
             return None
         return index_file, data_file
+
+
+class DataLayout(BaseModel):
+    """Files that hold the user's own work, kept apart from the cache so a rebuild never loses them."""
+
+    model_config = ConfigDict(frozen=True)
+
+    data_directory: Path
+
+    @property
+    def selections_file(self) -> Path:
+        return self.data_directory / "selections.sqlite"
 
 
 class CacheLayout(BaseModel):
