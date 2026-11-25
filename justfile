@@ -1,4 +1,5 @@
 set default-list := true
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 [group("setup")]
 install:
