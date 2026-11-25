@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Final
 
 from objectselector.catalog.record import FileStamp, ObjectRecord
+from objectselector.quality.report import QualityReport
 from objectselector.similarity.fingerprints import Fingerprint
 
 SCHEMA: Final = """
@@ -21,6 +22,10 @@ CREATE TABLE IF NOT EXISTS views (
 CREATE TABLE IF NOT EXISTS fingerprints (
     path TEXT PRIMARY KEY REFERENCES objects(path) ON DELETE CASCADE,
     fingerprint TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quality (
+    path TEXT PRIMARY KEY REFERENCES objects(path) ON DELETE CASCADE,
+    report TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -66,7 +71,13 @@ class CatalogStore:
         )
 
     def save(
-        self, record: ObjectRecord, *, views: bytes | None, thumbnail: bytes | None, fingerprint: Fingerprint | None
+        self,
+        record: ObjectRecord,
+        *,
+        views: bytes | None,
+        thumbnail: bytes | None,
+        fingerprint: Fingerprint | None,
+        quality: QualityReport,
     ) -> None:
         self.connection.execute(
             "INSERT OR REPLACE INTO objects (path, size, modified, record) VALUES (?, ?, ?, ?)",
@@ -77,6 +88,7 @@ class CatalogStore:
         self.replace_value(
             "fingerprints", "fingerprint", record.path, fingerprint.model_dump_json() if fingerprint else None
         )
+        self.replace_value("quality", "report", record.path, quality.model_dump_json())
 
     def replace_value(self, table: str, column: str, path: str, data: bytes | str | None) -> None:
         self.connection.execute(f"DELETE FROM {table} WHERE path = ?", (path,))
@@ -105,6 +117,10 @@ class CatalogStore:
     def fingerprints(self) -> dict[str, Fingerprint]:
         rows = self.connection.execute("SELECT path, fingerprint FROM fingerprints")
         return {path: Fingerprint.model_validate_json(value) for path, value in rows}
+
+    def quality_reports(self) -> dict[str, QualityReport]:
+        rows = self.connection.execute("SELECT path, report FROM quality")
+        return {path: QualityReport.model_validate_json(value) for path, value in rows}
 
     def count(self) -> int:
         row = self.connection.execute("SELECT COUNT(*) FROM objects").fetchone()

@@ -55,3 +55,14 @@ GROUP_REPORT: Final = """Grouped {objects} readable objects:
   {variant_groups} sets of color variants hold {variant_members} extra recolors
   {families} named series
   {with_neighbors} objects have look-alikes"""
+
+ISSUE_UNREADABLE: Final = "The file is damaged or isn't an object, so OpenRCT2 can't load it."
+ISSUE_UNSUPPORTED: Final = "OpenRCT2 ignores this kind of old-style object."
+ISSUE_MISSING_IMAGES: Final = "Some pictures come from files that aren't installed, so parts will be blank."
+ISSUE_MISSING_VIEWS: Final = "Some rotations have no picture."
+ISSUE_SAME_IN_EVERY_ROTATION: Final = "It looks the same in every rotation."
+ISSUE_TINY: Final = "The picture is only a few pixels, so it may be a placeholder."
+ISSUE_STRAY_PIXELS: Final = "There are loose pixels around the picture."
+ISSUE_FLICKERING_COLORS: Final = "It uses many animated colors, which can make it flicker in the game."
+ISSUE_NOISY: Final = "The picture looks grainy, like a converted photo."
+ISSUE_NO_NAME: Final = "It has no name."

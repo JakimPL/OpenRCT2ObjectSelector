@@ -15,10 +15,12 @@ from objectselector.catalog.store import CatalogStore
 from objectselector.catalog.thumbnails import thumbnail_png
 from objectselector.catalog.views import encode_views
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
+from objectselector.quality.metrics import measure
+from objectselector.quality.report import QualityReport, evaluate
 from objectselector.settings.model import Settings
 from objectselector.similarity.fingerprints import Fingerprint, fingerprint
 
-INDEX_VERSION: Final = 2
+INDEX_VERSION: Final = 4
 BATCH_SIZE: Final = 500
 TASKS_PER_WORKER_CHUNK: Final = 16
 
@@ -40,6 +42,7 @@ class IndexedObject:
     views: bytes | None
     thumbnail: bytes | None
     fingerprint: Fingerprint | None
+    quality: QualityReport
 
 
 @dataclass(frozen=True)
@@ -62,12 +65,19 @@ def index_source(source: ObjectSource, paths: LibraryPaths) -> IndexedObject:
     extraction: Extraction = extract(source, worker_library(paths))
     object_type = extraction.record.object_type
     if not extraction.views or object_type is None:
-        return IndexedObject(record=extraction.record, views=None, thumbnail=None, fingerprint=None)
+        return IndexedObject(
+            record=extraction.record,
+            views=None,
+            thumbnail=None,
+            fingerprint=None,
+            quality=evaluate(extraction.record, None),
+        )
     return IndexedObject(
         record=extraction.record,
         views=encode_views(extraction.views),
         thumbnail=thumbnail_png(extraction.views),
         fingerprint=fingerprint(object_type, extraction.views),
+        quality=evaluate(extraction.record, measure(extraction.views)),
     )
 
 
@@ -99,7 +109,13 @@ def store_results(store: CatalogStore, results: Iterable[IndexedObject], total: 
 def save_batch(store: CatalogStore, batch: list[IndexedObject]) -> int:
     with store.transaction():
         for item in batch:
-            store.save(item.record, views=item.views, thumbnail=item.thumbnail, fingerprint=item.fingerprint)
+            store.save(
+                item.record,
+                views=item.views,
+                thumbnail=item.thumbnail,
+                fingerprint=item.fingerprint,
+                quality=item.quality,
+            )
     return len(batch)
 
 
