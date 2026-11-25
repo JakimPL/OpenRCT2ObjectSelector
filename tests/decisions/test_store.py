@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -54,3 +55,22 @@ class TestSelectionScenario:
     def test_writing_to_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):
             store.set_theme(42, "theme", Decision.KEEP)
+
+
+def test_threads_can_read_and_write_at_the_same_time(store: DecisionStore) -> None:
+    """The web server answers several requests at once, all through one store."""
+    selection = store.create("Shared").identifier
+    rounds = 200
+
+    def work(worker: int) -> list[str]:
+        names = []
+        for step in range(rounds):
+            store.set_objects(selection, {f"json:object.{worker}.{step}": Decision.KEEP})
+            names.append(store.selection(selection).name)
+            store.object_decisions(selection)
+        return names
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(work, range(8)))
+    assert all(names == ["Shared"] * rounds for names in results)
+    assert len(store.object_decisions(selection)) == 8 * rounds

@@ -1,3 +1,4 @@
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -40,14 +41,17 @@ class EditorService:
         self.decisions = decisions
         self.openrct2 = openrct2
         self.cached: dict[int, SelectionState] = {}
+        self.lock = threading.RLock()
 
     def state(self, selection: int) -> SelectionState:
-        if selection not in self.cached:
-            self.decisions.selection(selection)
-            self.cached[selection] = compute_state(
-                self.view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
-            )
-        return self.cached[selection]
+        """The resolved state of a selection; requests arriving together wait and share one computation."""
+        with self.lock:
+            if selection not in self.cached:
+                self.decisions.selection(selection)
+                self.cached[selection] = compute_state(
+                    self.view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
+                )
+            return self.cached[selection]
 
     def selections(self) -> list[Selection]:
         return self.decisions.selections()
@@ -68,15 +72,17 @@ class EditorService:
         """Writes object decisions and returns the previous ones, so the editor can undo them."""
         for key in changes:
             self.object(key)
-        previous = self.decisions.set_objects(selection, changes)
-        self.cached.pop(selection, None)
+        with self.lock:
+            previous = self.decisions.set_objects(selection, changes)
+            self.cached.pop(selection, None)
         return previous
 
     def decide_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
         """Changes only the theme's own decision; objects with their own choice keep it. Returns the previous one."""
         self.theme(key)
-        previous = self.decisions.set_theme(selection, key, decision)
-        self.cached.pop(selection, None)
+        with self.lock:
+            previous = self.decisions.set_theme(selection, key, decision)
+            self.cached.pop(selection, None)
         return previous
 
     def parks(self) -> list[ParkFile]:

@@ -1,6 +1,9 @@
 import sqlite3
+import threading
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
-from typing import Final
+from typing import Concatenate, Final
 
 from objectselector.decisions.model import THEME_DECISIONS, Decision, Selection
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
@@ -27,26 +30,44 @@ OBJECT_TABLE: Final = "object_decisions"
 THEME_TABLE: Final = "theme_decisions"
 
 
+def one_at_a_time[**Parameters, Result](
+    method: Callable[Concatenate["DecisionStore", Parameters], Result],
+) -> Callable[Concatenate["DecisionStore", Parameters], Result]:
+    """Makes a store method wait for other threads' calls to finish, since they share one database connection."""
+
+    @wraps(method)
+    def waiting(store: "DecisionStore", /, *arguments: Parameters.args, **named: Parameters.kwargs) -> Result:
+        with store.lock:
+            return method(store, *arguments, **named)
+
+    return waiting
+
+
 class DecisionStore:
     """The user's choices, kept apart from the rebuildable catalog.
 
     Decisions are stored by object identity (the key a park file uses), so they survive re-indexing and moving files.
     Object and theme choices live in separate tables: changing a theme never rewrites an object's own choice.
+    The web server calls the store from several threads at once, so every method takes the store's lock.
     """
 
     def __init__(self, database: Path) -> None:
         database.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
         self.connection = sqlite3.connect(database, check_same_thread=False)
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.executescript(SCHEMA)
 
+    @one_at_a_time
     def close(self) -> None:
         self.connection.close()
 
+    @one_at_a_time
     def selections(self) -> list[Selection]:
         rows = self.connection.execute("SELECT identifier, name FROM selections ORDER BY name")
         return [Selection(identifier=identifier, name=name) for identifier, name in rows]
 
+    @one_at_a_time
     def selection(self, identifier: int) -> Selection:
         row = self.connection.execute(
             "SELECT identifier, name FROM selections WHERE identifier = ?", (identifier,)
@@ -55,6 +76,7 @@ class DecisionStore:
             raise UnknownSelectionError(identifier)
         return Selection(identifier=row[0], name=row[1])
 
+    @one_at_a_time
     def create(self, name: str) -> Selection:
         try:
             with self.connection:
@@ -66,6 +88,7 @@ class DecisionStore:
             raise UnknownSelectionError(0)
         return Selection(identifier=identifier, name=name)
 
+    @one_at_a_time
     def rename(self, identifier: int, name: str) -> Selection:
         self.selection(identifier)
         try:
@@ -75,21 +98,26 @@ class DecisionStore:
             raise SelectionExistsError(name) from error
         return Selection(identifier=identifier, name=name)
 
+    @one_at_a_time
     def delete(self, identifier: int) -> None:
         self.selection(identifier)
         with self.connection:
             self.connection.execute("DELETE FROM selections WHERE identifier = ?", (identifier,))
 
+    @one_at_a_time
     def decisions(self, table: str, selection: int) -> dict[str, Decision]:
         rows = self.connection.execute(f"SELECT key, decision FROM {table} WHERE selection = ?", (selection,))
         return {key: Decision(decision) for key, decision in rows}
 
+    @one_at_a_time
     def object_decisions(self, selection: int) -> dict[str, Decision]:
         return self.decisions(OBJECT_TABLE, selection)
 
+    @one_at_a_time
     def theme_decisions(self, selection: int) -> dict[str, Decision]:
         return self.decisions(THEME_TABLE, selection)
 
+    @one_at_a_time
     def apply(self, table: str, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
         """Sets or clears (``None``) decisions in one transaction and returns what they were before, for undo."""
         self.selection(selection)
@@ -106,6 +134,7 @@ class DecisionStore:
                     )
         return previous
 
+    @one_at_a_time
     def replace(self, selection: int, themes: dict[str, Decision], objects: dict[str, Decision]) -> None:
         """Replaces every decision of a selection in one transaction, as imports and combinations write them."""
         self.selection(selection)
@@ -117,6 +146,7 @@ class DecisionStore:
                     ((selection, key, decision.value) for key, decision in decisions.items()),
                 )
 
+    @one_at_a_time
     def create_with(self, name: str, themes: dict[str, Decision], objects: dict[str, Decision]) -> Selection:
         """Creates a selection that starts with the given decisions; nothing is created if writing fails."""
         created = self.create(name)
@@ -127,13 +157,16 @@ class DecisionStore:
             raise
         return created
 
+    @one_at_a_time
     def copy(self, source: int, name: str) -> Selection:
         self.selection(source)
         return self.create_with(name, self.theme_decisions(source), self.object_decisions(source))
 
+    @one_at_a_time
     def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
         return self.apply(OBJECT_TABLE, selection, changes)
 
+    @one_at_a_time
     def set_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
         if decision is not None and decision not in THEME_DECISIONS:
             raise InvalidThemeDecisionError(decision)
