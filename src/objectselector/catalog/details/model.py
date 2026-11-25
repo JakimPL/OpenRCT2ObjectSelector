@@ -50,6 +50,23 @@ class WaterDetails(BaseModel):
     colors: tuple[tuple[int, int, int], ...]
 
 
+class TileOffset(BaseModel):
+    """Where one tile of a large scenery object sits from the object's origin, in the game's map units."""
+
+    model_config = ConfigDict(frozen=True)
+
+    x: int
+    y: int
+    z: int
+
+
+class LargeSceneryDetails(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["large_scenery"]
+    tiles: tuple[TileOffset, ...]
+
+
 class CarSprites(BaseModel):
     """Where a car's flat-track images sit in the ride's image table."""
 
@@ -81,6 +98,6 @@ class RideDetails(BaseModel):
 
 
 type ObjectDetails = Annotated[
-    FootpathDetails | TerrainSurfaceDetails | TerrainEdgeDetails | WaterDetails | RideDetails,
+    FootpathDetails | TerrainSurfaceDetails | TerrainEdgeDetails | WaterDetails | RideDetails | LargeSceneryDetails,
     Field(discriminator="kind"),
 ]
