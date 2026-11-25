@@ -14,6 +14,7 @@ ELEMENT_LAYOUT: Final = struct.Struct("<IhhhhHH")
 ROW_OFFSET: Final = struct.Struct("<H")
 RUN_LENGTH_MASK: Final = 0x7F
 LAST_RUN_FLAG: Final = 0x80
+PALETTE_COLOR_SIZE: Final = 3
 
 
 class ElementFlag(IntFlag):
@@ -58,6 +59,17 @@ class GxArchive:
 
     def sprite(self, index: int) -> Sprite:
         return decode_element(self.elements[index], self.data)
+
+    def palette_colors(self, index: int) -> tuple[tuple[int, int, int], ...]:
+        """Reads an entry that holds palette colors, as red, green and blue; other entries hold no colors."""
+        if not 0 <= index < len(self.elements) or not self.elements[index].is_palette:
+            return ()
+        element = self.elements[index]
+        colors = self.data[element.offset : element.offset + element.width * PALETTE_COLOR_SIZE]
+        return tuple(
+            (colors[start + 2], colors[start + 1], colors[start])
+            for start in range(0, len(colors) - PALETTE_COLOR_SIZE + 1, PALETTE_COLOR_SIZE)
+        )
 
     def sprites(self) -> list[Sprite]:
         return [self.sprite(index) for index in range(len(self.elements))]

@@ -108,8 +108,8 @@ class TestEditorScenario:
             ]
         )
         assert thumbnail.headers["content-type"] == "image/png"
-        assert client.get(detail["views"][1]).status_code == 200
-        assert client.get(detail["views"][0].replace("/views/0", "/views/9")).status_code == 404
+        assert client.get(detail["views"][1]["url"]).status_code == 200
+        assert client.get(detail["views"][0]["url"].replace("/views/0", "/views/9")).status_code == 404
         assert client.get("/api/files/unknown/thumbnail").status_code == 404
         assert client.get("/api/files/unknown/views/0").status_code == 404
 

@@ -7,7 +7,6 @@ from objectselector.browse.selection import kept_counts
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
 from objectselector.catalog.record import ObjectTraits
-from objectselector.catalog.views import view_indices
 from objectselector.decisions.model import State
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.objects.types import ObjectType
@@ -23,6 +22,7 @@ from objectselector.server.schemas import (
     ThemeDetail,
     ThemeLink,
     TypeCount,
+    ViewItem,
 )
 
 THEME_PREVIEW_SIZE: Final = 6
@@ -119,14 +119,16 @@ def issue_items(codes: tuple[IssueCode, ...]) -> list[Issue]:
 def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectDetail:
     entry = view.objects[key]
     resolution = state.objects[key]
-    visible_views = sum(1 for index in view_indices(entry.object_type) if index < entry.record.image_count)
     return ObjectDetail(
         key=key,
         name=entry.name,
         object_type=entry.object_type,
         authors=list(entry.record.authors),
         description=describe(entry.object_type, entry.record.traits),
-        views=[view_url(entry.path, index) for index in range(visible_views)],
+        views=[
+            ViewItem(url=view_url(entry.path, index), role=view.role, number=view.number)
+            for index, view in enumerate(entry.record.views)
+        ],
         own=state.own.get(key),
         state=resolution.state,
         origin=resolution.origin,

@@ -33,10 +33,11 @@ class LargeSceneryTile:
 
 @dataclass(frozen=True)
 class LegacyHeader:
-    """Type-specific numbers from the fixed header: scenery flags and, where the type has one, a height."""
+    """The fixed header of a DAT object, with the scenery flags and height already picked out of it."""
 
     flags: int
     height: int | None
+    raw: bytes
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,7 @@ def parse_body(descriptor: LegacyDescriptor, body: bytes) -> LegacyObject:
     return LegacyObject(
         descriptor=descriptor,
         strings=strings,
-        header=LegacyHeader(flags=flags, height=height),
+        header=LegacyHeader(flags=flags, height=height, raw=body[: layout.header_size]),
         scenery_group=trailing.scenery_group,
         group_items=trailing.group_items,
         tiles=trailing.tiles,

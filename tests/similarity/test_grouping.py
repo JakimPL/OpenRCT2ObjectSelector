@@ -24,6 +24,8 @@ def legacy_record(path: str, name: str, *, checksum: int, status: LoadStatus = L
         legacy_identifier=name,
         image_count=4,
         traits=NO_TRAITS,
+        details=None,
+        views=(),
     )
 
 

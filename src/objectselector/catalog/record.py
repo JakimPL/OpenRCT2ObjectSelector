@@ -2,6 +2,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from objectselector.catalog.details.model import ObjectDetails
 from objectselector.objects.reference import ObjectReference
 from objectselector.objects.types import ObjectType
 
@@ -50,6 +51,27 @@ NO_TRAITS = ObjectTraits(
 )
 
 
+class ViewRole(StrEnum):
+    """What a stored picture of an object shows."""
+
+    PREVIEW = "preview"
+    ROTATION = "rotation"
+    ICON = "icon"
+    PATH = "path"
+    QUEUE = "queue"
+    RAILINGS = "railings"
+    CAR = "car"
+
+
+class ObjectView(BaseModel):
+    """Describes one stored picture: its role and its position among pictures with the same role."""
+
+    model_config = ConfigDict(frozen=True)
+
+    role: ViewRole
+    number: int
+
+
 class FileStamp(BaseModel):
     """Size and modification time, used to skip unchanged files when indexing again."""
 
@@ -79,6 +101,8 @@ class ObjectRecord(BaseModel):
     legacy_identifier: str | None
     image_count: int
     traits: ObjectTraits
+    details: ObjectDetails | None
+    views: tuple[ObjectView, ...]
 
     @property
     def path(self) -> str:

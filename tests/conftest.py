@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-pytest_plugins = ("tests.fixtures.installation", "tests.fixtures.fonts")
+pytest_plugins = ("tests.fixtures.installation", "tests.fixtures.fonts", "tests.fixtures.slots")
 
 from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer

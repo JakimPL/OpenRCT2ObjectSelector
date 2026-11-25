@@ -89,13 +89,21 @@ export interface Issue {
   message: string;
 }
 
+export type ViewRole = "preview" | "rotation" | "icon" | "path" | "queue" | "railings" | "car";
+
+export interface ObjectViewItem {
+  url: string;
+  role: ViewRole;
+  number: number;
+}
+
 export interface ObjectDetail {
   key: string;
   name: string;
   object_type: ObjectType;
   authors: string[];
   description: string;
-  views: string[];
+  views: ObjectViewItem[];
   own: Decision | null;
   state: State;
   origin: Origin;

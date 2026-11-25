@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
-from objectselector.catalog.record import FileFormat, SourceKind
+from objectselector.catalog.record import FileFormat, SourceKind, ViewRole
 from objectselector.decisions.model import Decision, Origin, State
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, Severity
@@ -157,13 +157,19 @@ class ThemeLink(Schema):
     decision: Decision | None
 
 
+class ViewItem(Schema):
+    url: str
+    role: ViewRole
+    number: int
+
+
 class ObjectDetail(Schema):
     key: str
     name: str
     object_type: ObjectType
     authors: list[str]
     description: str
-    views: list[str]
+    views: list[ViewItem]
     own: Decision | None
     state: State
     origin: Origin

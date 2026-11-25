@@ -3,36 +3,10 @@ from typing import Final
 
 import numpy as np
 
-from objectselector.graphics.slots import ImageSlot
 from objectselector.graphics.sprite import Sprite
-from objectselector.objects.types import ObjectType
 
 PIXELS_PREFIX: Final = "pixels_"
 OFFSETS_KEY: Final = "offsets"
-
-FOOTPATH_PREVIEW: Final = (71, 72)
-VIEW_INDICES: Final[dict[ObjectType, tuple[int, ...]]] = {
-    ObjectType.RIDE: (0, 1, 2),
-    ObjectType.SMALL_SCENERY: (0, 1, 2, 3),
-    ObjectType.LARGE_SCENERY: (0, 1, 2, 3),
-    ObjectType.WALL: (0, 1),
-    ObjectType.BANNER: (0, 1),
-    ObjectType.FOOTPATH: FOOTPATH_PREVIEW,
-    ObjectType.PATH_ADDITION: (0,),
-    ObjectType.SCENERY_GROUP: (1,),
-    ObjectType.PARK_ENTRANCE: (0, 1, 2),
-    ObjectType.WATER: (),
-}
-DEFAULT_VIEW_INDICES: Final = (0,)
-
-
-def view_indices(object_type: ObjectType) -> tuple[int, ...]:
-    """Image indices that show what an object looks like; for scenery these are its rotations."""
-    return VIEW_INDICES.get(object_type, DEFAULT_VIEW_INDICES)
-
-
-def load_views(object_type: ObjectType, slots: tuple[ImageSlot, ...]) -> tuple[Sprite, ...]:
-    return tuple(slots[index].load() for index in view_indices(object_type) if index < len(slots))
 
 
 def encode_views(views: tuple[Sprite, ...]) -> bytes:

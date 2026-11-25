@@ -4,10 +4,12 @@ from typing import Final
 
 from pydantic import JsonValue
 
+from objectselector.catalog.details.reading import json_details, legacy_details
 from objectselector.catalog.discovery import ObjectSource
+from objectselector.catalog.previews.registry import build_views
+from objectselector.catalog.previews.source import BuiltView, PreviewSource
 from objectselector.catalog.record import NO_TRAITS, FileFormat, FileStamp, LoadStatus, ObjectRecord
 from objectselector.catalog.traits import json_traits, legacy_traits
-from objectselector.catalog.views import load_views
 from objectselector.errors import ObjectFormatError, UnsupportedObjectError
 from objectselector.formats.dat.reader import LegacyObject, read_legacy_object
 from objectselector.formats.parkobj.reader import ParkObject, read_park_object_file
@@ -55,10 +57,20 @@ def failed_record(stamp: FileStamp, source: ObjectSource, error: ObjectFormatErr
         legacy_identifier=None,
         image_count=0,
         traits=NO_TRAITS,
+        details=None,
+        views=(),
     )
 
 
+def sprites_of(views: tuple[BuiltView, ...]) -> tuple[Sprite, ...]:
+    return tuple(built.sprite for built in views)
+
+
 def legacy_extraction(stamp: FileStamp, source: ObjectSource, legacy: LegacyObject) -> Extraction:
+    details = legacy_details(legacy)
+    views = build_views(
+        PreviewSource(object_type=legacy.object_type, slots=archive_slots(legacy.images), details=details)
+    )
     record = ObjectRecord(
         stamp=stamp,
         source=source.source,
@@ -74,8 +86,10 @@ def legacy_extraction(stamp: FileStamp, source: ObjectSource, legacy: LegacyObje
         legacy_identifier=legacy.descriptor.identifier,
         image_count=len(legacy.images),
         traits=legacy_traits(legacy),
+        details=details,
+        views=tuple(built.view for built in views),
     )
-    return Extraction(record=record, views=load_views(legacy.object_type, archive_slots(legacy.images)))
+    return Extraction(record=record, views=sprites_of(views))
 
 
 def original_name(original_identifier: str | None) -> str | None:
@@ -97,6 +111,8 @@ def json_group_members(properties: dict[str, JsonValue]) -> tuple[str, ...]:
 
 def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObject) -> Extraction:
     manifest = park_object.manifest
+    details = json_details(manifest.object_type, manifest.properties)
+    views = build_views(PreviewSource(object_type=manifest.object_type, slots=park_object.images, details=details))
     record = ObjectRecord(
         stamp=stamp,
         source=source.source,
@@ -116,8 +132,10 @@ def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObj
         legacy_identifier=original_name(manifest.original_identifier),
         image_count=len(park_object.images),
         traits=json_traits(manifest.object_type, manifest.properties),
+        details=details,
+        views=tuple(built.view for built in views),
     )
-    return Extraction(record=record, views=load_views(manifest.object_type, park_object.images))
+    return Extraction(record=record, views=sprites_of(views))
 
 
 def stamp_of(source: ObjectSource) -> FileStamp:

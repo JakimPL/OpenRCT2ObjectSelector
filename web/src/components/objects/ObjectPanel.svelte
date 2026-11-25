@@ -100,13 +100,13 @@
       </GroupBox>
 
       {#if detail.views.length}
-        <section aria-label={text.rotations}>
-          <div class="bed stage"><Sprite source={detail.views[rotation] ?? null} width={380} height={236} maximumScale={3} /></div>
+        <section aria-label={text.views}>
+          <div class="bed stage"><Sprite source={detail.views[rotation]?.url ?? null} width={380} height={236} maximumScale={3} /></div>
           {#if detail.views.length > 1}
             <div class="rotations">
-              {#each detail.views as view, index (view)}
-                <button type="button" class="bed rotation" class:current={index === rotation} aria-label={text.rotation(index + 1)} onclick={() => (rotation = index)}>
-                  <Sprite source={view} width={84} height={72} maximumScale={1} />
+              {#each detail.views as view, index (view.url)}
+                <button type="button" class="bed rotation" class:current={index === rotation} aria-label={text.viewLabel(view.role, view.number)} title={text.viewLabel(view.role, view.number)} onclick={() => (rotation = index)}>
+                  <Sprite source={view.url} width={84} height={72} maximumScale={1} />
                 </button>
               {/each}
             </div>

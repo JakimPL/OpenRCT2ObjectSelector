@@ -1,4 +1,4 @@
-import type { IssueCode, ObjectType, SourceFilter, StatusFilter } from "./types";
+import type { IssueCode, ObjectType, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
   ride: "Rides and stalls",
@@ -49,6 +49,16 @@ export const sourceLabels: Record<SourceFilter, string> = {
   all: "All",
   built_in: "Built in",
   custom: "Custom",
+};
+
+export const viewRoles: Record<ViewRole, string> = {
+  preview: "Preview",
+  rotation: "Rotation",
+  icon: "Icon",
+  path: "Path",
+  queue: "Queue line",
+  railings: "Railings and supports",
+  car: "Car",
 };
 
 export const text = {
@@ -151,8 +161,7 @@ export const text = {
   objectsWindow: (type: string) => `Objects – ${type}`,
   shown: (count: number) => `${fmt(count)} shown`,
   counted: (title: string, count: number) => `${title} (${fmt(count)})`,
-  rotations: "Rotations",
-  rotation: (position: number) => `Rotation ${position}`,
+  viewLabel: (role: ViewRole, position: number) => (role === "rotation" ? `Rotation ${position}` : viewRoles[role]),
   oneCardPerSet: "One card per color set",
   onlyUndecided: "Only undecided",
   onlyWithoutTheme: "Only objects without a theme",
