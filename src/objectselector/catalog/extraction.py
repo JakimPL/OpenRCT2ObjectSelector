@@ -6,6 +6,7 @@ from pydantic import JsonValue
 
 from objectselector.catalog.details.reading import json_details, legacy_details
 from objectselector.catalog.discovery import ObjectSource
+from objectselector.catalog.parts import object_parts
 from objectselector.catalog.previews.registry import build_views
 from objectselector.catalog.previews.source import BuiltView, PreviewSource
 from objectselector.catalog.record import NO_TRAITS, FileFormat, FileStamp, LoadStatus, ObjectRecord
@@ -59,6 +60,7 @@ def failed_record(stamp: FileStamp, source: ObjectSource, error: ObjectFormatErr
         traits=NO_TRAITS,
         details=None,
         views=(),
+        parts=(),
     )
 
 
@@ -68,9 +70,8 @@ def sprites_of(views: tuple[BuiltView, ...]) -> tuple[Sprite, ...]:
 
 def legacy_extraction(stamp: FileStamp, source: ObjectSource, legacy: LegacyObject) -> Extraction:
     details = legacy_details(legacy)
-    views = build_views(
-        PreviewSource(object_type=legacy.object_type, slots=archive_slots(legacy.images), details=details)
-    )
+    preview = PreviewSource(object_type=legacy.object_type, slots=archive_slots(legacy.images), details=details)
+    views = build_views(preview)
     record = ObjectRecord(
         stamp=stamp,
         source=source.source,
@@ -88,6 +89,7 @@ def legacy_extraction(stamp: FileStamp, source: ObjectSource, legacy: LegacyObje
         traits=legacy_traits(legacy),
         details=details,
         views=tuple(built.view for built in views),
+        parts=object_parts(preview),
     )
     return Extraction(record=record, views=sprites_of(views))
 
@@ -112,7 +114,8 @@ def json_group_members(properties: dict[str, JsonValue]) -> tuple[str, ...]:
 def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObject) -> Extraction:
     manifest = park_object.manifest
     details = json_details(manifest.object_type, manifest.properties)
-    views = build_views(PreviewSource(object_type=manifest.object_type, slots=park_object.images, details=details))
+    preview = PreviewSource(object_type=manifest.object_type, slots=park_object.images, details=details)
+    views = build_views(preview)
     record = ObjectRecord(
         stamp=stamp,
         source=source.source,
@@ -134,6 +137,7 @@ def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObj
         traits=json_traits(manifest.object_type, manifest.properties),
         details=details,
         views=tuple(built.view for built in views),
+        parts=object_parts(preview),
     )
     return Extraction(record=record, views=sprites_of(views))
 

@@ -26,6 +26,7 @@ def legacy_record(path: str, name: str, *, checksum: int, status: LoadStatus = L
         traits=NO_TRAITS,
         details=None,
         views=(),
+        parts=(),
     )
 
 

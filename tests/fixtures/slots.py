@@ -7,7 +7,7 @@ from objectselector.graphics.sprite import Sprite
 FIRST_VALUE = 10
 TILE_WIDTH = 64
 TILE_HEIGHT = 32
-SLOT_COUNT = 160
+SLOT_COUNT = 170
 
 
 def value_of(index: int) -> int:

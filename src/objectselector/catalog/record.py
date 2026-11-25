@@ -72,6 +72,23 @@ class ObjectView(BaseModel):
     number: int
 
 
+class PartKind(StrEnum):
+    """A piece of a footpath that can also exist as an object of its own."""
+
+    PATH = "path"
+    QUEUE = "queue"
+    RAILINGS = "railings"
+
+
+class ObjectPart(BaseModel):
+    """An exact fingerprint of one piece of an object, for finding other objects that contain the same piece."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: PartKind
+    digest: str
+
+
 class FileStamp(BaseModel):
     """Size and modification time, used to skip unchanged files when indexing again."""
 
@@ -103,6 +120,7 @@ class ObjectRecord(BaseModel):
     traits: ObjectTraits
     details: ObjectDetails | None
     views: tuple[ObjectView, ...]
+    parts: tuple[ObjectPart, ...]
 
     @property
     def path(self) -> str:

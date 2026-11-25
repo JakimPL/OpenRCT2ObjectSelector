@@ -26,6 +26,7 @@ def legacy_record(
         traits=NO_TRAITS,
         details=None,
         views=(),
+        parts=(),
     )
 
 

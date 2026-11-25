@@ -16,6 +16,7 @@ from objectselector.server.schemas import (
     Issue,
     ObjectCard,
     ObjectDetail,
+    PartMatch,
     ProblemCount,
     Summary,
     ThemeCard,
@@ -26,6 +27,7 @@ from objectselector.server.schemas import (
 )
 
 THEME_PREVIEW_SIZE: Final = 6
+SAME_LOOK_SIZE: Final = 12
 OBJECT_FOLDER_MARKER: Final = "object"
 BROWSABLE_TYPES: Final[tuple[ObjectType, ...]] = (
     ObjectType.SMALL_SCENERY,
@@ -116,6 +118,16 @@ def issue_items(codes: tuple[IssueCode, ...]) -> list[Issue]:
     return [Issue(code=code, severity=ISSUES[code][0], message=ISSUES[code][1]) for code in codes]
 
 
+def part_matches(view: CatalogView, state: SelectionState, entry: ObjectEntry) -> list[PartMatch]:
+    """Lists objects sharing a footpath piece, objects of another type first since those are the useful swaps."""
+    matches: list[PartMatch] = []
+    for kind, owners in view.same_look(entry.key).items():
+        ordered = sorted(owners, key=lambda owner: view.objects[owner].object_type == entry.object_type)
+        cards = [object_card(view, state, owner, by_set=False) for owner in ordered[:SAME_LOOK_SIZE]]
+        matches.append(PartMatch(kind=kind, total=len(owners), objects=cards))
+    return matches
+
+
 def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectDetail:
     entry = view.objects[key]
     resolution = state.objects[key]
@@ -139,6 +151,7 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
             for neighbor in view.neighbors_of.get(entry.set_key, [])
             if neighbor in view.sets
         ],
+        same_look=part_matches(view, state, entry),
         issues=issue_items(entry.quality.issues),
         themes=[
             ThemeLink(key=theme, name=view.themes[theme].name, decision=state.themes.get(theme))

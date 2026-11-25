@@ -1,4 +1,4 @@
-import type { IssueCode, ObjectType, SourceFilter, StatusFilter, ViewRole } from "./types";
+import type { IssueCode, ObjectType, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
   ride: "Rides and stalls",
@@ -49,6 +49,12 @@ export const sourceLabels: Record<SourceFilter, string> = {
   all: "All",
   built_in: "Built in",
   custom: "Custom",
+};
+
+export const partNames: Record<PartKind, string> = {
+  path: "Same path as",
+  queue: "Same queue line as",
+  railings: "Same railings and supports as",
 };
 
 export const viewRoles: Record<ViewRole, string> = {

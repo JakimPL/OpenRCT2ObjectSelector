@@ -20,7 +20,7 @@ from objectselector.quality.report import QualityReport, evaluate
 from objectselector.settings.model import Settings
 from objectselector.similarity.fingerprints import Fingerprint, fingerprint
 
-INDEX_VERSION: Final = 5
+INDEX_VERSION: Final = 6
 BATCH_SIZE: Final = 500
 TASKS_PER_WORKER_CHUNK: Final = 16
 

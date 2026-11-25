@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Final
 
-from objectselector.catalog.record import LoadStatus, ObjectRecord
+from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind
 from objectselector.catalog.store import CatalogStore
 from objectselector.objects.reference import LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
@@ -92,6 +92,23 @@ class CatalogView:
                 if reference is not None:
                     index[reference.key] = entry.key
         return index
+
+    @cached_property
+    def part_owners(self) -> dict[tuple[PartKind, str], list[str]]:
+        """Lists, for every footpath piece, the objects that contain it."""
+        owners: dict[tuple[PartKind, str], list[str]] = defaultdict(list)
+        for entry in self.objects.values():
+            for part in entry.record.parts:
+                owners[(part.kind, part.digest)].append(entry.key)
+        return owners
+
+    def same_look(self, key: str) -> dict[PartKind, list[str]]:
+        """Other objects that contain a piece of this object, grouped by the piece they share."""
+        shared = {
+            part.kind: [owner for owner in self.part_owners[(part.kind, part.digest)] if owner != key]
+            for part in self.objects[key].record.parts
+        }
+        return {kind: owners for kind, owners in shared.items() if owners}
 
     @cached_property
     def legacy_names(self) -> dict[tuple[ObjectType, str], str]:

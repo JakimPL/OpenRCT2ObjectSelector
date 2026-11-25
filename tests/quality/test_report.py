@@ -39,6 +39,7 @@ def record() -> ObjectRecord:
         traits=NO_TRAITS.model_copy(update={"is_rotatable": True}),
         details=None,
         views=(),
+        parts=(),
     )
 
 

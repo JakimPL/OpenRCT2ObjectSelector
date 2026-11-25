@@ -81,6 +81,7 @@ class TestEditorScenario:
         assert detail["themes"][0]["key"] == THEME
         assert len(detail["views"]) == 4
         assert detail["files"][0]["used"]
+        assert detail["same_look"] == []
         assert "Small scenery" in detail["description"]
         cleared = client.put(
             f"/api/selections/1/objects/{path_key(TREE)}/decision", json={"decision": None, "all_colors": True}

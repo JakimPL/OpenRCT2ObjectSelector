@@ -97,6 +97,14 @@ export interface ObjectViewItem {
   number: number;
 }
 
+export type PartKind = "path" | "queue" | "railings";
+
+export interface PartMatch {
+  kind: PartKind;
+  total: number;
+  objects: ObjectCard[];
+}
+
 export interface ObjectDetail {
   key: string;
   name: string;
@@ -110,6 +118,7 @@ export interface ObjectDetail {
   colors: ObjectCard[];
   files: FileItem[];
   neighbors: ObjectCard[];
+  same_look: PartMatch[];
   issues: Issue[];
   themes: ThemeLink[];
 }

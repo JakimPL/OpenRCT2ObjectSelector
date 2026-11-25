@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
-  import { text } from "../../lib/messages";
+  import { partNames, text, typeNames } from "../../lib/messages";
   import type { Decision, ObjectCard, ObjectDetail } from "../../lib/types";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -146,6 +146,20 @@
           <span class="faint">{text.noThemes}</span>
         {/if}
       </GroupBox>
+
+      {#each detail.same_look as match (match.kind)}
+        <GroupBox title={text.counted(partNames[match.kind], match.total)}>
+          <div class="neighbors">
+            {#each match.objects as twin (twin.key)}
+              <button type="button" class="neighbor" onclick={() => onShow(twin.key)}>
+                <span class="bed neighbor-picture"><Sprite source={twin.thumbnail} width={100} height={60} maximumScale={1} /></span>
+                <span class="neighbor-name">{twin.name}</span>
+                <span class="faint">{typeNames[twin.object_type]}</span>
+              </button>
+            {/each}
+          </div>
+        </GroupBox>
+      {/each}
 
       {#if detail.neighbors.length}
         <GroupBox title={text.looksSimilar}>

@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
-from objectselector.catalog.record import FileFormat, SourceKind, ViewRole
+from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
 from objectselector.decisions.model import Decision, Origin, State
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, Severity
@@ -163,6 +163,12 @@ class ViewItem(Schema):
     number: int
 
 
+class PartMatch(Schema):
+    kind: PartKind
+    total: int
+    objects: list[ObjectCard]
+
+
 class ObjectDetail(Schema):
     key: str
     name: str
@@ -176,6 +182,7 @@ class ObjectDetail(Schema):
     colors: list[ObjectCard]
     files: list[FileItem]
     neighbors: list[ObjectCard]
+    same_look: list[PartMatch]
     issues: list[Issue]
     themes: list[ThemeLink]
 
