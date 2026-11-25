@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import { api } from "../../lib/api";
   import { app, recall, remember } from "../../lib/app.svelte";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
@@ -56,7 +58,8 @@
     void app.revision;
     const sameView = signature === lastSignature;
     lastSignature = signature;
-    void app.guard(() => themes.reload(sameView));
+    // Reloading reads the list it replaces; untracked, so the new list does not start another reload.
+    untrack(() => void app.guard(() => themes.reload(sameView)));
   });
 
   $effect(() => {

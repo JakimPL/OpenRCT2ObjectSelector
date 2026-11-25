@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import { api } from "../../lib/api";
   import { app, recall, remember } from "../../lib/app.svelte";
   import { issueLabels, statusLabels, text, typeNames } from "../../lib/messages";
@@ -43,6 +45,8 @@
   let flashes = $state<Record<string, Flash>>({});
   const objects = new PagedList<ObjectCard>((offset, limit) => api.objects(selection, query, offset, limit));
   let lastSignature = "";
+  let focusedKey: string | undefined;
+  let reloads = 0;
 
   let types = $derived((app.summary?.types ?? []).filter((item) => item.object_type !== "scenery_group"));
   let budget = $derived(app.summary?.types.find((item) => item.object_type === query.object_type) ?? null);
@@ -72,16 +76,30 @@
     lastSignature = signature;
     if (!sameView) {
       focus = 0;
+      focusedKey = undefined;
       shownKey = null;
     }
-    const keptKey = sameView ? objects.items[focus]?.key : undefined;
-    void app.guard(async () => {
-      await objects.reload(sameView);
-      const index = keptKey === undefined ? -1 : objects.items.findIndex((item) => item.key === keptKey);
-      if (index >= 0) focus = index;
-      else focus = Math.min(focus, Math.max(0, objects.items.length - 1));
+    const reload = ++reloads;
+    // Reloading reads the list it replaces; untracked, so the new list does not start another reload.
+    untrack(() => {
+      void app.guard(async () => {
+        await objects.reload(sameView);
+        if (reload === reloads) restoreFocus();
+      });
     });
   });
+
+  /** Puts the outline on a card and remembers which object it is, so a refreshed list can find it again. */
+  function setFocus(index: number): void {
+    focus = index;
+    focusedKey = objects.items[index]?.key;
+  }
+
+  /** After the list was refreshed, keeps the outline on the same object, or on the nearest card if it left. */
+  function restoreFocus(): void {
+    const index = focusedKey === undefined ? -1 : objects.items.findIndex((item) => item.key === focusedKey);
+    setFocus(index >= 0 ? index : Math.min(focus, Math.max(0, objects.items.length - 1)));
+  }
 
   function setQuery(change: Partial<ObjectQuery>): void {
     query = { ...query, ...change };
@@ -89,7 +107,7 @@
 
   function move(step: number): void {
     shownKey = null;
-    focus = Math.max(0, Math.min(objects.items.length - 1, focus + step));
+    setFocus(Math.max(0, Math.min(objects.items.length - 1, focus + step)));
     document.getElementById(`card-${focus}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     if (focus >= objects.items.length - 4) void objects.more();
   }
@@ -213,7 +231,7 @@
                 focused={index === focus && shownKey === null}
                 flash={flashes[card.key] ?? null}
                 onFocus={() => {
-                  focus = index;
+                  setFocus(index);
                   shownKey = null;
                 }}
                 onKeep={() => decide(index, card.own === "keep" ? null : "keep", false)}
