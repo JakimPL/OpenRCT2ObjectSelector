@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from objectselector import messages
-from objectselector.browse.queries import ObjectQuery, ThemeQuery, find_objects, find_themes
+from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
 from objectselector.errors import (
@@ -46,6 +46,7 @@ from objectselector.server.schemas import (
     ObjectListParameters,
     Page,
     ParkItem,
+    RideFacets,
     SelectionItem,
     SelectionName,
     Summary,
@@ -147,13 +148,19 @@ def objects_router(service: EditorService) -> APIRouter:
     def list_objects(selection: int, parameters: Annotated[ObjectListParameters, Query()]) -> Page[ObjectCard]:
         state = service.state(selection)
         query = ObjectQuery(
-            object_type=parameters.object_type,
+            listing=parameters.listing,
             text=parameters.text,
             by_set=parameters.by_set,
             status=parameters.status,
             theme=parameters.theme,
             problem=parameters.problem,
             sort=parameters.sort,
+            rides=RideFilter(
+                category=parameters.category,
+                ride_type=parameters.ride_type,
+                sells=parameters.sells,
+                group_by_ride_type=parameters.group_by_ride_type,
+            ),
         )
         keys = find_objects(service.view, state, query)
         window = keys[parameters.offset : parameters.offset + parameters.limit]
@@ -221,6 +228,10 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
         return [
             ParkItem(identifier=park.identifier, folder=park.folder, name=park.path.name) for park in service.parks()
         ]
+
+    @router.get("/rides")
+    def ride_facets() -> RideFacets:
+        return presenters.ride_facets(service.view)
 
     @router.get("/templates")
     def list_templates() -> list[str]:

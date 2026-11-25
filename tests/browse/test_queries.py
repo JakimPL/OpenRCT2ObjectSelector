@@ -1,4 +1,6 @@
+from objectselector.browse.listings import Listing
 from objectselector.browse.queries import (
+    NO_RIDE_FILTER,
     ObjectQuery,
     ObjectSort,
     SourceFilter,
@@ -22,13 +24,14 @@ BLUE = "json:a.scenery_wall.blue"
 TOWER = "json:a.scenery_small.tower"
 
 WALLS = ObjectQuery(
-    object_type=ObjectType.WALL,
+    listing=Listing.WALL,
     text="",
     by_set=True,
     status=StatusFilter.ALL,
     theme=ThemeFilter.ALL,
     problem=None,
     sort=ObjectSort.NAME,
+    rides=NO_RIDE_FILTER,
 )
 THEMES = ThemeQuery(text="", source=SourceFilter.ALL, status=StatusFilter.ALL, contains=None, sort=ThemeSort.NAME)
 
@@ -46,7 +49,7 @@ def test_object_filters(view: CatalogView) -> None:
     assert find_objects(view, state, WALLS.model_copy(update={"status": StatusFilter.REJECTED})) == []
     assert find_objects(view, state, WALLS.model_copy(update={"text": "BLUE"})) == [RED]
     assert find_objects(view, state, WALLS.model_copy(update={"theme": ThemeFilter.WITHOUT_THEME})) == []
-    small = WALLS.model_copy(update={"object_type": ObjectType.SMALL_SCENERY, "problem": IssueCode.TINY})
+    small = WALLS.model_copy(update={"listing": Listing.SMALL_SCENERY, "problem": IssueCode.TINY})
     assert find_objects(view, state, small) == [TOWER]
     assert find_objects(view, state, small.model_copy(update={"theme": ThemeFilter.WITH_THEME})) == [TOWER]
 

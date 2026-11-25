@@ -1,4 +1,4 @@
-import type { IssueCode, ObjectType, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
+import type { IssueCode, Listing, ListingGroup, ObjectType, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
   ride: "Rides and stalls",
@@ -22,6 +22,33 @@ export const typeNames: Record<ObjectType, string> = {
   peep_names: "Guest names",
   peep_animations: "Guest animations",
   climate: "Climates",
+};
+
+export const listingNames: Record<Listing, string> = {
+  scenery_small: "Small scenery",
+  scenery_large: "Large scenery",
+  scenery_wall: "Walls",
+  footpath_banner: "Banners",
+  ride: "Rides",
+  shop: "Shops and stalls",
+  footpath_legacy: "Footpaths",
+  footpath_surface: "Path surfaces",
+  footpath_railings: "Path railings",
+  footpath_item: "Path additions",
+  terrain_surface: "Terrain surfaces",
+  terrain_edge: "Terrain edges",
+  water: "Water",
+  park_entrance: "Park entrances",
+  station: "Station styles",
+  music: "Music",
+};
+
+export const listingGroupNames: Record<ListingGroup, string> = {
+  scenery: "Scenery",
+  rides: "Rides",
+  paths: "Paths",
+  land: "Land and water",
+  park: "Park",
 };
 
 export const issueLabels: Record<IssueCode, string> = {
@@ -183,6 +210,7 @@ export const text = {
     author: "Author",
     colors: "Most colors",
     quality: "Lowest quality",
+    ride_type: "Ride type, then name",
     size: "Most objects",
   },
   selections: "Selections",

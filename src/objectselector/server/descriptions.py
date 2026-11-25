@@ -53,6 +53,18 @@ def footpath_facts(details: FootpathDetails) -> list[str]:
     return facts
 
 
+def caption(record: ObjectRecord) -> str | None:
+    """The one fact worth showing on a card: what a stall sells, a ride's type, or that a path is a queue."""
+    details = record.details
+    if isinstance(details, RideDetails):
+        if details.category == RideCategory.SHOP and details.sells:
+            return ", ".join(item_name(item) for item in details.sells)
+        return next(iter(ride_type_names(details)), None)
+    if isinstance(details, FootpathDetails) and details.is_queue:
+        return messages.DESCRIPTION_QUEUE
+    return None
+
+
 def detail_facts(object_type: ObjectType, details: ObjectDetails | None) -> list[str]:
     type_name = messages.OBJECT_TYPE_NAMES[object_type]
     if isinstance(details, RideDetails):

@@ -2,21 +2,30 @@ from collections import Counter
 from pathlib import Path
 from typing import Final
 
+from objectselector.browse.listings import LISTING_RULES, RULES_BY_LISTING, listing_of
+from objectselector.browse.queries import ride_type_name
+from objectselector.browse.rides import count_rides
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
 from objectselector.decisions.model import State
 from objectselector.export.limits import OBJECT_LIMITS
+from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import ISSUES, IssueCode
-from objectselector.server.descriptions import describe
+from objectselector.server.descriptions import caption, describe, item_name
 from objectselector.server.schemas import (
+    CategoryCount,
     FileItem,
     Issue,
+    ListingCount,
     ObjectCard,
     ObjectDetail,
     PartMatch,
     ProblemCount,
+    RideFacets,
+    RideTypeCount,
+    ShopItemCount,
     Summary,
     ThemeCard,
     ThemeDetail,
@@ -75,6 +84,8 @@ def object_card(view: CatalogView, state: SelectionState, key: str, *, by_set: b
         origin=resolution.origin,
         mixed=summary.mixed and by_set,
         themes=len(entry.themes),
+        caption=caption(entry.record),
+        ride_type=ride_type_name(entry),
     )
 
 
@@ -115,6 +126,11 @@ def part_matches(view: CatalogView, state: SelectionState, entry: ObjectEntry) -
     return matches
 
 
+def is_themeable(entry: ObjectEntry) -> bool:
+    listing = listing_of(entry.object_type, entry.record)
+    return listing is not None and RULES_BY_LISTING[listing].themeable
+
+
 def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectDetail:
     entry = view.objects[key]
     resolution = state.objects[key]
@@ -124,6 +140,7 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
         object_type=entry.object_type,
         authors=list(entry.record.authors),
         description=describe(entry.object_type, entry.record),
+        themeable=is_themeable(entry),
         views=[
             ViewItem(url=view_url(entry.path, index), role=view.role, number=view.number)
             for index, view in enumerate(entry.record.views)
@@ -175,6 +192,46 @@ def theme_detail(view: CatalogView, state: SelectionState, key: str) -> ThemeDet
     )
 
 
+def listing_counts(view: CatalogView, state: SelectionState) -> list[ListingCount]:
+    """Counts objects, color sets and kept objects per listing, leaving out listings the catalog has none of."""
+    listings = {key: listing_of(entry.object_type, entry.record) for key, entry in view.objects.items()}
+    objects = Counter(listings.values())
+    sets = Counter(listings[key] for key in view.sets)
+    kept = Counter(listings[key] for key, resolution in state.objects.items() if resolution.state == State.KEEP)
+    return [
+        ListingCount(
+            listing=rule.listing,
+            group=rule.group,
+            object_type=rule.object_type,
+            themeable=rule.themeable,
+            objects=objects[rule.listing],
+            sets=sets[rule.listing],
+            kept=kept[rule.listing],
+        )
+        for rule in LISTING_RULES
+        if objects[rule.listing]
+    ]
+
+
+def ride_facets(view: CatalogView) -> RideFacets:
+    counts = count_rides(view)
+    return RideFacets(
+        categories=[
+            CategoryCount(category=category, objects=counts.categories[category])
+            for category in RideCategory
+            if category in counts.categories
+        ],
+        ride_types=[
+            RideTypeCount(identifier=kind.identifier, name=kind.name, category=kind.category, objects=count)
+            for kind, count in sorted(counts.ride_types.items(), key=lambda item: item[0].name)
+        ],
+        shop_items=[
+            ShopItemCount(identifier=item, name=item_name(item), objects=count)
+            for item, count in sorted(counts.shop_items.items())
+        ],
+    )
+
+
 def selection_summary(view: CatalogView, state: SelectionState) -> Summary:
     objects = Counter(entry.object_type for entry in view.objects.values())
     sets = Counter(view.objects[key].object_type for key in view.sets)
@@ -193,6 +250,7 @@ def selection_summary(view: CatalogView, state: SelectionState) -> Summary:
             for object_type in BROWSABLE_TYPES
             if objects[object_type]
         ],
+        listings=listing_counts(view, state),
         problems=[
             ProblemCount(code=code, message=ISSUES[code][1], count=count) for code, count in problems.most_common()
         ],

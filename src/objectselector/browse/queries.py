@@ -4,10 +4,13 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
+from objectselector.browse.listings import Listing, listing_of
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.catalog.details.model import RideDetails
 from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, State
+from objectselector.objects.rides import RideCategory, ride_type_by_identifier
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode
 
@@ -38,6 +41,7 @@ class ObjectSort(StrEnum):
     AUTHOR = "author"
     COLORS = "colors"
     QUALITY = "quality"
+    RIDE_TYPE = "ride_type"
 
 
 class ThemeSort(StrEnum):
@@ -45,18 +49,34 @@ class ThemeSort(StrEnum):
     SIZE = "size"
 
 
+class RideFilter(BaseModel):
+    """Narrows rides to a category, one ride type or stalls selling one item, and can group cards by ride type."""
+
+    model_config = ConfigDict(frozen=True)
+
+    category: RideCategory | None
+    ride_type: str | None
+    sells: str | None
+    group_by_ride_type: bool
+
+
 class ObjectQuery(BaseModel):
     """Filters and order for the Objects view; ``by_set`` shows one card per color set."""
 
     model_config = ConfigDict(frozen=True)
 
-    object_type: ObjectType
+    listing: Listing
     text: str
     by_set: bool
     status: StatusFilter
     theme: ThemeFilter
     problem: IssueCode | None
     sort: ObjectSort
+    rides: RideFilter
+
+
+NO_RIDE_FILTER: Final = RideFilter(category=None, ride_type=None, sells=None, group_by_ride_type=False)
+LAST_SORT_TEXT: Final = "￿"
 
 
 class ThemeQuery(BaseModel):
@@ -89,7 +109,27 @@ def object_matches(entry: ObjectEntry, query: ObjectQuery, members: list[ObjectE
         return False
     if query.problem is not None and not any(query.problem in member.quality.issues for member in members):
         return False
-    return entry.object_type == query.object_type
+    return listing_of(entry.object_type, entry.record) == query.listing and ride_matches(entry, query.rides)
+
+
+def ride_matches(entry: ObjectEntry, rides: RideFilter) -> bool:
+    details = entry.record.details
+    if not isinstance(details, RideDetails):
+        return rides.category is None and rides.ride_type is None and rides.sells is None
+    if rides.category is not None and details.category != rides.category:
+        return False
+    if rides.ride_type is not None and rides.ride_type not in details.ride_types:
+        return False
+    return rides.sells is None or rides.sells in details.sells
+
+
+def ride_type_name(entry: ObjectEntry) -> str | None:
+    """The name of the first ride type of a ride, which is the one the game files it under."""
+    details = entry.record.details
+    if not isinstance(details, RideDetails) or not details.ride_types:
+        return None
+    ride_type = ride_type_by_identifier(details.ride_types[0])
+    return ride_type.name if ride_type is not None else None
 
 
 def status_matches(view: CatalogView, state: SelectionState, key: str, query: ObjectQuery) -> bool:
@@ -105,9 +145,11 @@ def object_sort_key(view: CatalogView, query: ObjectQuery) -> Callable[[ObjectEn
     def themes_of(entry: ObjectEntry) -> str:
         return min((view.themes[theme].name.lower() for theme in entry.themes), default="￿")
 
-    def key(entry: ObjectEntry) -> tuple[str | int, ...]:
+    def ordered(entry: ObjectEntry) -> tuple[str | int, ...]:
         name = entry.name.lower()
         match query.sort:
+            case ObjectSort.RIDE_TYPE:
+                return (ride_type_name(entry) or LAST_SORT_TEXT, name)
             case ObjectSort.THEME:
                 return (themes_of(entry), name)
             case ObjectSort.AUTHOR:
@@ -118,6 +160,11 @@ def object_sort_key(view: CatalogView, query: ObjectQuery) -> Callable[[ObjectEn
                 return (entry.quality.score, name)
             case _:
                 return (name,)
+
+    def key(entry: ObjectEntry) -> tuple[str | int, ...]:
+        if query.rides.group_by_ride_type:
+            return (ride_type_name(entry) or LAST_SORT_TEXT, *ordered(entry))
+        return ordered(entry)
 
     return key
 

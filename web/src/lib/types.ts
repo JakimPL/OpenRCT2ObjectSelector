@@ -43,7 +43,7 @@ export type IssueCode =
 export type StatusFilter = "all" | "undecided" | "kept" | "rejected" | "partly";
 export type ThemeFilter = "all" | "with_theme" | "without_theme";
 export type SourceFilter = "all" | "built_in" | "custom";
-export type ObjectSort = "name" | "theme" | "author" | "colors" | "quality";
+export type ObjectSort = "name" | "theme" | "author" | "colors" | "quality" | "ride_type";
 export type ThemeSort = "name" | "size";
 
 export interface Selection {
@@ -70,6 +70,8 @@ export interface ObjectCard {
   origin: Origin;
   mixed: boolean;
   themes: number;
+  caption: string | null;
+  ride_type: string | null;
 }
 
 export interface FileItem {
@@ -90,6 +92,26 @@ export interface Issue {
   code: IssueCode;
   severity: Severity;
   message: string;
+}
+
+export type Listing = Exclude<ObjectType, "scenery_group" | "scenario_meta" | "audio" | "peep_names" | "peep_animations" | "climate"> | "shop";
+export type ListingGroup = "scenery" | "rides" | "paths" | "land" | "park";
+export type RideCategory = "transport" | "gentle" | "roller_coaster" | "thrill" | "water" | "shop";
+
+export interface ListingCount {
+  listing: Listing;
+  group: ListingGroup;
+  object_type: ObjectType;
+  themeable: boolean;
+  objects: number;
+  sets: number;
+  kept: number;
+}
+
+export interface RideFacets {
+  categories: { category: RideCategory; objects: number }[];
+  ride_types: { identifier: string; name: string; category: RideCategory; objects: number }[];
+  shop_items: { identifier: string; name: string; objects: number }[];
 }
 
 export type ViewRole = "preview" | "rotation" | "icon" | "path" | "queue" | "railings" | "car";
@@ -114,6 +136,7 @@ export interface ObjectDetail {
   object_type: ObjectType;
   authors: string[];
   description: string;
+  themeable: boolean;
   views: ObjectViewItem[];
   own: Decision | null;
   state: State;
@@ -172,6 +195,7 @@ export interface ProblemCount {
 
 export interface Summary {
   types: TypeCount[];
+  listings: ListingCount[];
   problems: ProblemCount[];
   extra_copies: number;
   damaged_files: number;
@@ -223,13 +247,17 @@ export interface CombineResult {
 }
 
 export interface ObjectQuery {
-  object_type: ObjectType;
+  listing: Listing;
   text: string;
   by_set: boolean;
   status: StatusFilter;
   theme: ThemeFilter;
   problem: IssueCode | null;
   sort: ObjectSort;
+  category: RideCategory | null;
+  ride_type: string | null;
+  sells: string | null;
+  group_by_ride_type: boolean;
 }
 
 export interface ThemeQuery {

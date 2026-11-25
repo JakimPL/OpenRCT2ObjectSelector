@@ -75,13 +75,20 @@ class TestEditorScenario:
         assert states == {TREE: ("keep", "theme"), FENCE: ("reject", "own")}
 
     def test_objects_list_and_detail(self, client: TestClient) -> None:
-        page = client.get("/api/selections/1/objects", params={"object_type": "scenery_small"}).json()
+        page = client.get("/api/selections/1/objects", params={"listing": "scenery_small"}).json()
         assert [item["key"] for item in page["items"]] == [TREE]
         detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
         assert detail["themes"][0]["key"] == THEME
         assert len(detail["views"]) == 4
         assert detail["files"][0]["used"]
         assert detail["same_look"] == []
+        assert detail["themeable"]
+        summary = client.get("/api/selections/1/summary").json()
+        assert [(item["listing"], item["group"], item["objects"]) for item in summary["listings"]] == [
+            ("scenery_small", "scenery", 1),
+            ("scenery_wall", "scenery", 1),
+        ]
+        assert client.get("/api/rides").json() == {"categories": [], "ride_types": [], "shop_items": []}
         assert "Small scenery" in detail["description"]
         cleared = client.put(
             f"/api/selections/1/objects/{path_key(TREE)}/decision", json={"decision": None, "all_colors": True}
@@ -104,9 +111,7 @@ class TestEditorScenario:
     def test_images(self, client: TestClient) -> None:
         detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
         thumbnail = client.get(
-            client.get("/api/selections/1/objects", params={"object_type": "scenery_small"}).json()["items"][0][
-                "thumbnail"
-            ]
+            client.get("/api/selections/1/objects", params={"listing": "scenery_small"}).json()["items"][0]["thumbnail"]
         )
         assert thumbnail.headers["content-type"] == "image/png"
         assert client.get(detail["views"][1]["url"]).status_code == 200

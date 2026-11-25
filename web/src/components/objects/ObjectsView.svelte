@@ -3,9 +3,9 @@
 
   import { api } from "../../lib/api";
   import { app, recall, remember } from "../../lib/app.svelte";
-  import { issueLabels, statusLabels, text, typeNames } from "../../lib/messages";
+  import { issueLabels, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
-  import type { Decision, IssueCode, ObjectCard, ObjectQuery, ObjectSort, ObjectType, StatusFilter } from "../../lib/types";
+  import type { Decision, IssueCode, ObjectCard, ObjectQuery, ObjectSort, StatusFilter } from "../../lib/types";
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -27,13 +27,17 @@
   const FLASH_DURATION = 450;
   const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
   const DEFAULT_QUERY: ObjectQuery = {
-    object_type: "scenery_small",
+    listing: "scenery_small",
     text: "",
     by_set: true,
     status: "all",
     theme: "all",
     problem: null,
     sort: "name",
+    category: null,
+    ride_type: null,
+    sells: null,
+    group_by_ride_type: false,
   };
 
   const initialQuery = recall("objects-query", DEFAULT_QUERY);
@@ -48,8 +52,9 @@
   let focusedKey: string | undefined;
   let reloads = 0;
 
-  let types = $derived((app.summary?.types ?? []).filter((item) => item.object_type !== "scenery_group"));
-  let budget = $derived(app.summary?.types.find((item) => item.object_type === query.object_type) ?? null);
+  let listings = $derived(app.summary?.listings ?? []);
+  let listing = $derived(listings.find((item) => item.listing === query.listing) ?? null);
+  let budget = $derived(app.summary?.types.find((item) => item.object_type === listing?.object_type) ?? null);
   let focused = $derived(objects.items[focus] ?? null);
   let panelKey = $derived(shownKey ?? focused?.key ?? null);
 
@@ -163,14 +168,14 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="layout">
-  <Window title={text.objectsWindow(typeNames[query.object_type])} frame="purple" page="grey" size="fill">
+  <Window title={text.objectsWindow(listingNames[query.listing])} frame="purple" page="grey" size="fill">
     <div class="content">
       <aside class="sidebar" aria-label={text.objectTypes}>
         <GroupBox title={text.objectTypes}>
           <div class="list">
-            {#each types as item (item.object_type)}
-              <button type="button" class="filter" aria-pressed={query.object_type === item.object_type} onclick={() => setQuery({ object_type: item.object_type as ObjectType })}>
-                {typeNames[item.object_type]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
+            {#each listings as item (item.listing)}
+              <button type="button" class="filter" aria-pressed={query.listing === item.listing} onclick={() => setQuery({ listing: item.listing })}>
+                {listingNames[item.listing]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
               </button>
             {/each}
           </div>
