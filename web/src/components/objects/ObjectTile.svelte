@@ -28,6 +28,7 @@
     <Sprite source={card.thumbnail} width={156} height={116} maximumScale={2} />
   </button>
   <span class="name">{card.name}</span>
+  {#if card.caption}<span class="caption faint">{card.caption}</span>{/if}
   <div class="badges">
     {#if card.colors > 1}<span class="badge colors">{text.colors(card.colors)}</span>{/if}
     {#if card.files > 1}<span class="badge">{text.files(card.files)}</span>{/if}
@@ -74,6 +75,13 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-height: calc(2 * var(--text-line));
+  }
+
+  .caption {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-transform: capitalize;
   }
 
   .badges {

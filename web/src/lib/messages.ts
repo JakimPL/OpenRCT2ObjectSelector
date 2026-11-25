@@ -1,4 +1,4 @@
-import type { IssueCode, Listing, ListingGroup, ObjectType, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
+import type { IssueCode, Listing, ListingGroup, ObjectType, RideCategory, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
   ride: "Rides and stalls",
@@ -49,6 +49,15 @@ export const listingGroupNames: Record<ListingGroup, string> = {
   paths: "Paths",
   land: "Land and water",
   park: "Park",
+};
+
+export const categoryNames: Record<RideCategory, string> = {
+  transport: "Transport",
+  gentle: "Gentle",
+  roller_coaster: "Roller coasters",
+  thrill: "Thrill",
+  water: "Water",
+  shop: "Shops and stalls",
 };
 
 export const issueLabels: Record<IssueCode, string> = {
@@ -157,6 +166,7 @@ export const text = {
   modeUndecided: (themes: number) =>
     themes === 0 ? "This object has no theme, so it needs a decision of its own." : "None of its themes is decided yet.",
   keysHint: "Keys act on the outlined card: K keep, A keep all colors, R reject, L decide later, F follow themes, Z undo, arrows move.",
+  keysHintPlain: "Keys act on the outlined card: K keep, A keep all colors, R reject, L decide later, F clear the choice, Z undo, arrows move.",
   later: "Later",
   modeLater: "Marked to decide later. Its themes won’t decide it until you choose.",
   saving: "Saving…",
@@ -201,6 +211,18 @@ export const text = {
     role === "rotation" || role === "car" ? `${viewRoles[role]} ${position}` : viewRoles[role],
   oneCardPerSet: "One card per color set",
   onlyUndecided: "Only undecided",
+  rideCategories: "Ride categories",
+  allRides: "All",
+  rideType: "Ride type",
+  anyRideType: "Any ride type",
+  groupByRideType: "Group by ride type",
+  groupByStallType: "Group by stall type",
+  sells: "Sells",
+  anything: "Anything",
+  otherRides: "Other",
+  noChoice: "No choice",
+  clearChoice: "Clear choice",
+  modeNoThemes: "Themes never include this kind of object, so only your own choice counts.",
   onlyWithoutTheme: "Only objects without a theme",
   kept_of_allowed: (kept: number, limit: number) => `Kept ${fmt(kept)} of ${fmt(limit)} allowed`,
   setsSummary: (objects: number, sets: number) => `${fmt(objects)} objects · ${fmt(sets)} color sets`,

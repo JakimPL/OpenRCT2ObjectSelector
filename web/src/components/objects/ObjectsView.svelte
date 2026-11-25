@@ -1,11 +1,21 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { api } from "../../lib/api";
   import { app, recall, remember } from "../../lib/app.svelte";
-  import { issueLabels, listingNames, statusLabels, text } from "../../lib/messages";
+  import { issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
-  import type { Decision, IssueCode, ObjectCard, ObjectQuery, ObjectSort, StatusFilter } from "../../lib/types";
+  import type {
+    Decision,
+    IssueCode,
+    Listing,
+    ListingGroup,
+    ObjectCard,
+    ObjectQuery,
+    ObjectSort,
+    RideFacets,
+    StatusFilter,
+  } from "../../lib/types";
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -14,6 +24,7 @@
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
+  import RideFilters from "./RideFilters.svelte";
 
   interface Props {
     selection: number;
@@ -23,6 +34,10 @@
 
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
   const SORTS: ObjectSort[] = ["name", "theme", "author", "colors", "quality"];
+  const RIDE_SORTS: ObjectSort[] = ["name", "ride_type", "author", "colors", "quality"];
+  const PLAIN_SORTS: ObjectSort[] = ["name", "author", "colors", "quality"];
+  const GROUPS: ListingGroup[] = ["scenery", "rides", "paths", "land", "park"];
+  const NO_FACETS: RideFacets = { categories: [], ride_types: [], shop_items: [] };
   const SEARCH_DELAY = 250;
   const FLASH_DURATION = 450;
   const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
@@ -40,8 +55,19 @@
     group_by_ride_type: false,
   };
 
-  const initialQuery = recall("objects-query", DEFAULT_QUERY);
+  /** The filters last used in each listing, so coming back to rides restores the ride filters. */
+  const remembered = recall("objects-view", {
+    listing: DEFAULT_QUERY.listing,
+    queries: {} as Partial<Record<Listing, ObjectQuery>>,
+  });
+  const initialQuery: ObjectQuery = {
+    ...DEFAULT_QUERY,
+    ...remembered.queries[remembered.listing],
+    listing: remembered.listing,
+  };
+  let queries = $state(remembered.queries);
   let query = $state<ObjectQuery>(initialQuery);
+  let facets = $state<RideFacets>(NO_FACETS);
   let search = $state(initialQuery.text);
   let focus = $state(0);
   let shownKey = $state<string | null>(null);
@@ -57,6 +83,9 @@
   let budget = $derived(app.summary?.types.find((item) => item.object_type === listing?.object_type) ?? null);
   let focused = $derived(objects.items[focus] ?? null);
   let panelKey = $derived(shownKey ?? focused?.key ?? null);
+  let isRides = $derived(listing?.group === "rides");
+  let sorts = $derived(isRides ? RIDE_SORTS : listing?.themeable ? SORTS : PLAIN_SORTS);
+  let grouped = $derived(isRides && query.group_by_ride_type);
 
   $effect(() => {
     const value = search;
@@ -67,7 +96,13 @@
   });
 
   $effect(() => {
-    remember("objects-query", query);
+    remember("objects-view", { listing: query.listing, queries: { ...untrack(() => queries), [query.listing]: query } });
+  });
+
+  onMount(() => {
+    void app.guard(async () => {
+      facets = await api.rideFacets();
+    });
   });
 
   $effect(() => {
@@ -108,6 +143,13 @@
 
   function setQuery(change: Partial<ObjectQuery>): void {
     query = { ...query, ...change };
+  }
+
+  /** Switches to another kind of object, bringing back the filters last used there. */
+  function chooseListing(next: Listing): void {
+    queries = { ...queries, [query.listing]: query };
+    query = { ...DEFAULT_QUERY, by_set: query.by_set, ...queries[next], listing: next };
+    search = query.text;
   }
 
   function move(step: number): void {
@@ -168,17 +210,23 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="layout">
-  <Window title={text.objectsWindow(listingNames[query.listing])} frame="purple" page="grey" size="fill">
+  <Window title={text.objectsWindow(listingNames[query.listing])} frame={isRides ? "red" : "purple"} page="grey" size="fill">
     <div class="content">
       <aside class="sidebar" aria-label={text.objectTypes}>
         <GroupBox title={text.objectTypes}>
-          <div class="list">
-            {#each listings as item (item.listing)}
-              <button type="button" class="filter" aria-pressed={query.listing === item.listing} onclick={() => setQuery({ listing: item.listing })}>
-                {listingNames[item.listing]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
-              </button>
-            {/each}
-          </div>
+          {#each GROUPS as group (group)}
+            {@const members = listings.filter((item) => item.group === group)}
+            {#if members.length}
+              <span class="group-name">{listingGroupNames[group]}</span>
+              <div class="list">
+                {#each members as item (item.listing)}
+                  <button type="button" class="filter" aria-pressed={query.listing === item.listing} onclick={() => chooseListing(item.listing)}>
+                    {listingNames[item.listing]}<span class="count">{(query.by_set ? item.sets : item.objects).toLocaleString("en-US")}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          {/each}
         </GroupBox>
         <GroupBox title={text.decision}>
           <div class="list">
@@ -200,6 +248,7 @@
       </aside>
 
       <main>
+        <RideFilters {query} {facets} onChange={setQuery} />
         <div class="toolbar">
           <label class="search">
             <Icon name="search" size={16} />
@@ -207,18 +256,20 @@
             <input type="search" placeholder={text.searchObjects} bind:value={search} />
           </label>
           <button type="button" class="chip" aria-pressed={query.by_set} onclick={() => setQuery({ by_set: !query.by_set })}>{text.oneCardPerSet}</button>
-          <button type="button" class="chip" aria-pressed={query.theme === "without_theme"} onclick={() => setQuery({ theme: query.theme === "without_theme" ? "all" : "without_theme" })}>
-            {text.onlyWithoutTheme}
-          </button>
+          {#if listing?.themeable}
+            <button type="button" class="chip" aria-pressed={query.theme === "without_theme"} onclick={() => setQuery({ theme: query.theme === "without_theme" ? "all" : "without_theme" })}>
+              {text.onlyWithoutTheme}
+            </button>
+          {/if}
           <label class="sort">
             {text.sort}
             <select class="field" value={query.sort} onchange={(event) => setQuery({ sort: event.currentTarget.value as ObjectSort })}>
-              {#each SORTS as sort (sort)}<option value={sort}>{text.sortNames[sort]}</option>{/each}
+              {#each sorts as sort (sort)}<option value={sort}>{text.sortNames[sort]}</option>{/each}
             </select>
           </label>
         </div>
         <div class="status">
-          {#if budget}<span>{text.setsSummary(budget.objects, budget.sets)}</span>{/if}
+          {#if listing}<span>{text.setsSummary(listing.objects, listing.sets)}</span>{/if}
           <span>{text.shown(objects.total)}</span>
           {#if budget}
             <div class="budget">
@@ -230,6 +281,9 @@
         <div class="scroller">
           <div class="grid">
             {#each objects.items as card, index (card.key)}
+              {#if grouped && card.ride_type !== objects.items[index - 1]?.ride_type}
+                <h3 class="group-heading">{card.ride_type ?? text.otherRides}</h3>
+              {/if}
               <ObjectTile
                 {card}
                 {index}
@@ -333,6 +387,20 @@
     grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
     gap: calc(4 * var(--pixel));
     padding: calc(4 * var(--pixel));
+  }
+
+  .group-name {
+    opacity: 0.8;
+  }
+
+  .group-heading {
+    grid-column: 1 / -1;
+    margin: calc(2 * var(--pixel)) 0 0;
+    padding: calc(2 * var(--pixel)) calc(4 * var(--pixel));
+    font: inherit;
+    background: var(--shade-mid-dark);
+    color: var(--shade-lightest);
+    box-shadow: var(--bevel-inset);
   }
 
   .more {

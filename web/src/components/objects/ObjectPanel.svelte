@@ -31,6 +31,13 @@
     { label: text.later, value: "undecided" },
   ];
 
+  /** For kinds no theme can include, having no choice simply means undecided. */
+  const PLAIN_MODES: { label: string; value: Decision | null }[] = [
+    { label: text.noChoice, value: null },
+    { label: text.keep, value: "keep" },
+    { label: text.reject, value: "reject" },
+  ];
+
   $effect(() => {
     const key = objectKey;
     void app.revision;
@@ -43,6 +50,7 @@
 
   let explanation = $derived.by(() => {
     if (detail === null) return "";
+    if (!detail.themeable) return text.modeNoThemes;
     if (detail.origin === "own") return detail.own === "undecided" ? text.modeLater : text.modeOwn;
     if (detail.state === "keep") return text.modeKeptByTheme;
     if (detail.state === "reject") return text.modeRejectedByTheme;
@@ -85,14 +93,16 @@
         {/if}
         <button type="button" class="button reject" onclick={() => decideFocused("reject", detail?.colors.length !== 1)}>{text.reject}<kbd>R</kbd></button>
         <button type="button" class="button" onclick={() => decideFocused("undecided", detail?.colors.length !== 1)}>{text.later}<kbd>L</kbd></button>
-        <button type="button" class="button" onclick={() => decideFocused(null, detail?.colors.length !== 1)}>{text.followThemes}<kbd>F</kbd></button>
+        <button type="button" class="button" onclick={() => decideFocused(null, detail?.colors.length !== 1)}>
+          {detail.themeable ? text.followThemes : text.clearChoice}<kbd>F</kbd>
+        </button>
         <button type="button" class="button" onclick={onNext}>{text.next}<kbd>▶</kbd></button>
       </div>
-      <span class="faint">{text.keysHint}</span>
+      <span class="faint">{detail.themeable ? text.keysHint : text.keysHintPlain}</span>
 
       <GroupBox title={text.decision}>
         <div class="segmented" role="radiogroup" aria-label={text.decision}>
-          {#each MODES as mode (mode.label)}
+          {#each detail.themeable ? MODES : PLAIN_MODES as mode (mode.label)}
             <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, detail.name, mode.value)}>{mode.label}</button>
           {/each}
         </div>
@@ -132,6 +142,7 @@
         <button type="button" class="button" class:on={filesOpen} onclick={onToggleFiles}><Icon name="files" />{filesOpen ? text.filesHide : text.filesShow}</button>
       </div>
 
+      {#if detail.themeable}
       <GroupBox title={text.themesOfObject}>
         {#if detail.themes.length}
           <ul class="themes">
@@ -146,6 +157,7 @@
           <span class="faint">{text.noThemes}</span>
         {/if}
       </GroupBox>
+      {/if}
 
       {#each detail.same_look as match (match.kind)}
         <GroupBox title={text.counted(partNames[match.kind], match.total)}>
