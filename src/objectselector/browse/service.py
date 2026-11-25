@@ -1,16 +1,31 @@
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from objectselector.browse.importing import ImportReport, MissingMembers, import_park
 from objectselector.browse.selection import selected_references
 from objectselector.browse.states import SelectionState, compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.decisions.model import Decision, Selection
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import InvalidParkNameError, UnknownObjectError, UnknownTemplateError
+from objectselector.errors import InvalidParkNameError, UnknownObjectError, UnknownParkError, UnknownTemplateError
 from objectselector.export.park_export import ExportReport, export_park
 from objectselector.paths import OpenRCT2Layout
 
 FORBIDDEN_NAME_CHARACTERS: Final = frozenset(r'<>:"/\|?*')
+PARK_PATTERN: Final = "*.park"
+
+
+@dataclass(frozen=True)
+class ParkFile:
+    """A park file the editor can import, named ``folder/file`` so names from different folders never clash."""
+
+    folder: str
+    path: Path
+
+    @property
+    def identifier(self) -> str:
+        return f"{self.folder}/{self.path.name}"
 
 
 class EditorService:
@@ -62,6 +77,28 @@ class EditorService:
         previous = self.decisions.set_theme(selection, key, decision)
         self.cached.pop(selection, None)
         return previous
+
+    def parks(self) -> list[ParkFile]:
+        folders = {
+            "landscape": self.openrct2.landscape_directory,
+            "save": self.openrct2.save_directory,
+            "scenario": self.openrct2.scenario_directory,
+        }
+        return [
+            ParkFile(folder=folder, path=path)
+            for folder, directory in folders.items()
+            if directory.is_dir()
+            for path in sorted(directory.glob(PARK_PATTERN))
+        ]
+
+    def import_selection(self, *, name: str, park: str, missing: MissingMembers) -> tuple[Selection, ImportReport]:
+        """Creates a new selection that loads what the park loads."""
+        found = next((item for item in self.parks() if item.identifier == park), None)
+        if found is None:
+            raise UnknownParkError(park)
+        imported = import_park(self.view, found.path.read_bytes(), missing)
+        created = self.decisions.create_with(name, imported.themes, imported.objects)
+        return created, imported.report
 
     def templates(self) -> list[Path]:
         directory = self.openrct2.landscape_directory

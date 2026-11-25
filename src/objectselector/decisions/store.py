@@ -106,6 +106,30 @@ class DecisionStore:
                     )
         return previous
 
+    def replace(self, selection: int, themes: dict[str, Decision], objects: dict[str, Decision]) -> None:
+        """Replaces every decision of a selection in one transaction, as imports and combinations write them."""
+        self.selection(selection)
+        with self.connection:
+            for table, decisions in ((THEME_TABLE, themes), (OBJECT_TABLE, objects)):
+                self.connection.execute(f"DELETE FROM {table} WHERE selection = ?", (selection,))
+                self.connection.executemany(
+                    f"INSERT INTO {table} (selection, key, decision) VALUES (?, ?, ?)",
+                    ((selection, key, decision.value) for key, decision in decisions.items()),
+                )
+
+    def create_with(self, name: str, themes: dict[str, Decision], objects: dict[str, Decision]) -> Selection:
+        """Creates a selection that starts with the given decisions; nothing is created if writing fails."""
+        created = self.create(name)
+        try:
+            self.replace(created.identifier, themes, objects)
+        except sqlite3.Error:
+            self.delete(created.identifier)
+            raise
+        return created
+
+    def copy(self, source: int, name: str) -> Selection:
+        return self.create_with(name, self.theme_decisions(source), self.object_decisions(source))
+
     def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
         return self.apply(OBJECT_TABLE, selection, changes)
 

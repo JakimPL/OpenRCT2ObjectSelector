@@ -93,3 +93,8 @@ class UnknownTemplateError(SelectorError):
 class InvalidParkNameError(SelectorError):
     def __init__(self) -> None:
         super().__init__(messages.INVALID_PARK_NAME)
+
+
+class UnknownParkError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.UNKNOWN_PARK.format(name=name))

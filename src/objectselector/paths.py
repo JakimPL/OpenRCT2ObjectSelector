@@ -45,6 +45,14 @@ class OpenRCT2Layout(BaseModel):
         return path if path.suffix.lower() == PARK_SUFFIX else path.with_name(path.name + PARK_SUFFIX)
 
     @property
+    def save_directory(self) -> Path:
+        return self.user_directory / "save"
+
+    @property
+    def scenario_directory(self) -> Path:
+        return self.user_directory / "scenario"
+
+    @property
     def quarantine_directory(self) -> Path:
         return self.user_directory / "object_quarantine"
 

@@ -2,11 +2,12 @@ import hashlib
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Final
 
 from objectselector.catalog.record import LoadStatus, ObjectRecord
 from objectselector.catalog.store import CatalogStore
-from objectselector.objects.reference import ObjectReference
+from objectselector.objects.reference import LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import QualityReport
 from objectselector.similarity.grouping import ObjectGroups, preference
@@ -80,6 +81,39 @@ class CatalogView:
 
     def object(self, key: str) -> ObjectEntry | None:
         return self.objects.get(key)
+
+    @cached_property
+    def aliases(self) -> dict[str, str]:
+        """Maps the park identity of every file, extra copies included, to the object it belongs to."""
+        index: dict[str, str] = {}
+        for entry in self.objects.values():
+            for path in entry.files:
+                reference = self.records[path].reference
+                if reference is not None:
+                    index[reference.key] = entry.key
+        return index
+
+    @cached_property
+    def legacy_names(self) -> dict[tuple[ObjectType, str], str]:
+        """Finds objects by DAT name and type, which also matches JSON objects converted from DAT files."""
+        index: dict[tuple[ObjectType, str], str] = {}
+        for entry in self.objects.values():
+            for path in entry.files:
+                record = self.records[path]
+                if record.legacy_identifier is not None:
+                    index.setdefault((entry.object_type, record.legacy_identifier.upper()), entry.key)
+        return index
+
+    def resolve(self, reference: ObjectReference, object_type: ObjectType) -> str | None:
+        """The object a park refers to, matched by identity first and by DAT name second.
+
+        The type comes from the park's list the reference sits in, since some DAT entries in parks carry type numbers
+        that only OpenRCT2 itself understands.
+        """
+        found = self.aliases.get(reference.key)
+        if found is not None or not isinstance(reference, LegacyReference):
+            return found
+        return self.legacy_names.get((object_type, reference.descriptor.identifier.upper()))
 
 
 def head_files(records: dict[str, ObjectRecord], groups: dict[str, ObjectGroups]) -> dict[str, list[str]]:

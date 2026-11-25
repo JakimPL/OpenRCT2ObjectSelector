@@ -17,6 +17,7 @@ from objectselector.errors import (
     SelectionExistsError,
     SelectorError,
     UnknownObjectError,
+    UnknownParkError,
     UnknownSelectionError,
     UnknownTemplateError,
 )
@@ -29,12 +30,15 @@ from objectselector.server.schemas import (
     ErrorBody,
     ExportBody,
     ExportResult,
+    ImportBody,
+    ImportResult,
     ObjectCard,
     ObjectDecisionBody,
     ObjectDecisionResult,
     ObjectDetail,
     ObjectListParameters,
     Page,
+    ParkItem,
     SelectionItem,
     SelectionName,
     Summary,
@@ -49,6 +53,7 @@ IMAGE_CACHE_HEADER: Final = {"Cache-Control": "max-age=86400"}
 ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownSelectionError: 404,
     UnknownObjectError: 404,
+    UnknownParkError: 404,
     UnknownTemplateError: 404,
     SelectionExistsError: 409,
     DestinationExistsError: 409,
@@ -77,6 +82,11 @@ def selections_router(service: EditorService) -> APIRouter:
     def create_selection(body: SelectionName) -> SelectionItem:
         created = service.decisions.create(body.name.strip())
         return SelectionItem(identifier=created.identifier, name=created.name)
+
+    @router.post("/import", status_code=201)
+    def import_selection(body: ImportBody) -> ImportResult:
+        created, report = service.import_selection(name=body.name.strip(), park=body.park, missing=body.missing_members)
+        return ImportResult(selection=SelectionItem(identifier=created.identifier, name=created.name), report=report)
 
     @router.patch("/{selection}")
     def rename_selection(selection: int, body: SelectionName) -> SelectionItem:
@@ -177,6 +187,12 @@ def themes_router(service: EditorService) -> APIRouter:
 
 def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     router = APIRouter(prefix="/api")
+
+    @router.get("/parks")
+    def list_parks() -> list[ParkItem]:
+        return [
+            ParkItem(identifier=park.identifier, folder=park.folder, name=park.path.name) for park in service.parks()
+        ]
 
     @router.get("/templates")
     def list_templates() -> list[str]:

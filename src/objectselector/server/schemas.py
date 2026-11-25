@@ -2,6 +2,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from objectselector.browse.importing import ImportReport, MissingMembers
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.catalog.record import FileFormat, SourceKind
 from objectselector.decisions.model import Decision, Origin, State
@@ -48,6 +49,23 @@ class SelectionItem(Schema):
 
 class SelectionName(Schema):
     name: str
+
+
+class ParkItem(Schema):
+    identifier: str
+    folder: str
+    name: str
+
+
+class ImportBody(Schema):
+    name: str
+    park: str
+    missing_members: MissingMembers
+
+
+class ImportResult(Schema):
+    selection: SelectionItem
+    report: ImportReport
 
 
 class DecisionBody(Schema):

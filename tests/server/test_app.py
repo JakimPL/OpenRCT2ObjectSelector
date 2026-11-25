@@ -126,6 +126,28 @@ class TestEditorScenario:
         assert client.post("/api/selections/1/export", json=body | {"name": "../x"}).status_code == 422
         assert client.post("/api/selections/1/export", json=body | {"template": "Nope.park"}).status_code == 404
 
+    def test_exported_park_imports_back(self, client: TestClient) -> None:
+        client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
+        client.put(
+            f"/api/selections/1/objects/{path_key(FENCE)}/decision", json={"decision": "reject", "all_colors": False}
+        )
+        body = {"name": "Mine", "template": "Empty.park", "overwrite": False}
+        assert client.post("/api/selections/1/export", json=body).status_code == 200
+        parks = client.get("/api/parks").json()
+        assert {"identifier": "landscape/Mine.park", "folder": "landscape", "name": "Mine.park"} in parks
+        request = {"name": "Imported", "park": "landscape/Mine.park", "missing_members": "reject"}
+        imported = client.post("/api/selections/import", json=request)
+        assert imported.status_code == 201
+        result = imported.json()
+        assert result["report"]["kept_themes"] == 1 and result["report"]["missing_members"] == 1
+        selection = result["selection"]["identifier"]
+        original = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()["members"]
+        copied = client.get(f"/api/selections/{selection}/themes/{path_key(THEME)}").json()["members"]
+        assert [member["state"] for member in copied] == [member["state"] for member in original]
+        assert client.post("/api/selections/import", json=request).status_code == 409
+        unknown = request | {"name": "Other", "park": "landscape/Nope.park"}
+        assert client.post("/api/selections/import", json=unknown).status_code == 404
+
     def test_web_page_is_served(self, client: TestClient) -> None:
         assert "editor" in client.get("/").text
 
