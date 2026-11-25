@@ -9,6 +9,7 @@ class Command(StrEnum):
     PATHS = "paths"
     EXPORT = "export"
     INDEX = "index"
+    GROUP = "group"
 
 
 class Arguments(argparse.Namespace):

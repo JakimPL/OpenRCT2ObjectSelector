@@ -16,7 +16,9 @@ from objectselector.catalog.thumbnails import thumbnail_png
 from objectselector.catalog.views import encode_views
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
 from objectselector.settings.model import Settings
+from objectselector.similarity.fingerprints import Fingerprint, fingerprint
 
+INDEX_VERSION: Final = 2
 BATCH_SIZE: Final = 500
 TASKS_PER_WORKER_CHUNK: Final = 16
 
@@ -37,6 +39,7 @@ class IndexedObject:
     record: ObjectRecord
     views: bytes | None
     thumbnail: bytes | None
+    fingerprint: Fingerprint | None
 
 
 @dataclass(frozen=True)
@@ -57,10 +60,14 @@ def worker_library(paths: LibraryPaths) -> ImageSourceLibrary:
 def index_source(source: ObjectSource, paths: LibraryPaths) -> IndexedObject:
     """Runs in a worker process: reads one file and prepares everything the store keeps for it."""
     extraction: Extraction = extract(source, worker_library(paths))
-    if not extraction.views:
-        return IndexedObject(record=extraction.record, views=None, thumbnail=None)
+    object_type = extraction.record.object_type
+    if not extraction.views or object_type is None:
+        return IndexedObject(record=extraction.record, views=None, thumbnail=None, fingerprint=None)
     return IndexedObject(
-        record=extraction.record, views=encode_views(extraction.views), thumbnail=thumbnail_png(extraction.views)
+        record=extraction.record,
+        views=encode_views(extraction.views),
+        thumbnail=thumbnail_png(extraction.views),
+        fingerprint=fingerprint(object_type, extraction.views),
     )
 
 
@@ -92,7 +99,7 @@ def store_results(store: CatalogStore, results: Iterable[IndexedObject], total: 
 def save_batch(store: CatalogStore, batch: list[IndexedObject]) -> int:
     with store.transaction():
         for item in batch:
-            store.save(item.record, item.views, item.thumbnail)
+            store.save(item.record, views=item.views, thumbnail=item.thumbnail, fingerprint=item.fingerprint)
     return len(batch)
 
 
@@ -102,9 +109,10 @@ def run_index(settings: Settings, store: CatalogStore, *, workers: int) -> Index
         custom_directory=settings.openrct2.object_directory,
         built_in_directory=settings.openrct2.vanilla_object_directory,
     )
-    known = store.stamps()
+    stored = store.stamps()
+    known = stored if store.index_version() == INDEX_VERSION else {}
     present = {str(source.path) for source in sources}
-    removed = [path for path in known if path not in present]
+    removed = [path for path in stored if path not in present]
     with store.transaction():
         store.remove(removed)
     pending = changed_sources(sources, known)
@@ -113,6 +121,8 @@ def run_index(settings: Settings, store: CatalogStore, *, workers: int) -> Index
     with ProcessPoolExecutor(max_workers=workers) as executor:
         results = executor.map(index_source, pending, [paths] * len(pending), chunksize=TASKS_PER_WORKER_CHUNK)
         indexed = store_results(store, results, len(pending))
+    with store.transaction():
+        store.set_index_version(INDEX_VERSION)
     return IndexSummary(
         total=len(sources), indexed=indexed, unchanged=len(sources) - len(pending), removed=len(removed)
     )

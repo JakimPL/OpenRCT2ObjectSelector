@@ -30,6 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser(Command.PATHS, help=messages.PATHS_HELP)
     add_export_parser(subparsers.add_parser(Command.EXPORT, help=messages.EXPORT_HELP))
     add_index_parser(subparsers.add_parser(Command.INDEX, help=messages.INDEX_HELP))
+    subparsers.add_parser(Command.GROUP, help=messages.GROUP_HELP)
     return parser
 
 

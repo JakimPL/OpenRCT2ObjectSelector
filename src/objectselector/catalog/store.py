@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Final
 
 from objectselector.catalog.record import FileStamp, ObjectRecord
+from objectselector.similarity.fingerprints import Fingerprint
 
 SCHEMA: Final = """
 CREATE TABLE IF NOT EXISTS objects (
@@ -17,11 +18,20 @@ CREATE TABLE IF NOT EXISTS views (
     path TEXT PRIMARY KEY REFERENCES objects(path) ON DELETE CASCADE,
     data BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS fingerprints (
+    path TEXT PRIMARY KEY REFERENCES objects(path) ON DELETE CASCADE,
+    fingerprint TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS thumbnails (
     path TEXT PRIMARY KEY REFERENCES objects(path) ON DELETE CASCADE,
     png BLOB NOT NULL
 );
 """
+INDEX_VERSION_KEY: Final = "index_version"
 
 
 class CatalogStore:
@@ -46,15 +56,29 @@ class CatalogStore:
         rows = self.connection.execute("SELECT path, size, modified FROM objects")
         return {path: FileStamp(path=path, size=size, modified=modified) for path, size, modified in rows}
 
-    def save(self, record: ObjectRecord, views: bytes | None, thumbnail: bytes | None) -> None:
+    def index_version(self) -> int | None:
+        row = self.connection.execute("SELECT value FROM settings WHERE key = ?", (INDEX_VERSION_KEY,)).fetchone()
+        return int(row[0]) if row is not None else None
+
+    def set_index_version(self, version: int) -> None:
+        self.connection.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (INDEX_VERSION_KEY, str(version))
+        )
+
+    def save(
+        self, record: ObjectRecord, *, views: bytes | None, thumbnail: bytes | None, fingerprint: Fingerprint | None
+    ) -> None:
         self.connection.execute(
             "INSERT OR REPLACE INTO objects (path, size, modified, record) VALUES (?, ?, ?, ?)",
             (record.path, record.stamp.size, record.stamp.modified, record.model_dump_json()),
         )
-        self.replace_blob("views", "data", record.path, views)
-        self.replace_blob("thumbnails", "png", record.path, thumbnail)
+        self.replace_value("views", "data", record.path, views)
+        self.replace_value("thumbnails", "png", record.path, thumbnail)
+        self.replace_value(
+            "fingerprints", "fingerprint", record.path, fingerprint.model_dump_json() if fingerprint else None
+        )
 
-    def replace_blob(self, table: str, column: str, path: str, data: bytes | None) -> None:
+    def replace_value(self, table: str, column: str, path: str, data: bytes | str | None) -> None:
         self.connection.execute(f"DELETE FROM {table} WHERE path = ?", (path,))
         if data is not None:
             self.connection.execute(f"INSERT INTO {table} (path, {column}) VALUES (?, ?)", (path, data))
@@ -77,6 +101,10 @@ class CatalogStore:
     def thumbnail(self, path: str) -> bytes | None:
         row = self.connection.execute("SELECT png FROM thumbnails WHERE path = ?", (path,)).fetchone()
         return bytes(row[0]) if row is not None else None
+
+    def fingerprints(self) -> dict[str, Fingerprint]:
+        rows = self.connection.execute("SELECT path, fingerprint FROM fingerprints")
+        return {path: Fingerprint.model_validate_json(value) for path, value in rows}
 
     def count(self) -> int:
         row = self.connection.execute("SELECT COUNT(*) FROM objects").fetchone()

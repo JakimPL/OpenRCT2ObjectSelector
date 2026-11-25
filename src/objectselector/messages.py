@@ -49,3 +49,9 @@ INDEX_WORKERS_HELP: Final = "How many files to read at the same time."
 INDEX_REPORT: Final = (
     "Catalog ready: {total} object files, {indexed} read now, {unchanged} unchanged, {removed} removed."
 )
+GROUP_HELP: Final = "Find duplicate files, color variants and look-alike objects in the catalog."
+GROUP_REPORT: Final = """Grouped {objects} readable objects:
+  {duplicate_groups} sets of copies hold {redundant_copies} extra files you can drop
+  {variant_groups} sets of color variants hold {variant_members} extra recolors
+  {families} named series
+  {with_neighbors} objects have look-alikes"""
