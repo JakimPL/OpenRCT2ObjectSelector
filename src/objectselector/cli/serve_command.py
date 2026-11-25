@@ -18,7 +18,7 @@ def run_serve_command(settings: Settings, *, port: int) -> int:
     decisions = DecisionStore(settings.data.selections_file)
     try:
         app = create_app(open_context(settings, catalog, decisions), WEB_BUILD_DIRECTORY)
-        print(messages.SERVE_READY.format(url=f"http://{HOST}:{port}"))
+        print(messages.SERVE_READY.format(url=f"http://{HOST}:{port}"), flush=True)
         uvicorn.run(app, host=HOST, port=port, log_level="warning")
     finally:
         decisions.close()

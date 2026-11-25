@@ -1,0 +1,74 @@
+import type {
+  Decision,
+  ExportResult,
+  ObjectCard,
+  ObjectDetail,
+  ObjectQuery,
+  Page,
+  Selection,
+  Summary,
+  ThemeCard,
+  ThemeDetail,
+  ThemeQuery,
+} from "./types";
+
+export class ApiError extends Error {}
+
+type QueryValue = string | number | boolean | null;
+
+function queryString(parameters: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value !== null && value !== "") search.set(name, String(value));
+  }
+  return search.toString();
+}
+
+async function request<Result>(path: string, init: RequestInit = {}): Promise<Result> {
+  const response = await fetch(path, {
+    ...init,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      body !== null && typeof body === "object" && "message" in body ? String(body.message) : response.statusText;
+    throw new ApiError(message);
+  }
+  if (response.status === 204) return undefined as Result;
+  return (await response.json()) as Result;
+}
+
+const encodeKey = (key: string): string => encodeURIComponent(key);
+const base = (selection: number): string => `/api/selections/${selection}`;
+
+export const api = {
+  selections: () => request<Selection[]>("/api/selections"),
+  createSelection: (name: string) =>
+    request<Selection>("/api/selections", { method: "POST", body: JSON.stringify({ name }) }),
+  renameSelection: (selection: number, name: string) =>
+    request<Selection>(base(selection), { method: "PATCH", body: JSON.stringify({ name }) }),
+  summary: (selection: number) => request<Summary>(`${base(selection)}/summary`),
+  objects: (selection: number, query: ObjectQuery, offset: number, limit: number) =>
+    request<Page<ObjectCard>>(`${base(selection)}/objects?${queryString({ ...query, offset, limit })}`),
+  object: (selection: number, key: string) => request<ObjectDetail>(`${base(selection)}/objects/${encodeKey(key)}`),
+  decideObject: (selection: number, key: string, decision: Decision | null, allColors: boolean) =>
+    request<ObjectDetail>(`${base(selection)}/objects/${encodeKey(key)}/decision`, {
+      method: "PUT",
+      body: JSON.stringify({ decision, all_colors: allColors }),
+    }),
+  themes: (selection: number, query: ThemeQuery, offset: number, limit: number) =>
+    request<Page<ThemeCard>>(`${base(selection)}/themes?${queryString({ ...query, offset, limit })}`),
+  theme: (selection: number, key: string) => request<ThemeDetail>(`${base(selection)}/themes/${encodeKey(key)}`),
+  decideTheme: (selection: number, key: string, decision: Decision | null) =>
+    request<ThemeCard>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {
+      method: "PUT",
+      body: JSON.stringify({ decision }),
+    }),
+  templates: () => request<string[]>("/api/templates"),
+  exportPark: (selection: number, name: string, template: string, overwrite: boolean) =>
+    request<ExportResult>(`${base(selection)}/export`, {
+      method: "POST",
+      body: JSON.stringify({ name, template, overwrite }),
+    }),
+};

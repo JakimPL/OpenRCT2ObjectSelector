@@ -21,3 +21,6 @@ htmlcov/
 *.egg-info
 
 .env
+
+web/node_modules/
+src/objectselector/server/static/

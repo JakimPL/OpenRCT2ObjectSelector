@@ -3,7 +3,25 @@ set default-list := true
 [group("setup")]
 install:
     uv sync
+    npm --prefix web ci
     uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+
+[group("web")]
+web:
+    npm --prefix web run build
+
+[group("web")]
+web-check:
+    npm --prefix web run check
+
+[group("app")]
+prepare:
+    uv run objectselector index
+    uv run objectselector group
+
+[group("app")]
+serve:
+    uv run objectselector serve
 
 [group("quality")]
 format:

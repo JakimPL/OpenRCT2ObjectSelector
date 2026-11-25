@@ -43,6 +43,7 @@ BROWSABLE_TYPES: Final[tuple[ObjectType, ...]] = (
     ObjectType.FOOTPATH_SURFACE,
     ObjectType.FOOTPATH_RAILINGS,
     ObjectType.MUSIC,
+    ObjectType.SCENERY_GROUP,
 )
 
 

@@ -39,6 +39,13 @@ repos:
         require_serial: true
         exclude: ^tests/
 
+      - id: svelte-check
+        name: svelte-check
+        entry: npm --prefix web run check
+        language: system
+        files: ^web/
+        pass_filenames: false
+
       - id: pytest
         name: pytest
         entry: just test

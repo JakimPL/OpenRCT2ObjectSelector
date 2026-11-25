@@ -1,0 +1,176 @@
+export type ObjectType =
+  | "ride"
+  | "scenery_small"
+  | "scenery_large"
+  | "scenery_wall"
+  | "footpath_banner"
+  | "footpath_legacy"
+  | "footpath_item"
+  | "scenery_group"
+  | "park_entrance"
+  | "water"
+  | "scenario_meta"
+  | "terrain_surface"
+  | "terrain_edge"
+  | "station"
+  | "music"
+  | "footpath_surface"
+  | "footpath_railings"
+  | "audio"
+  | "peep_names"
+  | "peep_animations"
+  | "climate";
+
+export type Decision = "keep" | "reject";
+export type State = "keep" | "reject" | "undecided";
+export type Origin = "own" | "theme" | "none";
+export type Severity = "critical" | "major" | "minor" | "note";
+export type IssueCode =
+  | "unreadable"
+  | "unsupported"
+  | "missing_images"
+  | "missing_views"
+  | "same_in_every_rotation"
+  | "tiny"
+  | "stray_pixels"
+  | "flickering_colors"
+  | "noisy"
+  | "no_name";
+export type StatusFilter = "all" | "undecided" | "kept" | "rejected" | "partly";
+export type ThemeFilter = "all" | "with_theme" | "without_theme";
+export type SourceFilter = "all" | "built_in" | "custom";
+export type ObjectSort = "name" | "theme" | "author" | "colors" | "quality";
+export type ThemeSort = "name" | "size";
+
+export interface Selection {
+  identifier: number;
+  name: string;
+}
+
+export interface Page<Item> {
+  total: number;
+  offset: number;
+  items: Item[];
+}
+
+export interface ObjectCard {
+  key: string;
+  name: string;
+  object_type: ObjectType;
+  thumbnail: string | null;
+  colors: number;
+  files: number;
+  issues: IssueCode[];
+  own: Decision | null;
+  state: State;
+  origin: Origin;
+  mixed: boolean;
+  themes: number;
+}
+
+export interface FileItem {
+  identifier: string;
+  path: string;
+  file_format: "dat" | "parkobj" | "json";
+  source: "custom" | "built_in";
+  used: boolean;
+}
+
+export interface ThemeLink {
+  key: string;
+  name: string;
+  decision: Decision | null;
+}
+
+export interface Issue {
+  code: IssueCode;
+  severity: Severity;
+  message: string;
+}
+
+export interface ObjectDetail {
+  key: string;
+  name: string;
+  object_type: ObjectType;
+  authors: string[];
+  description: string;
+  views: string[];
+  own: Decision | null;
+  state: State;
+  origin: Origin;
+  colors: ObjectCard[];
+  files: FileItem[];
+  neighbors: ObjectCard[];
+  issues: Issue[];
+  themes: ThemeLink[];
+}
+
+export interface ThemeCard {
+  key: string;
+  name: string;
+  icon: string | null;
+  source: "custom" | "built_in";
+  members: number;
+  type_counts: Partial<Record<ObjectType, number>>;
+  preview: string[];
+  decision: Decision | null;
+  kept_members: number;
+  own_choices: number;
+  shared_members: number;
+  members_with_issues: number;
+}
+
+export interface ThemeDetail {
+  theme: ThemeCard;
+  members: ObjectCard[];
+}
+
+export interface TypeCount {
+  object_type: ObjectType;
+  objects: number;
+  sets: number;
+  kept: number;
+  limit: number;
+}
+
+export interface ProblemCount {
+  code: IssueCode;
+  message: string;
+  count: number;
+}
+
+export interface Summary {
+  types: TypeCount[];
+  problems: ProblemCount[];
+  extra_copies: number;
+  damaged_files: number;
+  themes: number;
+  decided_themes: number;
+  sets: number;
+  decided_sets: number;
+}
+
+export interface ExportResult {
+  path: string;
+  added: number;
+  already_present: number;
+  skipped: number;
+}
+
+export interface ObjectQuery {
+  object_type: ObjectType;
+  text: string;
+  by_set: boolean;
+  status: StatusFilter;
+  theme: ThemeFilter;
+  problem: IssueCode | null;
+  sort: ObjectSort;
+}
+
+export interface ThemeQuery {
+  text: string;
+  source: SourceFilter;
+  status: StatusFilter;
+  contains: ObjectType | null;
+  sort: ThemeSort;
+}

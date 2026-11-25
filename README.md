@@ -1,38 +1,58 @@
-# OpenRCT2ObjectSelector
+# OpenRCT2 Object Selector
 
-Group, review and select OpenRCT2 objects
+A tool for sorting through a large collection of OpenRCT2 objects. It finds duplicate files, color variants and
+objects with problems. You keep or reject whole themes (scenery groups) or single objects in a web editor, then
+export a landscape that loads exactly what you kept.
 
 ## Requirements
 
+* Windows with OpenRCT2 installed and set up with RollerCoaster Tycoon 2
 * Python 3.12 or newer
 * [uv](https://docs.astral.sh/uv/)
-* [just](https://just.systems/), to run the development commands
+* [Node.js](https://nodejs.org/), to build the editor page
+* [just](https://just.systems/), to run the commands below
 
 ## Installation
 
 ```bash
-uv sync
+just install
+just web
 ```
 
 ## Usage
 
-```bash
-uv run objectselector --help
-```
+1. Read your objects and group them. This takes a minute or two the first time and is quick afterwards:
+
+   ```bash
+   just prepare
+   ```
+
+2. Start the editor and open the address it prints (normally http://127.0.0.1:8737):
+
+   ```bash
+   just serve
+   ```
+
+3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
+   the outlined card: `K` keep, `A` keep all colors, `R` reject, `U` follow its themes, arrow keys move.
+
+4. Click **Export landscape**. The new landscape appears in OpenRCT2's landscape list.
+
+An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
+never changes objects you decided one by one.
+
+To export, the selector starts from a landscape you saved in OpenRCT2, by default `Empty.park` in your landscape
+folder.
+
+`uv run objectselector paths` shows which folders the selector uses. Your selections are stored apart from the
+catalog, so indexing again never loses them.
 
 ## Development
-
-Set up the development tools and the Git hooks:
-
-```bash
-just install
-```
-
-Format the code, then run the checks and the tests:
 
 ```bash
 just format
 just check
+just web-check
 ```
 
-Run `just` to see every available command.
+`just test-integration` also reads the objects installed on this computer. Run `just` to see every command.
