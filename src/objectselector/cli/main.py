@@ -1,10 +1,15 @@
+import logging
 import sys
 from collections.abc import Sequence
+from typing import Final
 
 from objectselector.cli.arguments import Arguments, Command, settings_from
+from objectselector.cli.export_command import run_export
 from objectselector.cli.parser import build_parser
 from objectselector.cli.paths_command import run_paths
 from objectselector.errors import SelectorError
+
+LOG_FORMAT: Final = "%(message)s"
 
 
 def dispatch(arguments: Arguments) -> int:
@@ -14,10 +19,13 @@ def dispatch(arguments: Arguments) -> int:
             return 0
         case Command.PATHS:
             return run_paths(settings_from(arguments))
+        case Command.EXPORT:
+            return run_export(settings_from(arguments), arguments)
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
     parsed = build_parser().parse_args(arguments, namespace=Arguments())
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
     try:
         return dispatch(parsed)
     except SelectorError as error:

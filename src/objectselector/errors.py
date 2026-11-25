@@ -49,3 +49,17 @@ class UnknownObjectTypeError(ObjectFormatError):
 class UnsupportedObjectError(ObjectFormatError):
     def __init__(self, object_type: str) -> None:
         super().__init__(messages.UNSUPPORTED_OBJECT.format(object_type=object_type))
+
+
+class ParkFormatError(SelectorError):
+    """Raised when a park file can't be read or doesn't have the expected structure."""
+
+
+class ObjectLimitError(SelectorError):
+    def __init__(self, details: str) -> None:
+        super().__init__(messages.OBJECT_LIMIT_EXCEEDED.format(details=details))
+
+
+class DestinationExistsError(SelectorError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(messages.DESTINATION_EXISTS.format(path=path))

@@ -24,4 +24,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_location_options(parser)
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser(Command.PATHS, help=messages.PATHS_HELP)
+    add_export_parser(subparsers.add_parser(Command.EXPORT, help=messages.EXPORT_HELP))
     return parser
+
+
+def add_export_parser(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--template", type=Path, default=None, help=messages.EXPORT_TEMPLATE_HELP)
+    parser.add_argument("--output", type=Path, required=True, help=messages.EXPORT_OUTPUT_HELP)
+    parser.add_argument("--list", dest="object_list", type=Path, default=None, help=messages.EXPORT_LIST_HELP)
+    parser.add_argument("--overwrite", action="store_true", help=messages.EXPORT_OVERWRITE_HELP)
+    parser.add_argument("objects", type=Path, nargs="*", help=messages.EXPORT_OBJECTS_HELP)

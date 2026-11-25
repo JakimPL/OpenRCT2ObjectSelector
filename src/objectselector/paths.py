@@ -10,6 +10,8 @@ DEFAULT_CACHE_DIRECTORY: Final = Path(os.environ.get("LOCALAPPDATA", Path.home()
 
 PACKAGE_DIRECTORY: Final = Path(__file__).resolve().parent
 WEB_BUILD_DIRECTORY: Final = PACKAGE_DIRECTORY / "server" / "static"
+DEFAULT_TEMPLATE_NAME: Final = "Empty.park"
+PARK_SUFFIX: Final = ".park"
 
 
 class OpenRCT2Layout(BaseModel):
@@ -31,6 +33,15 @@ class OpenRCT2Layout(BaseModel):
     @property
     def landscape_directory(self) -> Path:
         return self.user_directory / "landscape"
+
+    @property
+    def default_template(self) -> Path:
+        return self.landscape_directory / DEFAULT_TEMPLATE_NAME
+
+    def landscape_path(self, output: Path) -> Path:
+        """Places a bare file name in the landscape folder and gives it the park extension."""
+        path = output if output.parent != Path(".") else self.landscape_directory / output
+        return path if path.suffix.lower() == PARK_SUFFIX else path.with_name(path.name + PARK_SUFFIX)
 
     @property
     def quarantine_directory(self) -> Path:

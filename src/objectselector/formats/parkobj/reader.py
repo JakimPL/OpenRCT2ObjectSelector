@@ -19,6 +19,7 @@ from objectselector.graphics.sprite import Sprite
 
 MANIFEST_NAME: Final = "object.json"
 MANIFEST_ENCODING: Final = "utf-8-sig"
+JSON_SUFFIX: Final = ".json"
 
 
 class ObjectFiles(Protocol):
@@ -160,12 +161,25 @@ def read_park_object(manifest: ParkObjectManifest, files: ObjectFiles, library: 
     return ParkObject(manifest=manifest, images=images, problems=tuple(builder.problems))
 
 
-def read_park_object_file(path: Path, library: ImageSourceLibrary) -> ParkObject:
-    """Reads a zipped ``.parkobj`` or a plain ``.json`` object together with its image table."""
-    if path.suffix.lower() == ".json":
-        return read_park_object(parse_manifest(path.read_bytes()), DirectoryObjectFiles(path.parent), library)
+def open_object_files(path: Path) -> ObjectFiles:
+    if path.suffix.lower() == JSON_SUFFIX:
+        return DirectoryObjectFiles(path.parent)
     try:
-        files = ZipObjectFiles(path.read_bytes())
+        return ZipObjectFiles(path.read_bytes())
     except zipfile.BadZipFile as error:
         raise ObjectFormatError(str(error)) from error
-    return read_park_object(parse_manifest(files.read(MANIFEST_NAME)), files, library)
+
+
+def manifest_name(path: Path) -> str:
+    return path.name if path.suffix.lower() == JSON_SUFFIX else MANIFEST_NAME
+
+
+def read_manifest_file(path: Path) -> ParkObjectManifest:
+    """Reads only the manifest of a ``.parkobj`` archive or a plain ``.json`` object."""
+    return parse_manifest(open_object_files(path).read(manifest_name(path)))
+
+
+def read_park_object_file(path: Path, library: ImageSourceLibrary) -> ParkObject:
+    """Reads a zipped ``.parkobj`` or a plain ``.json`` object together with its image table."""
+    files = open_object_files(path)
+    return read_park_object(parse_manifest(files.read(manifest_name(path))), files, library)
