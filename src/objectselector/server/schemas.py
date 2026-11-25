@@ -2,6 +2,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.catalog.record import FileFormat, SourceKind
@@ -55,6 +56,28 @@ class ParkItem(Schema):
     identifier: str
     folder: str
     name: str
+
+
+class CombineBody(Schema):
+    """Two selections, an operation and a name; ``dry_run`` only previews the result."""
+
+    first: int
+    second: int
+    operation: Operation
+    name: str
+    dry_run: bool
+
+
+class KeptCount(Schema):
+    object_type: ObjectType
+    kept: int
+    limit: int
+
+
+class CombineResult(Schema):
+    selection: SelectionItem | None
+    kept: list[KeptCount]
+    themes: int
 
 
 class ImportBody(Schema):

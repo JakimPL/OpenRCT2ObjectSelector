@@ -148,6 +148,29 @@ class TestEditorScenario:
         unknown = request | {"name": "Other", "park": "landscape/Nope.park"}
         assert client.post("/api/selections/import", json=unknown).status_code == 404
 
+    def test_combine_and_duplicate(self, client: TestClient) -> None:
+        client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
+        copy = client.post("/api/selections/1/duplicate", json={"name": "Copy"}).json()
+        client.put(
+            f"/api/selections/{copy['identifier']}/objects/{path_key(FENCE)}/decision",
+            json={"decision": "reject", "all_colors": False},
+        )
+        body = {
+            "first": 1,
+            "second": copy["identifier"],
+            "operation": "difference",
+            "name": "Only fence",
+            "dry_run": True,
+        }
+        preview = client.post("/api/selections/combine", json=body).json()
+        assert preview["selection"] is None and preview["themes"] == 0
+        assert preview["kept"] == [{"object_type": "scenery_wall", "kept": 1, "limit": 2047}]
+        created = client.post("/api/selections/combine", json=body | {"dry_run": False}).json()
+        fence = client.get(f"/api/selections/{created['selection']['identifier']}/objects/{path_key(FENCE)}").json()
+        assert (fence["state"], fence["origin"]) == ("keep", "own")
+        assert client.post("/api/selections/combine", json=body | {"dry_run": False}).status_code == 409
+        assert client.post("/api/selections/99/duplicate", json={"name": "Nope"}).status_code == 404
+
     def test_web_page_is_served(self, client: TestClient) -> None:
         assert "editor" in client.get("/").text
 

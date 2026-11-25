@@ -128,6 +128,7 @@ class DecisionStore:
         return created
 
     def copy(self, source: int, name: str) -> Selection:
+        self.selection(source)
         return self.create_with(name, self.theme_decisions(source), self.object_decisions(source))
 
     def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:

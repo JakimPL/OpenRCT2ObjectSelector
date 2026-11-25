@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from objectselector.browse.combining import Combination, Operation, combine
 from objectselector.browse.importing import ImportReport, MissingMembers, import_park
 from objectselector.browse.selection import selected_references
 from objectselector.browse.states import SelectionState, compute_state
@@ -99,6 +100,19 @@ class EditorService:
         imported = import_park(self.view, found.path.read_bytes(), missing)
         created = self.decisions.create_with(name, imported.themes, imported.objects)
         return created, imported.report
+
+    def combination(self, first: int, second: int, operation: Operation) -> Combination:
+        return combine(self.view, self.state(first), self.state(second), operation)
+
+    def combination_state(self, combination: Combination) -> SelectionState:
+        """How a combination resolves, for previews before anything is saved."""
+        return compute_state(self.view, combination.objects, combination.themes)
+
+    def create_combined(self, *, name: str, combination: Combination) -> Selection:
+        return self.decisions.create_with(name, combination.themes, combination.objects)
+
+    def duplicate(self, selection: int, name: str) -> Selection:
+        return self.decisions.copy(selection, name)
 
     def templates(self) -> list[Path]:
         directory = self.openrct2.landscape_directory

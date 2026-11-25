@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from objectselector import messages
 from objectselector.browse.queries import ObjectQuery, ThemeQuery, find_objects, find_themes
+from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
 from objectselector.errors import (
     DestinationExistsError,
@@ -21,9 +22,12 @@ from objectselector.errors import (
     UnknownSelectionError,
     UnknownTemplateError,
 )
+from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.server import presenters
 from objectselector.server.images import ImageProvider
 from objectselector.server.schemas import (
+    CombineBody,
+    CombineResult,
     DecisionBody,
     DecisionsBody,
     DecisionsResult,
@@ -32,6 +36,7 @@ from objectselector.server.schemas import (
     ExportResult,
     ImportBody,
     ImportResult,
+    KeptCount,
     ObjectCard,
     ObjectDecisionBody,
     ObjectDecisionResult,
@@ -87,6 +92,25 @@ def selections_router(service: EditorService) -> APIRouter:
     def import_selection(body: ImportBody) -> ImportResult:
         created, report = service.import_selection(name=body.name.strip(), park=body.park, missing=body.missing_members)
         return ImportResult(selection=SelectionItem(identifier=created.identifier, name=created.name), report=report)
+
+    @router.post("/combine")
+    def combine_selections(body: CombineBody) -> CombineResult:
+        combination = service.combination(body.first, body.second, body.operation)
+        kept = kept_counts(service.view, service.combination_state(combination))
+        created = None if body.dry_run else service.create_combined(name=body.name.strip(), combination=combination)
+        return CombineResult(
+            selection=None if created is None else SelectionItem(identifier=created.identifier, name=created.name),
+            kept=[
+                KeptCount(object_type=object_type, kept=count, limit=OBJECT_LIMITS[object_type])
+                for object_type, count in sorted(kept.items())
+            ],
+            themes=len(combination.themes),
+        )
+
+    @router.post("/{selection}/duplicate", status_code=201)
+    def duplicate_selection(selection: int, body: SelectionName) -> SelectionItem:
+        created = service.duplicate(selection, body.name.strip())
+        return SelectionItem(identifier=created.identifier, name=created.name)
 
     @router.patch("/{selection}")
     def rename_selection(selection: int, body: SelectionName) -> SelectionItem:
