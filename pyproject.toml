@@ -1,0 +1,94 @@
+[project]
+name = "objectselector"
+version = "0.1.0"
+description = "Group, review and select OpenRCT2 objects"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Jakim (Stage Magician)", email = "jakimpl@gmail.com" }]
+dependencies = [
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "tqdm>=4.70.1",
+    "zstandard>=0.25.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/JakimPL/OpenRCT2ObjectSelector"
+Repository = "https://github.com/JakimPL/OpenRCT2ObjectSelector"
+Issues = "https://github.com/JakimPL/OpenRCT2ObjectSelector/issues"
+
+[project.scripts]
+objectselector = "objectselector.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "black==26.10.1",
+    "isort==9.0.2",
+    "mypy==2.4.1",
+    "pre-commit==4.7.0",
+    "pylint==4.1.4",
+    "pylint-pydantic==0.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-xdist==3.8.0",
+    "types-tqdm>=4.70.0.20261122",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/objectselector"]
+
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+known_first_party = ["objectselector"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+mypy_path = ["src", "."]
+explicit_package_bases = true
+disallow_subclassing_any = true
+warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.pylint.main]
+load-plugins = ["pylint_pydantic"]
+
+[tool.pylint.format]
+max-line-length = 120
+
+[tool.pylint."messages control"]
+disable = [
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "line-too-long",
+    "too-few-public-methods",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib -m 'not integration'"
+markers = ["integration: reads the real OpenRCT2 and RCT2 files installed on this computer"]
+
+[tool.coverage.run]
+source = ["objectselector"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
