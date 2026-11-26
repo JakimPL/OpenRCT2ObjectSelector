@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
 
   import { api } from "../../lib/api";
-  import { app } from "../../lib/app.svelte";
+  import { app, RIDE_LISTINGS } from "../../lib/app.svelte";
   import { recall, remember } from "../../lib/storage";
   import { issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
@@ -60,12 +60,19 @@
 
   /** The filters last used in each listing, so coming back to rides restores the ride filters. */
   const STORAGE_NAME = inRides ? "rides-view" : "objects-view";
-  const RIDE_LISTINGS: Listing[] = ["ride", "shop"];
   const remembered = recall(STORAGE_NAME, {
     listing: DEFAULT_QUERY.listing,
     queries: {} as Partial<Record<Listing, ObjectQuery>>,
   });
-  const startListing = RIDE_LISTINGS.includes(remembered.listing) === inRides ? remembered.listing : DEFAULT_QUERY.listing;
+  const belongsHere = (candidate: Listing): boolean => RIDE_LISTINGS.includes(candidate) === inRides;
+  /** Another view can ask for one object, which then opens in the panel inside its own listing. */
+  const revealed = app.takeRevealed();
+  const startListing =
+    revealed !== null && belongsHere(revealed.listing)
+      ? revealed.listing
+      : belongsHere(remembered.listing)
+        ? remembered.listing
+        : DEFAULT_QUERY.listing;
   const initialQuery: ObjectQuery = {
     ...DEFAULT_QUERY,
     ...remembered.queries[startListing],
@@ -76,7 +83,7 @@
   let facets = $state<RideFacets>(NO_FACETS);
   let search = $state(initialQuery.text);
   let focus = $state(0);
-  let shownKey = $state<string | null>(null);
+  let shownKey = $state<string | null>(revealed?.key ?? null);
   let filesOpen = $state(recall("files-panel", { open: false }).open);
   let flashes = $state<Record<string, Flash>>({});
   const objects = new PagedList<ObjectCard>((offset, limit) => api.objects(selection, query, offset, limit));
@@ -120,8 +127,9 @@
     const signature = `${selection}|${JSON.stringify(query)}`;
     void app.revision;
     const sameView = signature === lastSignature;
+    const firstLoad = lastSignature === "";
     lastSignature = signature;
-    if (!sameView) {
+    if (!sameView && !firstLoad) {
       focus = 0;
       focusedKey = undefined;
       shownKey = null;

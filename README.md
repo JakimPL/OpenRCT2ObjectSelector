@@ -36,7 +36,8 @@ just web
 3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
    the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
    arrow keys move. Every change is saved at once; the status bar shows when everything is saved. **Options**
-   turns the Undo notice after each choice on or off; `Z` undoes your last choice either way.
+   turns the Undo notice after each choice on or off; `Z` undoes your last choice either way. In a theme's panel,
+   right-click an object to decide it or to show its details in **Objects**.
 
 4. Click **Export** and pick the park to start from: a landscape, a scenario or a saved game. The new park is
    saved beside it under the name you give, and the one you started from stays as it is.

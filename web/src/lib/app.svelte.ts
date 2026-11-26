@@ -4,11 +4,18 @@ import { LiveConnection } from "./live.svelte";
 import { text } from "./messages";
 import { options } from "./options.svelte";
 import { recall, remember } from "./storage";
-import type { ChangeMessage, RestoreOutcome, Selection, Summary } from "./types";
+import type { ChangeMessage, Listing, RestoreOutcome, Selection, Summary } from "./types";
 
 export type View = "themes" | "objects" | "rides";
 
 const VIEWS: View[] = ["themes", "objects", "rides"];
+export const RIDE_LISTINGS: Listing[] = ["ride", "shop"];
+
+/** An object to open in the object panel, asked for from another view. */
+export interface Reveal {
+  key: string;
+  listing: Listing;
+}
 
 /** The view named in the address, so a reload or a shared link opens the same tab. */
 function viewInAddress(): View | null {
@@ -57,6 +64,7 @@ class AppState {
   toast = $state<Toast | null>(null);
   note = $state<StatusNote | null>(null);
   private lastUndo: Undo | null = null;
+  private revealed: Reveal | null = null;
   readonly live = new LiveConnection({
     onChange: (change) => this.heard(change),
     onMissed: () => void this.catchUp(),
@@ -89,6 +97,19 @@ class AppState {
     this.view = view;
     remember("view", { name: view });
     history.replaceState(null, "", `#${view}`);
+  }
+
+  /** Switches to the view listing ``key`` and opens that object in its panel. */
+  reveal(key: string, listing: Listing): void {
+    this.revealed = { key, listing };
+    this.show(RIDE_LISTINGS.includes(listing) ? "rides" : "objects");
+  }
+
+  /** Hands a pending reveal to the object view that opens it, once. */
+  takeRevealed(): Reveal | null {
+    const revealed = this.revealed;
+    this.revealed = null;
+    return revealed;
   }
 
   /** Asks lists and counts to catch up with saved changes, once per burst of quick decisions. */

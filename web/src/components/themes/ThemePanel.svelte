@@ -2,7 +2,8 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import type { ThemeDecision, ObjectCard, ThemeDetail } from "../../lib/types";
+  import type { Decision, ThemeDecision, ObjectCard, ThemeDetail } from "../../lib/types";
+  import ContextMenu, { type MenuEntry } from "../ContextMenu.svelte";
   import GroupBox from "../GroupBox.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
@@ -13,8 +14,23 @@
     themeKey: string;
   }
 
+  interface MemberMenu {
+    member: ObjectCard;
+    trigger: HTMLElement;
+    x: number;
+    y: number;
+  }
+
+  const MEMBER_CHOICES: { label: string; value: Decision | null }[] = [
+    { label: text.followThemes, value: null },
+    { label: text.keep, value: "keep" },
+    { label: text.reject, value: "reject" },
+    { label: text.later, value: "undecided" },
+  ];
+
   let { selection, themeKey }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
+  let menu = $state<MemberMenu | null>(null);
 
   $effect(() => {
     const key = themeKey;
@@ -38,8 +54,7 @@
     app.changed();
   }
 
-  async function cycleMember(member: ObjectCard): Promise<void> {
-    const next = cycle(member.own);
+  async function decideMember(member: ObjectCard, next: Decision | null): Promise<void> {
     await app.save(async () => {
       const result = await api.decideObject(selection, member.key, next, false);
       if (detail !== null) {
@@ -51,6 +66,29 @@
       );
     });
     app.changed();
+  }
+
+  function openMenu(event: MouseEvent, member: ObjectCard): void {
+    event.preventDefault();
+    menu = { member, trigger: event.currentTarget as HTMLElement, x: event.clientX, y: event.clientY };
+  }
+
+  function closeMenu(): void {
+    const trigger = menu?.trigger;
+    menu = null;
+    trigger?.focus();
+  }
+
+  /** The member's four decisions, then a way to open it in the object view when that view lists its kind. */
+  function menuEntries(member: ObjectCard): MenuEntry[] {
+    const decisions: MenuEntry[] = MEMBER_CHOICES.map((choice) => ({
+      label: choice.label,
+      checked: member.own === choice.value,
+      run: () => void decideMember(member, choice.value),
+    }));
+    const listing = app.summary?.listings.find((item) => item.object_type === member.object_type)?.listing;
+    if (listing === undefined) return decisions;
+    return [...decisions, null, { label: text.showDetails, checked: null, run: () => app.reveal(member.key, listing) }];
   }
 </script>
 
@@ -73,7 +111,7 @@
         <span class="faint">{text.themeSummary(theme.kept_members, theme.members, theme.own_choices)}</span>
         <div class="members">
           {#each detail.members as member (member.key)}
-            <button type="button" class="member bed {ringClass(member)}" title={member.name} aria-label={member.name} onclick={() => cycleMember(member)}>
+            <button type="button" class="member bed {ringClass(member)}" title={member.name} aria-label={member.name} aria-haspopup="menu" onclick={() => decideMember(member, cycle(member.own))} oncontextmenu={(event) => openMenu(event, member)}>
               <Sprite source={member.thumbnail} width={78} height={74} maximumScale={2} />
               {#if member.own !== null}<span class="own" aria-hidden="true"></span>{/if}
             </button>
@@ -92,6 +130,9 @@
     {/if}
   </div>
 </Window>
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} label={menu.member.name} entries={menuEntries(menu.member)} onClose={closeMenu} />
+{/if}
 
 <style>
   .title {
