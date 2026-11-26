@@ -185,7 +185,7 @@ export interface RestoreOutcome {
   skipped: string[];
 }
 
-export type ChangeKind = "objects" | "themes" | "selections";
+export type ChangeKind = "objects" | "themes" | "selections" | "export_settings";
 
 export interface ChangeMessage {
   type: "change";
@@ -257,9 +257,13 @@ export interface ExportOptions {
   kept_passive: KeptPassive;
 }
 
-export interface ExportRequest extends ExportOptions {
+/** How a selection was last set up for export; every person working on the selection shares it. */
+export interface ExportSettings extends ExportOptions {
   name: string;
   park: string;
+}
+
+export interface ExportRequest extends ExportSettings {
   overwrite: boolean;
   dry_run: boolean;
 }

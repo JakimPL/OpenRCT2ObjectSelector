@@ -8,6 +8,7 @@ class ChangeKind(StrEnum):
     OBJECTS = "objects"
     THEMES = "themes"
     SELECTIONS = "selections"
+    EXPORT_SETTINGS = "export_settings"
 
 
 class Change(BaseModel):

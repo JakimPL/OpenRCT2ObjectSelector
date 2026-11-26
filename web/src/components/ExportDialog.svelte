@@ -4,7 +4,17 @@
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { outcomeNames, text } from "../lib/messages";
-  import type { ExportOptions, ExportResult, KeptPassive, NewRides, Outcome, ParkItem, UnusedUndecided, UsedUndecided } from "../lib/types";
+  import type {
+    ExportOptions,
+    ExportResult,
+    ExportSettings,
+    KeptPassive,
+    NewRides,
+    Outcome,
+    ParkItem,
+    UnusedUndecided,
+    UsedUndecided,
+  } from "../lib/types";
   import Icon from "./Icon.svelte";
   import OptionGroup from "./OptionGroup.svelte";
 
@@ -14,6 +24,7 @@
 
   let { selection }: Props = $props();
   const PREVIEW_DELAY = 300;
+  const SAVE_DELAY = 600;
   const NAMES_SHOWN = 40;
   const DEFAULT_PARK = "landscape/empty.park";
   const OUTCOMES: Outcome[] = [
@@ -48,7 +59,11 @@
   let preview = $state<ExportResult | null>(null);
   let written = $state<ExportResult | null>(null);
   let failure = $state<string | null>(null);
+  let loaded = $state(false);
+  /** The settings as last read or saved, so opening the dialog writes nothing until something changes. */
+  let savedSignature = "";
 
+  let settings = $derived<ExportSettings>({ name, park, ...options });
   let folders = $derived([...new Set(parks.map((item) => item.folder))]);
   let shown = $derived(written ?? preview);
   let rows = $derived(OUTCOMES.filter((outcome) => shown?.outcomes[outcome]?.length));
@@ -58,13 +73,43 @@
   onMount(() => {
     dialog.showModal();
     void app.guard(async () => {
-      parks = await api.parks();
-      park = parks.find((item) => item.identifier.toLowerCase() === DEFAULT_PARK)?.identifier ?? parks[0]?.identifier ?? "";
+      const [found, saved] = await Promise.all([api.parks(), api.exportSettings(selection)]);
+      parks = found;
+      if (saved !== null) {
+        name = saved.name;
+        options = {
+          new_rides: saved.new_rides,
+          unused_undecided: saved.unused_undecided,
+          used_undecided: saved.used_undecided,
+          kept_passive: saved.kept_passive,
+        };
+      }
+      park = startingPark(found, saved);
+      savedSignature = JSON.stringify(settings);
+      loaded = true;
     });
   });
 
+  /** The park this selection last started from while it still exists, otherwise the empty landscape. */
+  function startingPark(found: ParkItem[], saved: ExportSettings | null): string {
+    const remembered = found.find((item) => item.identifier === saved?.park);
+    const empty = found.find((item) => item.identifier.toLowerCase() === DEFAULT_PARK);
+    return (remembered ?? empty ?? found[0])?.identifier ?? "";
+  }
+
   $effect(() => {
-    const request = { name, park, overwrite: false, dry_run: true, ...options };
+    const current = settings;
+    const signature = JSON.stringify(current);
+    if (!loaded || !current.park || !current.name.trim() || signature === savedSignature) return;
+    const timer = setTimeout(() => {
+      savedSignature = signature;
+      void app.save(() => api.saveExportSettings(selection, current));
+    }, SAVE_DELAY);
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    const request = { ...settings, overwrite: false, dry_run: true };
     if (!request.park || !request.name.trim()) return;
     const timer = setTimeout(() => {
       void (async () => {
@@ -91,7 +136,7 @@
     busy = true;
     failure = null;
     try {
-      written = await api.exportPark(selection, { name, park, overwrite, dry_run: false, ...options });
+      written = await api.exportPark(selection, { ...settings, overwrite, dry_run: false });
     } catch (error) {
       failure = error instanceof Error ? error.message : text.errorPrefix;
     } finally {

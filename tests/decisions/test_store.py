@@ -6,6 +6,7 @@ import pytest
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
 from objectselector.decisions.store import DecisionStore
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
+from objectselector.export.settings import ExportSettings
 
 
 @pytest.fixture
@@ -112,3 +113,26 @@ class TestRestoreScenario:
     def test_restoring_into_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):
             store.restore_objects(42, {"a": Reversal(restore=None, expected=None)})
+
+
+class TestExportSettingsScenario:
+    """Each selection keeps its own export settings, gone with the selection."""
+
+    def test_settings_belong_to_one_selection(self, store: DecisionStore, export_settings: ExportSettings) -> None:
+        park = store.create("Park").identifier
+        city = store.create("City").identifier
+        store.save_export_settings(park, export_settings)
+        changed = export_settings.model_copy(update={"name": "Renamed"})
+        store.save_export_settings(park, changed)
+        assert (store.export_settings(park), store.export_settings(city)) == (changed, None)
+
+    def test_deleting_a_selection_drops_its_settings(
+        self, store: DecisionStore, export_settings: ExportSettings
+    ) -> None:
+        park = store.create("Park").identifier
+        store.save_export_settings(park, export_settings)
+        store.delete(park)
+        again = store.create("Park").identifier
+        assert store.export_settings(again) is None
+        with pytest.raises(UnknownSelectionError):
+            store.save_export_settings(again + 1, export_settings)

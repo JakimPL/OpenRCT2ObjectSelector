@@ -28,6 +28,7 @@ from objectselector.errors import (
 )
 from objectselector.export.injection import InjectionOptions
 from objectselector.export.limits import OBJECT_LIMITS
+from objectselector.export.settings import ExportSettings
 from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
 from objectselector.server.fonts import FontProvider
@@ -146,7 +147,22 @@ def selections_router(service: EditorService) -> APIRouter:
     def get_summary(selection: int) -> Summary:
         return presenters.selection_summary(service.view, service.state(selection))
 
-    @router.post("/{selection}/export")
+    return router
+
+
+def exports_router(service: EditorService) -> APIRouter:
+    router = APIRouter(prefix="/api/selections/{selection}/export")
+    exports = service.exports
+
+    @router.get("/settings")
+    def get_export_settings(selection: int) -> ExportSettings | None:
+        return exports.settings(selection)
+
+    @router.put("/settings", status_code=204)
+    def save_export_settings(selection: int, body: ExportSettings, client: EditorClient) -> None:
+        exports.save_settings(selection, body, origin=client)
+
+    @router.post("")
     def export(selection: int, body: ExportBody) -> ExportResult:
         options = InjectionOptions(
             new_rides=body.new_rides,
@@ -156,10 +172,10 @@ def selections_router(service: EditorService) -> APIRouter:
         )
         if body.dry_run:
             exists = service.parks.destination(service.parks.find(body.park), body.name).exists()
-            outcome = service.preview_export(selection, park=body.park, name=body.name, options=options)
+            outcome = exports.preview(selection, park=body.park, name=body.name, options=options)
         else:
             exists = True
-            outcome = service.export(
+            outcome = exports.export(
                 selection, park=body.park, name=body.name, options=options, overwrite=body.overwrite
             )
         report = outcome.injection.report
@@ -336,6 +352,7 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
         await context.live.serve(socket)
 
     app.include_router(selections_router(context.service))
+    app.include_router(exports_router(context.service))
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
     app.include_router(files_router(context.service, context.images))

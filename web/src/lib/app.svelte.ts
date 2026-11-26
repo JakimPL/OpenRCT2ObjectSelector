@@ -149,7 +149,7 @@ class AppState {
       void this.guard(() => this.syncSelections());
       return;
     }
-    if (change.selection !== this.selection) return;
+    if (change.kind === "export_settings" || change.selection !== this.selection) return;
     if (options.current.othersChanges) this.tell(text.othersChanged);
     this.changed();
   }

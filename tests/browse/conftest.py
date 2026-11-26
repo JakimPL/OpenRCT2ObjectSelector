@@ -1,12 +1,19 @@
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 from objectselector.browse.changes import Change
+from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.decisions.store import DecisionStore
 from objectselector.objects.types import ObjectType
+from objectselector.paths import OpenRCT2Layout
 from objectselector.quality.report import IssueCode, QualityReport
 from tests.fixtures.records import json_record, legacy_record
 
 CLEAN = QualityReport(issues=(), metrics=None)
+EDITOR = "editor-one"
 
 
 class RecordingListener:
@@ -93,3 +100,20 @@ def view() -> CatalogView:
         records={item.path: item.record for item in objects.values()}
         | {"copy/blue.parkobj": json_record("copy/blue.parkobj", "a.scenery_wall.blue", ObjectType.WALL)},
     )
+
+
+@pytest.fixture
+def service(view: CatalogView, listener: RecordingListener, tmp_path: Path) -> Iterator[EditorService]:
+    """The editor over ``view``, with an empty selections file and OpenRCT2 folders holding no parks."""
+    decisions = DecisionStore(tmp_path / "selections.sqlite")
+    openrct2 = OpenRCT2Layout(user_directory=tmp_path / "user", install_directory=tmp_path / "install")
+    yield EditorService(view, decisions, openrct2, listener)
+    decisions.close()
+
+
+@pytest.fixture
+def selection(service: EditorService, listener: RecordingListener) -> int:
+    """An empty selection made by editor page ``EDITOR``; the listener starts out having heard nothing."""
+    created = service.create("Park", origin=EDITOR).identifier
+    listener.changes.clear()
+    return created

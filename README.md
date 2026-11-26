@@ -40,7 +40,8 @@ just web
    right-click an object to decide it or to show its details in **Objects**.
 
 4. Click **Export** and pick the park to start from: a landscape, a scenario or a saved game. The new park is
-   saved beside it under the name you give, and the one you started from stays as it is.
+   saved beside it under the name you give, and the one you started from stays as it is. Each selection remembers
+   its export setup, so the dialog opens the way you left it.
 
 An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
 never changes objects you decided one by one.

@@ -4,6 +4,8 @@ import pytest
 
 pytest_plugins = ("tests.fixtures.installation", "tests.fixtures.fonts", "tests.fixtures.slots", "tests.fixtures.rides")
 
+from objectselector.export.injection import KeptPassive, NewRides, UnusedUndecided, UsedUndecided
+from objectselector.export.settings import ExportSettings
 from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, write_object_list
@@ -55,4 +57,17 @@ def container(object_list: ObjectList) -> ParkContainer:
             Chunk(ChunkId.OBJECTS, write_object_list(object_list)),
             Chunk(ChunkId.TILES, bytes(4000)),
         ),
+    )
+
+
+@pytest.fixture
+def export_settings() -> ExportSettings:
+    """Export settings that differ from the dialog's starting choices in every option."""
+    return ExportSettings(
+        park="landscape/Empty.park",
+        name="Castle park",
+        new_rides=NewRides.RESEARCH,
+        unused_undecided=UnusedUndecided.REMOVE,
+        used_undecided=UsedUndecided.PASSIVE,
+        kept_passive=KeptPassive.BUILDABLE,
     )

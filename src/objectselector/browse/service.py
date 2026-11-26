@@ -1,32 +1,20 @@
 import threading
-from dataclasses import dataclass
-from pathlib import Path
 
 from objectselector.browse.changes import Change, ChangeKind, ChangeListener
 from objectselector.browse.combining import Combination, Operation, combine
+from objectselector.browse.exporting import ParkExports
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
-from objectselector.browse.injecting import catalog_identity, wanted
 from objectselector.browse.parks import ParkFiles
 from objectselector.browse.states import SelectionState, compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, Selection
 from objectselector.decisions.store import DecisionStore
 from objectselector.errors import UnknownObjectError
-from objectselector.export.injection import InjectionOptions
-from objectselector.export.park_export import Injection, InjectionRequest, export_park, inject
 from objectselector.paths import OpenRCT2Layout
 
 
-@dataclass(frozen=True)
-class ExportOutcome:
-    """Where an export goes and what it does to the park."""
-
-    destination: Path
-    injection: Injection
-
-
 class EditorService:
-    """What the editor can ask and do: read the catalog, record decisions and export parks.
+    """What the editor can ask and do: read the catalog, record decisions and export parks through ``exports``.
 
     Resolved states are cached per selection and dropped whenever a decision in that selection changes.
     Every write is reported to the listener once it is saved, naming the editor page that made it.
@@ -41,6 +29,7 @@ class EditorService:
         self.listener = listener
         self.cached: dict[int, SelectionState] = {}
         self.lock = threading.RLock()
+        self.exports = ParkExports(view, self.parks, decisions, listener, self.state)
 
     def state(self, selection: int) -> SelectionState:
         """The resolved state of a selection; requests arriving together wait and share one computation."""
@@ -153,25 +142,3 @@ class EditorService:
         created = self.decisions.copy(selection, name)
         self.announce(ChangeKind.SELECTIONS, created.identifier, (), origin=origin)
         return created
-
-    def request(self, selection: int, options: InjectionOptions) -> InjectionRequest:
-        return InjectionRequest(
-            wanted=wanted(self.view, self.state(selection)), options=options, identify=catalog_identity(self.view)
-        )
-
-    def preview_export(self, selection: int, *, park: str, name: str, options: InjectionOptions) -> ExportOutcome:
-        """Works out what an export would do, without writing anything."""
-        source = self.parks.find(park)
-        destination = self.parks.destination(source, name)
-        injection = inject(self.parks.peeked(source.path), self.request(selection, options))
-        return ExportOutcome(destination=destination, injection=injection)
-
-    def export(
-        self, selection: int, *, park: str, name: str, options: InjectionOptions, overwrite: bool
-    ) -> ExportOutcome:
-        """Writes a copy of a landscape, scenario or saved game with the selection worked into it."""
-        source = self.parks.find(park)
-        destination = self.parks.destination(source, name)
-        request = self.request(selection, options)
-        injection = export_park(source=source.path, destination=destination, request=request, overwrite=overwrite)
-        return ExportOutcome(destination=destination, injection=injection)

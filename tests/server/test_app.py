@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from objectselector.catalog.store import CatalogStore
 from objectselector.decisions.store import DecisionStore
+from objectselector.export.settings import ExportSettings
 from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
@@ -198,6 +199,17 @@ class TestEditorScenario:
         assert (fence["state"], fence["origin"]) == ("keep", "own")
         assert client.post("/api/selections/combine", json=body | {"dry_run": False}).status_code == 409
         assert client.post("/api/selections/99/duplicate", json={"name": "Nope"}).status_code == 404
+
+    def test_export_settings_are_kept_per_selection(self, client: TestClient, export_settings: ExportSettings) -> None:
+        url = "/api/selections/1/export/settings"
+        assert client.get(url).json() is None
+        assert client.put(url, json=export_settings.model_dump(mode="json")).status_code == 204
+        assert ExportSettings.model_validate(client.get(url).json()) == export_settings
+        copy = client.post("/api/selections/1/duplicate", json={"name": "Copy"}).json()
+        assert client.get(f"/api/selections/{copy['identifier']}/export/settings").json() == client.get(url).json()
+        unknown = export_settings.model_dump(mode="json") | {"new_rides": "sometimes"}
+        assert client.put(url, json=unknown).status_code == 422
+        assert client.get("/api/selections/99/export/settings").status_code == 404
 
     def test_web_page_is_served(self, client: TestClient) -> None:
         assert "editor" in client.get("/").text

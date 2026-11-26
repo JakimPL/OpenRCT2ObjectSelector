@@ -1,39 +1,18 @@
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 
 from objectselector.browse.changes import Change, ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
-from objectselector.browse.view import CatalogView
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
-from objectselector.decisions.store import DecisionStore
 from objectselector.errors import UnknownObjectError, UnknownSelectionError
-from objectselector.paths import OpenRCT2Layout
+from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
 
 CASTLE = "json:a.scenery_group.castle"
 RED = "json:a.scenery_wall.red"
 BLUE = "json:a.scenery_wall.blue"
 TOWER = "json:a.scenery_small.tower"
-ME = "editor-one"
 OTHER = "editor-two"
-
-
-@pytest.fixture
-def service(view: CatalogView, listener: RecordingListener, tmp_path: Path) -> Iterator[EditorService]:
-    decisions = DecisionStore(tmp_path / "selections.sqlite")
-    openrct2 = OpenRCT2Layout(user_directory=tmp_path / "user", install_directory=tmp_path / "install")
-    yield EditorService(view, decisions, openrct2, listener)
-    decisions.close()
-
-
-@pytest.fixture
-def selection(service: EditorService, listener: RecordingListener) -> int:
-    created = service.create("Park", origin=ME).identifier
-    listener.changes.clear()
-    return created
 
 
 class TestChangeScenario:

@@ -7,6 +7,7 @@ from typing import Concatenate, Final
 
 from objectselector.decisions.model import THEME_DECISIONS, Decision, RestoreOutcome, Reversal, Selection
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
+from objectselector.export.settings import ExportSettings
 
 SCHEMA: Final = """
 CREATE TABLE IF NOT EXISTS selections (
@@ -24,6 +25,10 @@ CREATE TABLE IF NOT EXISTS theme_decisions (
     key TEXT NOT NULL,
     decision TEXT NOT NULL,
     PRIMARY KEY (selection, key)
+);
+CREATE TABLE IF NOT EXISTS export_settings (
+    selection INTEGER PRIMARY KEY REFERENCES selections(identifier) ON DELETE CASCADE,
+    settings TEXT NOT NULL
 );
 """
 OBJECT_TABLE: Final = "object_decisions"
@@ -49,6 +54,7 @@ class DecisionStore:
 
     Decisions are stored by object identity (the key a park file uses), so they survive re-indexing and moving files.
     Object and theme choices live in separate tables: changing a theme never rewrites an object's own choice.
+    Each selection also keeps how it was last set up for export.
     The web server calls the store from several threads at once, so every method takes the store's lock.
     Other programs reading the file at the same time, such as a command-line export, read alongside the server.
     """
@@ -162,8 +168,31 @@ class DecisionStore:
 
     @one_at_a_time
     def copy(self, source: int, name: str) -> Selection:
+        """Creates a selection with the decisions and export settings of ``source``."""
         self.selection(source)
-        return self.create_with(name, self.theme_decisions(source), self.object_decisions(source))
+        created = self.create_with(name, self.theme_decisions(source), self.object_decisions(source))
+        settings = self.export_settings(source)
+        if settings is not None:
+            self.save_export_settings(created.identifier, settings)
+        return created
+
+    @one_at_a_time
+    def export_settings(self, selection: int) -> ExportSettings | None:
+        """How the selection was last set up for export, or ``None`` before its first setup."""
+        self.selection(selection)
+        row = self.connection.execute(
+            "SELECT settings FROM export_settings WHERE selection = ?", (selection,)
+        ).fetchone()
+        return None if row is None else ExportSettings.model_validate_json(row[0])
+
+    @one_at_a_time
+    def save_export_settings(self, selection: int, settings: ExportSettings) -> None:
+        self.selection(selection)
+        with self.connection:
+            self.connection.execute(
+                "INSERT OR REPLACE INTO export_settings (selection, settings) VALUES (?, ?)",
+                (selection, settings.model_dump_json()),
+            )
 
     @one_at_a_time
     def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:

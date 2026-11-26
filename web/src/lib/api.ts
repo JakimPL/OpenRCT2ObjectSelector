@@ -4,6 +4,7 @@ import type {
   Decision,
   ExportRequest,
   ExportResult,
+  ExportSettings,
   ImportResult,
   ImportOptions,
   ObjectCard,
@@ -102,6 +103,9 @@ export const api = {
       body: JSON.stringify({ decision }),
     }),
   rideFacets: () => request<RideFacets>("/api/rides"),
+  exportSettings: (selection: number) => request<ExportSettings | null>(`${base(selection)}/export/settings`),
+  saveExportSettings: (selection: number, settings: ExportSettings) =>
+    request<void>(`${base(selection)}/export/settings`, { method: "PUT", body: JSON.stringify(settings) }),
   exportPark: (selection: number, body: ExportRequest) =>
     request<ExportResult>(`${base(selection)}/export`, { method: "POST", body: JSON.stringify(body) }),
 };
