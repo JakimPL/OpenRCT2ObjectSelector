@@ -3,11 +3,11 @@ import pytest
 from objectselector.browse.changes import Change, ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
-from objectselector.browse.view import CatalogView
+from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
 from objectselector.errors import NotRemovableError, UnknownObjectError, UnknownSelectionError
-from objectselector.library.model import RemovalScope
+from objectselector.library.model import Removal, RemovalScope
 from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
 
@@ -33,7 +33,7 @@ class TestChangeScenario:
             Change(kind=ChangeKind.SELECTIONS, selection=park, keys=(), origin=OTHER),
         ]
         with pytest.raises(UnknownSelectionError):
-            service.state(park)
+            service.snapshot(park)
 
     def test_decisions_are_reported_with_their_keys(
         self, service: EditorService, listener: RecordingListener, selection: int
@@ -77,7 +77,7 @@ class TestUndoScenario:
         outcome = service.restore_objects(selection, reversals, origin=ME)
         assert outcome == RestoreOutcome(restored=(RED,), skipped=(TOWER,))
         assert listener.changes == [Change(kind=ChangeKind.OBJECTS, selection=selection, keys=(RED,), origin=ME)]
-        assert service.state(selection).own == {TOWER: Decision.REJECT}
+        assert service.snapshot(selection).state.own == {TOWER: Decision.REJECT}
 
     def test_undo_that_restores_nothing_is_silent(
         self, service: EditorService, listener: RecordingListener, selection: int
@@ -98,18 +98,22 @@ def built_in_tower(view: CatalogView) -> CatalogView:
     return view
 
 
+def planned(service: EditorService, key: str, scope: RemovalScope) -> list[str]:
+    return [entry.key for entry in service.removal_plan(key, scope)]
+
+
 class TestRemovalPlanScenario:
     """A removal takes what the card shows, and never an object shipped with OpenRCT2."""
 
     def test_each_scope_takes_what_its_card_shows(self, service: EditorService) -> None:
-        assert service.removal_plan(BLUE, RemovalScope.OBJECT) == [BLUE]
-        assert service.removal_plan(BLUE, RemovalScope.COLOR_SET) == [RED, BLUE]
-        assert service.removal_plan(CASTLE, RemovalScope.OBJECT) == [CASTLE]
-        assert service.removal_plan(CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE, TOWER]
+        assert planned(service, BLUE, RemovalScope.OBJECT) == [BLUE]
+        assert planned(service, BLUE, RemovalScope.COLOR_SET) == [RED, BLUE]
+        assert planned(service, CASTLE, RemovalScope.OBJECT) == [CASTLE]
+        assert planned(service, CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE, TOWER]
 
     def test_built_in_objects_stay(self, service: EditorService, built_in_tower: CatalogView) -> None:
         assert not built_in_tower.removable(TOWER)
-        assert service.removal_plan(CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE]
+        assert planned(service, CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE]
         with pytest.raises(NotRemovableError):
             service.removal_plan(TOWER, RemovalScope.OBJECT)
 
@@ -118,3 +122,45 @@ class TestRemovalPlanScenario:
             service.removal_plan("json:missing", RemovalScope.OBJECT)
         with pytest.raises(UnknownObjectError):
             service.removal_plan(RED, RemovalScope.THEME_AND_OBJECTS)
+
+
+@pytest.fixture
+def files_stay(service: EditorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Removals leave the files where they are and record nothing, so only the view changes."""
+
+    def take_out(view: CatalogView, entries: list[ObjectEntry]) -> list[Removal]:
+        return []
+
+    monkeypatch.setattr(service.removals, "take_out", take_out)
+
+
+@pytest.mark.usefixtures("files_stay")
+class TestSnapshotScenario:
+    """A request reads the view and the state from one snapshot, even while objects leave the library."""
+
+    def test_a_snapshot_keeps_its_view_through_a_removal(self, service: EditorService, selection: int) -> None:
+        before = service.snapshot(selection)
+        service.remove_from_library(TOWER, RemovalScope.OBJECT, origin=ME)
+        after = service.snapshot(selection)
+        assert TOWER in before.view.objects and TOWER in before.state.objects
+        assert TOWER not in after.view.objects and TOWER not in after.state.objects
+        for snapshot in (before, after):
+            assert set(snapshot.state.objects) == set(snapshot.view.objects)
+
+    def test_a_removed_object_is_unknown_to_later_snapshots(self, service: EditorService, selection: int) -> None:
+        service.remove_from_library(CASTLE, RemovalScope.OBJECT, origin=ME)
+        snapshot = service.snapshot(selection)
+        assert snapshot.view.object(TOWER).key == TOWER
+        with pytest.raises(UnknownObjectError):
+            snapshot.view.theme(CASTLE)
+        with pytest.raises(UnknownObjectError):
+            snapshot.view.object(CASTLE)
+        with pytest.raises(UnknownObjectError):
+            service.remove_from_library(CASTLE, RemovalScope.OBJECT, origin=ME)
+
+    def test_combining_reads_one_view(self, service: EditorService, selection: int) -> None:
+        service.decide_objects(selection, {TOWER: Decision.KEEP}, origin=ME)
+        service.remove_from_library(TOWER, RemovalScope.OBJECT, origin=ME)
+        combination = service.combination(selection, selection, Operation.UNION)
+        preview = service.combination_snapshot(combination)
+        assert set(preview.state.objects) == set(preview.view.objects)

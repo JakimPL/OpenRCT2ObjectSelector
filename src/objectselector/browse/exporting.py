@@ -5,8 +5,7 @@ from pathlib import Path
 from objectselector.browse.changes import Change, ChangeKind, ChangeListener
 from objectselector.browse.injecting import catalog_identity, wanted
 from objectselector.browse.parks import ParkFiles
-from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView
+from objectselector.browse.snapshot import Snapshot
 from objectselector.decisions.store import DecisionStore
 from objectselector.export.injection import InjectionOptions
 from objectselector.export.park_export import Injection, InjectionRequest, export_park, inject
@@ -24,22 +23,20 @@ class ExportOutcome:
 class ParkExports:
     """Works a selection into a copy of a park, and remembers how each selection was set up for export.
 
-    ``state`` resolves a selection the way the editor shows it, so an export writes exactly what the editor shows.
+    ``snapshot`` resolves a selection the way the editor shows it, so an export writes exactly what the editor shows.
     """
 
     def __init__(
         self,
-        view: CatalogView,
         parks: ParkFiles,
         decisions: DecisionStore,
         listener: ChangeListener,
-        state: Callable[[int], SelectionState],
+        snapshot: Callable[[int], Snapshot],
     ) -> None:
-        self.view = view
         self.parks = parks
         self.decisions = decisions
         self.listener = listener
-        self.state = state
+        self.snapshot = snapshot
 
     def settings(self, selection: int) -> ExportSettings | None:
         return self.decisions.export_settings(selection)
@@ -49,8 +46,9 @@ class ParkExports:
         self.listener.changed(Change(kind=ChangeKind.EXPORT_SETTINGS, selection=selection, keys=(), origin=origin))
 
     def request(self, selection: int, options: InjectionOptions) -> InjectionRequest:
+        snapshot = self.snapshot(selection)
         return InjectionRequest(
-            wanted=wanted(self.view, self.state(selection)), options=options, identify=catalog_identity(self.view)
+            wanted=wanted(snapshot.view, snapshot.state), options=options, identify=catalog_identity(snapshot.view)
         )
 
     def preview(self, selection: int, *, park: str, name: str, options: InjectionOptions) -> ExportOutcome:

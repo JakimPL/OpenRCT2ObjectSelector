@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,11 +10,15 @@ from objectselector.paths import OpenRCT2Layout
 
 
 class LibraryRemovals:
-    """Takes objects out of the library: their files go to the quarantine folder and each removal is recorded."""
+    """Takes objects out of the library: their files go to the quarantine folder and each removal is recorded.
+
+    Callers hold ``lock`` from planning a removal until the view leaves the objects out.
+    """
 
     def __init__(self, openrct2: OpenRCT2Layout, library: LibraryStore) -> None:
         self.openrct2 = openrct2
         self.library = library
+        self.lock = threading.Lock()
 
     @property
     def quarantine_directory(self) -> Path:

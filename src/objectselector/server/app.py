@@ -121,7 +121,8 @@ def selections_router(service: EditorService) -> APIRouter:
     @router.post("/combine")
     def combine_selections(body: CombineBody, client: EditorClient) -> CombineResult:
         combination = service.combination(body.first, body.second, body.operation)
-        kept = kept_counts(service.view, service.combination_state(combination))
+        preview = service.combination_snapshot(combination)
+        kept = kept_counts(preview.view, preview.state)
         created = (
             None
             if body.dry_run
@@ -152,7 +153,8 @@ def selections_router(service: EditorService) -> APIRouter:
 
     @router.get("/{selection}/summary")
     def get_summary(selection: int) -> Summary:
-        return presenters.selection_summary(service.view, service.state(selection))
+        snapshot = service.snapshot(selection)
+        return presenters.selection_summary(snapshot.view, snapshot.state)
 
     return router
 
@@ -204,7 +206,7 @@ def objects_router(service: EditorService) -> APIRouter:
 
     @router.get("")
     def list_objects(selection: int, parameters: Annotated[ObjectListParameters, Query()]) -> Page[ObjectCard]:
-        state = service.state(selection)
+        snapshot = service.snapshot(selection)
         query = ObjectQuery(
             listing=parameters.listing,
             text=parameters.text,
@@ -220,9 +222,9 @@ def objects_router(service: EditorService) -> APIRouter:
                 group_by_ride_type=parameters.group_by_ride_type,
             ),
         )
-        keys = find_objects(service.view, state, query)
+        keys = find_objects(snapshot.view, snapshot.state, query)
         window = keys[parameters.offset : parameters.offset + parameters.limit]
-        items = [presenters.object_card(service.view, state, key, by_set=parameters.by_set) for key in window]
+        items = [presenters.object_card(snapshot.view, snapshot.state, key, by_set=parameters.by_set) for key in window]
         return Page[ObjectCard](total=len(keys), offset=parameters.offset, items=items)
 
     @router.post("/restore")
@@ -231,16 +233,20 @@ def objects_router(service: EditorService) -> APIRouter:
 
     @router.put("/{key:path}/decision")
     def decide_object(selection: int, key: str, body: ObjectDecisionBody, client: EditorClient) -> ObjectDecisionResult:
+        view = service.view
         entry = service.object(key)
-        keys = service.view.sets[entry.set_key] if body.all_colors else [key]
+        keys = view.sets[entry.set_key] if body.all_colors else [key]
         previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision), origin=client)
-        detail = presenters.object_detail(service.view, service.state(selection), key)
+        snapshot = service.snapshot(selection)
+        snapshot.view.object(key)
+        detail = presenters.object_detail(snapshot.view, snapshot.state, key)
         return ObjectDecisionResult(detail=detail, previous=previous)
 
     @router.get("/{key:path}")
     def get_object(selection: int, key: str) -> ObjectDetail:
-        service.object(key)
-        return presenters.object_detail(service.view, service.state(selection), key)
+        snapshot = service.snapshot(selection)
+        snapshot.view.object(key)
+        return presenters.object_detail(snapshot.view, snapshot.state, key)
 
     return router
 
@@ -250,7 +256,7 @@ def themes_router(service: EditorService) -> APIRouter:
 
     @router.get("")
     def list_themes(selection: int, parameters: Annotated[ThemeListParameters, Query()]) -> Page[ThemeCard]:
-        state = service.state(selection)
+        snapshot = service.snapshot(selection)
         query = ThemeQuery(
             text=parameters.text,
             source=parameters.source,
@@ -258,17 +264,17 @@ def themes_router(service: EditorService) -> APIRouter:
             contains=parameters.contains,
             sort=parameters.sort,
         )
-        keys = find_themes(service.view, state, query)
+        keys = find_themes(snapshot.view, snapshot.state, query)
         window = keys[parameters.offset : parameters.offset + parameters.limit]
-        items = [presenters.theme_card(service.view, state, key) for key in window]
+        items = [presenters.theme_card(snapshot.view, snapshot.state, key) for key in window]
         return Page[ThemeCard](total=len(keys), offset=parameters.offset, items=items)
 
     @router.put("/{key:path}/decision")
     def decide_theme(selection: int, key: str, body: DecisionBody, client: EditorClient) -> ThemeDecisionResult:
         previous = service.decide_theme(selection, key, body.decision, origin=client)
-        return ThemeDecisionResult(
-            theme=presenters.theme_card(service.view, service.state(selection), key), previous=previous
-        )
+        snapshot = service.snapshot(selection)
+        snapshot.view.theme(key)
+        return ThemeDecisionResult(theme=presenters.theme_card(snapshot.view, snapshot.state, key), previous=previous)
 
     @router.post("/{key:path}/restore")
     def restore_theme(selection: int, key: str, body: Reversal, client: EditorClient) -> RestoreOutcome:
@@ -276,8 +282,9 @@ def themes_router(service: EditorService) -> APIRouter:
 
     @router.get("/{key:path}")
     def get_theme(selection: int, key: str) -> ThemeDetail:
-        service.theme(key)
-        return presenters.theme_detail(service.view, service.state(selection), key)
+        snapshot = service.snapshot(selection)
+        snapshot.view.theme(key)
+        return presenters.theme_detail(snapshot.view, snapshot.state, key)
 
     return router
 
@@ -288,7 +295,7 @@ def library_router(service: EditorService) -> APIRouter:
     @router.post("/removals")
     def remove_from_library(body: RemovalBody, client: EditorClient) -> RemovalResult:
         if body.dry_run:
-            entries = [service.view.objects[key] for key in service.removal_plan(body.key, body.scope)]
+            entries = service.removal_plan(body.key, body.scope)
             objects = [RemovedObject(key=entry.key, name=entry.name) for entry in entries]
             files = sum(len(entry.files) for entry in entries)
         else:

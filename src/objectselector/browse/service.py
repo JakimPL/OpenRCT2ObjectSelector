@@ -4,12 +4,13 @@ from objectselector.browse.exporting import ParkExports
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
 from objectselector.browse.parks import ParkFiles
 from objectselector.browse.removing import LibraryRemovals
+from objectselector.browse.snapshot import Snapshot
 from objectselector.browse.state_cache import StateCache
-from objectselector.browse.states import SelectionState, compute_state
+from objectselector.browse.states import compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, Selection
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import NotRemovableError, UnknownObjectError
+from objectselector.errors import NotRemovableError
 from objectselector.library.model import Removal, RemovalScope
 from objectselector.library.pruning import pruned
 from objectselector.library.store import LibraryStore
@@ -19,9 +20,10 @@ from objectselector.paths import OpenRCT2Layout
 class EditorService:
     """What the editor can ask and do: read the catalog, record decisions and export parks through ``exports``.
 
-    Resolved states are cached per selection and dropped whenever a decision in that selection changes.
-    Every write is reported to the listener once it is saved, naming the editor page that made it.
-    Removing objects from the library replaces ``view`` with a copy that leaves them out.
+    Resolved states are cached per selection, as snapshots paired with the view they came from, and dropped
+    whenever a decision in that selection changes. Every write is reported to the listener once it is saved,
+    naming the editor page that made it. Removing objects from the library replaces ``view`` with a copy that
+    leaves them out, so a request that reads both the view and a state takes them from one snapshot.
     """
 
     def __init__(
@@ -38,21 +40,23 @@ class EditorService:
         self.removals = LibraryRemovals(openrct2, library)
         self.listener = listener
         self.states = StateCache()
-        self.exports = ParkExports(view, self.parks, decisions, listener, self.state)
+        self.exports = ParkExports(self.parks, decisions, listener, self.snapshot)
 
-    def state(self, selection: int) -> SelectionState:
-        """The resolved state of a selection, as the editor shows it.
+    def snapshot(self, selection: int) -> Snapshot:
+        """The resolved state of a selection, as the editor shows it, with the view it was resolved from.
 
         Raises:
             UnknownSelectionError: there is no such selection.
         """
         self.decisions.selection(selection)
-        return self.states.get(
-            selection,
-            lambda: compute_state(
-                self.view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
-            ),
+        return self.states.get(selection, lambda: self.resolve(selection))
+
+    def resolve(self, selection: int) -> Snapshot:
+        view = self.view
+        state = compute_state(
+            view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
         )
+        return Snapshot(view=view, state=state)
 
     def selections(self) -> list[Selection]:
         return self.decisions.selections()
@@ -77,16 +81,10 @@ class EditorService:
         self.announce(ChangeKind.SELECTIONS, selection, (), origin=origin)
 
     def object(self, key: str) -> ObjectEntry:
-        entry = self.view.object(key)
-        if entry is None:
-            raise UnknownObjectError(key)
-        return entry
+        return self.view.object(key)
 
     def theme(self, key: str) -> ThemeEntry:
-        theme = self.view.themes.get(key)
-        if theme is None:
-            raise UnknownObjectError(key)
-        return theme
+        return self.view.theme(key)
 
     def decide_objects(
         self, selection: int, changes: dict[str, Decision | None], *, origin: str
@@ -140,11 +138,14 @@ class EditorService:
         return created, imported.report
 
     def combination(self, first: int, second: int, operation: Operation) -> Combination:
-        return combine(self.view, self.state(first), self.state(second), operation)
+        with self.states.lock:
+            one, other = self.snapshot(first), self.snapshot(second)
+        return combine(one.view, one.state, other.state, operation)
 
-    def combination_state(self, combination: Combination) -> SelectionState:
+    def combination_snapshot(self, combination: Combination) -> Snapshot:
         """How a combination resolves, for previews before anything is saved."""
-        return compute_state(self.view, combination.objects, combination.themes)
+        view = self.view
+        return Snapshot(view=view, state=compute_state(view, combination.objects, combination.themes))
 
     def create_combined(self, *, name: str, combination: Combination, origin: str) -> Selection:
         created = self.decisions.create_with(name, combination.themes, combination.objects)
@@ -156,32 +157,37 @@ class EditorService:
         self.announce(ChangeKind.SELECTIONS, created.identifier, (), origin=origin)
         return created
 
-    def removal_plan(self, key: str, scope: RemovalScope) -> list[str]:
+    def removal_plan(self, key: str, scope: RemovalScope) -> list[ObjectEntry]:
         """The objects a removal would take out of the library; objects shipped with OpenRCT2 always stay.
 
         Raises:
+            UnknownObjectError: the view holds no such object, or no such theme for a theme scope.
             NotRemovableError: nothing within ``scope`` can be removed.
         """
-        entry = self.object(key)
+        view = self.view
+        entry = view.object(key)
         match scope:
             case RemovalScope.OBJECT:
                 candidates = [key]
             case RemovalScope.COLOR_SET:
-                candidates = self.view.sets[entry.set_key]
+                candidates = view.sets[entry.set_key]
             case RemovalScope.THEME_AND_OBJECTS:
-                candidates = [key, *self.theme(key).members]
-        removable = [candidate for candidate in candidates if self.view.removable(candidate)]
+                candidates = [key, *view.theme(key).members]
+        removable = [view.objects[candidate] for candidate in candidates if view.removable(candidate)]
         if not removable:
             raise NotRemovableError(entry.name)
         return removable
 
     def remove_from_library(self, key: str, scope: RemovalScope, *, origin: str) -> list[Removal]:
-        """Moves the objects' files into the quarantine folder, records the removal and leaves them out of the view."""
-        entries = [self.view.objects[candidate] for candidate in self.removal_plan(key, scope)]
-        removals = self.removals.take_out(self.view, entries)
-        with self.states.lock:
-            self.view = pruned(self.view, {entry.key for entry in entries})
-            self.exports.view = self.view
-            self.states.clear()
+        """Moves the objects' files into the quarantine folder, records the removal and leaves them out of the view.
+
+        Removals run one at a time, so two pages removing the same object move its files once.
+        """
+        with self.removals.lock:
+            entries = self.removal_plan(key, scope)
+            removals = self.removals.take_out(self.view, entries)
+            with self.states.lock:
+                self.view = pruned(self.view, {entry.key for entry in entries})
+                self.states.clear()
         self.announce(ChangeKind.LIBRARY, LIBRARY_SELECTION, tuple(entry.key for entry in entries), origin=origin)
         return removals

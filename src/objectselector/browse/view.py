@@ -7,6 +7,7 @@ from typing import Final
 
 from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind, SourceKind
 from objectselector.catalog.store import CatalogStore
+from objectselector.errors import UnknownObjectError
 from objectselector.objects.reference import LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import QualityReport
@@ -79,8 +80,23 @@ class CatalogView:
     records: dict[str, ObjectRecord]
     neighbors_of: dict[str, list[str]]
 
-    def object(self, key: str) -> ObjectEntry | None:
-        return self.objects.get(key)
+    def object(self, key: str) -> ObjectEntry:
+        """Raises:
+        UnknownObjectError: the view holds no such object.
+        """
+        entry = self.objects.get(key)
+        if entry is None:
+            raise UnknownObjectError(key)
+        return entry
+
+    def theme(self, key: str) -> ThemeEntry:
+        """Raises:
+        UnknownObjectError: the view holds no such theme.
+        """
+        theme = self.themes.get(key)
+        if theme is None:
+            raise UnknownObjectError(key)
+        return theme
 
     def removable(self, key: str) -> bool:
         """Whether every file of the object sits in the user's object folder, so taking it out of the library works."""
