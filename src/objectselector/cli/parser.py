@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser(Command.GROUP, help=messages.GROUP_HELP)
     serve = subparsers.add_parser(Command.SERVE, help=messages.SERVE_HELP)
     serve.add_argument("--port", type=int, default=DEFAULT_PORT, help=messages.SERVE_PORT_HELP)
+    serve.add_argument("--expose", action="store_true", help=messages.SERVE_EXPOSE_HELP)
     return parser
 
 

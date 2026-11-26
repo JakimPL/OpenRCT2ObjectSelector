@@ -120,5 +120,9 @@ INVALID_PARK_NAME: Final = (
 SERVE_HELP: Final = "Open the editor in your web browser."
 SERVE_PORT_HELP: Final = "The port the editor listens on."
 SERVE_READY: Final = "The editor is running at {url} – press Ctrl+C to stop it."
+SERVE_EXPOSE_HELP: Final = "Let other devices on your network open the editor."
+SERVE_EXPOSED: Final = """Other devices on your network can open it at {url}.
+The editor has no password: anyone who can reach that address can change your selections and write landscapes.
+Use this only on a network you trust."""
 WEB_BUILD_MISSING: Final = "The editor's web page hasn't been built yet. Run “just web” first."
 UNKNOWN_PARK: Final = "There is no park called “{name}” in your landscape, save or scenario folders."

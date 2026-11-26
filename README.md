@@ -56,6 +56,9 @@ line or railings. Themes only ever include scenery, so rides, paths and land are
 To export, the selector starts from a landscape you saved in OpenRCT2, by default `Empty.park` in your landscape
 folder.
 
+`just serve --expose` also lets other devices on your network open the editor, at the address it prints. The editor
+has no password, so use this only on a network you trust.
+
 `uv run objectselector paths` shows which folders the selector uses. Your selections are stored apart from the
 catalog, so indexing again never loses them.
 

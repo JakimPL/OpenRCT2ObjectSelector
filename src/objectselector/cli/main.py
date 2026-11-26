@@ -27,7 +27,7 @@ def dispatch(arguments: Arguments) -> int:
         case Command.GROUP:
             return run_group_command(settings_from(arguments))
         case Command.SERVE:
-            return run_serve_command(settings_from(arguments), port=arguments.port)
+            return run_serve_command(settings_from(arguments), port=arguments.port, expose=arguments.expose)
         case Command.INDEX:
             return run_index_command(settings_from(arguments), workers=arguments.workers)
 

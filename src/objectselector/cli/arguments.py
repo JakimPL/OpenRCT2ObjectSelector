@@ -26,6 +26,7 @@ class Arguments(argparse.Namespace):
     overwrite: bool
     workers: int
     port: int
+    expose: bool
 
 
 def settings_from(arguments: Arguments) -> Settings:

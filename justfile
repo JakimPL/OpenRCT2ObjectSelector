@@ -21,8 +21,8 @@ prepare:
     uv run objectselector group
 
 [group("app")]
-serve:
-    uv run objectselector serve
+serve *options:
+    uv run objectselector serve {{ options }}
 
 [group("quality")]
 format:

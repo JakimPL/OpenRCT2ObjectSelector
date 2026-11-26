@@ -1,3 +1,4 @@
+import socket
 from typing import Final
 
 import uvicorn
@@ -11,15 +12,35 @@ from objectselector.server.context import open_context
 from objectselector.settings.model import Settings
 
 HOST: Final = "127.0.0.1"
+EVERY_ADDRESS: Final = "0.0.0.0"
+PROBE_ADDRESS: Final = ("192.0.2.1", 9)
 
 
-def run_serve_command(settings: Settings, *, port: int) -> int:
+def network_address() -> str:
+    """Finds this computer's address on the local network.
+
+    Pointing a datagram socket at an outside address makes the system pick the network adapter it would use;
+    nothing is sent. A computer with no network falls back to its own name.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(PROBE_ADDRESS)
+        except OSError:
+            return socket.gethostname()
+        address: str = probe.getsockname()[0]
+        return address
+
+
+def run_serve_command(settings: Settings, *, port: int, expose: bool) -> int:
+    """Runs the editor for this computer only, or for the whole local network when ``expose`` is set."""
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
     try:
         app = create_app(open_context(settings, catalog, decisions), WEB_BUILD_DIRECTORY)
         print(messages.SERVE_READY.format(url=f"http://{HOST}:{port}"), flush=True)
-        uvicorn.run(app, host=HOST, port=port, log_level="warning")
+        if expose:
+            print(messages.SERVE_EXPOSED.format(url=f"http://{network_address()}:{port}"), flush=True)
+        uvicorn.run(app, host=EVERY_ADDRESS if expose else HOST, port=port, log_level="warning")
     finally:
         decisions.close()
         catalog.close()
