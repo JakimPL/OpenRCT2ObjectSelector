@@ -3,13 +3,15 @@ from typing import Final
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.catalog.details.model import RideDetails
+from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, State
-from objectselector.export.injection import Addition, ResearchFacts, Wanted, Wish
+from objectselector.export.injection import Addition, ResearchFacts, Wanted, Wish, split_by_openrct2
 from objectselector.export.park_state import Identified, Identify, file_name
 from objectselector.formats.park.research import ResearchCategory, ResearchKind
 from objectselector.objects.reference import ObjectReference
 from objectselector.objects.rides import RideCategory, ride_type_number
 from objectselector.objects.types import ObjectType
+from objectselector.similarity.grouping import preference
 
 STATE_WISHES: Final[dict[State, Wish]] = {
     State.KEEP: Wish.KEEP,
@@ -26,6 +28,7 @@ RESEARCH_CATEGORIES: Final[dict[RideCategory, ResearchCategory]] = {
     RideCategory.SHOP: ResearchCategory.SHOP,
 }
 UNKNOWN_PREFIX: Final = "unknown:"
+PATH_PART_TYPES: Final = frozenset({ObjectType.FOOTPATH_SURFACE, ObjectType.FOOTPATH_RAILINGS})
 
 
 def research_facts(entry: ObjectEntry) -> ResearchFacts | None:
@@ -53,20 +56,50 @@ def wishes(view: CatalogView, state: SelectionState) -> dict[str, Wish]:
     return result
 
 
+def path_parts(view: CatalogView, key: str) -> list[str]:
+    """The surface, queue and railings shipped with OpenRCT2 that look like an original footpath's pieces."""
+    parts: list[str] = []
+    for owners in view.same_look(key).values():
+        shipped = [
+            view.objects[owner]
+            for owner in owners
+            if view.objects[owner].object_type in PATH_PART_TYPES
+            and view.objects[owner].record.source == SourceKind.BUILT_IN
+        ]
+        if shipped:
+            parts.append(min(shipped, key=lambda entry: preference(entry.record)).key)
+    return parts
+
+
+def kept_keys(view: CatalogView, all_wishes: dict[str, Wish]) -> list[str]:
+    """The kept objects, each original footpath followed by the OpenRCT2 pieces that take its place in a park.
+
+    A piece the selection rejects stays out.
+    """
+    keys: dict[str, None] = {}
+    for key, wish in all_wishes.items():
+        if wish != Wish.KEEP:
+            continue
+        keys[key] = None
+        if split_by_openrct2(view.objects[key].reference):
+            keys.update((part, None) for part in path_parts(view, key) if all_wishes[part] != Wish.REJECT)
+    return list(keys)
+
+
+def addition(entry: ObjectEntry) -> Addition:
+    return Addition(
+        object_type=entry.object_type,
+        identity=entry.key,
+        name=entry.name,
+        reference=entry.reference,
+        research=research_facts(entry),
+    )
+
+
 def wanted(view: CatalogView, state: SelectionState) -> Wanted:
     """Describes a selection to the injection rules, with the file each kept object would be loaded from."""
     all_wishes = wishes(view, state)
-    additions = tuple(
-        Addition(
-            object_type=view.objects[key].object_type,
-            identity=key,
-            name=view.objects[key].name,
-            reference=view.objects[key].reference,
-            research=research_facts(view.objects[key]),
-        )
-        for key, wish in all_wishes.items()
-        if wish == Wish.KEEP
-    )
+    additions = tuple(addition(view.objects[key]) for key in kept_keys(view, all_wishes))
     return Wanted(wishes=all_wishes, additions=additions)
 
 

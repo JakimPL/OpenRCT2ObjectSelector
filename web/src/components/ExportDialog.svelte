@@ -37,6 +37,7 @@
     "protected",
     "not_replaced",
     "over_limit",
+    "old_path",
   ];
   const TROUBLE = new Set<Outcome>(["conflict", "over_limit"]);
   const NEW_RIDES: NewRides[] = ["available", "research"];

@@ -7,7 +7,7 @@ from objectselector.formats.park.container import ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, ObjectSlot, write_object_list
 from objectselector.formats.park.research import Research, ResearchItem, write_research
 from objectselector.formats.park.restricted import PASSIVE_TYPES, RestrictedSlot, write_restricted
-from objectselector.objects.reference import ObjectReference
+from objectselector.objects.reference import LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
 
 PROTECTED_TYPES: Final = frozenset(
@@ -119,7 +119,8 @@ class Outcome(StrEnum):
     ``CONFLICT`` is a rejected object that stays buildable because it is in use and its kind has no passive
     state. ``PROTECTED`` is an object the park cannot do without. ``NOT_REPLACED`` is a single-slot kind (such
     as water) where the selection keeps several objects, so the park's own stays. ``OVER_LIMIT`` is a kept
-    object that found no free slot.
+    object that found no free slot. ``OLD_PATH`` is a footpath of the original games, which OpenRCT2 split into
+    separate surface, queue and railings objects.
     """
 
     ADDED = "added"
@@ -131,6 +132,7 @@ class Outcome(StrEnum):
     PROTECTED = "protected"
     NOT_REPLACED = "not_replaced"
     OVER_LIMIT = "over_limit"
+    OLD_PATH = "old_path"
 
 
 @dataclass
@@ -165,6 +167,18 @@ class Draft:
     report: InjectionReport
     removed: set[RestrictedSlot] = field(default_factory=set)
     new_research: list[ResearchItem] = field(default_factory=list)
+
+
+def split_by_openrct2(reference: ObjectReference) -> bool:
+    """Whether the object is a footpath of the original games; a park that lists one fails to open in OpenRCT2.
+
+    OpenRCT2 ships each of these footpaths as separate surface, queue and railings objects.
+    """
+    return (
+        isinstance(reference, LegacyReference)
+        and reference.object_type == ObjectType.FOOTPATH
+        and reference.descriptor.from_original_game
+    )
 
 
 def remove_or_protect(draft: Draft, item: ParkSlot, remaining: dict[ObjectType, int]) -> None:
@@ -260,6 +274,8 @@ def settle_additions(draft: Draft, park: ParkState, wanted: Wanted) -> None:
     for addition in wanted.additions:
         if addition.object_type not in PARK_FILE_TYPES:
             draft.report.skipped += 1
+        elif split_by_openrct2(addition.reference):
+            draft.report.note(Outcome.OLD_PATH, addition.name)
         elif addition.identity in present:
             draft.report.already_present += 1
         elif OBJECT_LIMITS[addition.object_type] == SINGLE:

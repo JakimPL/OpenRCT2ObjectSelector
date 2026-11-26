@@ -13,6 +13,10 @@ SOURCE_GAME_SHIFT: Final = 4
 SOURCE_GAME_MASK: Final = 0x0F
 NAME_ENCODING: Final = "latin-1"
 EMPTY_FLAGS: Final = 0xFFFFFFFF
+WACKY_WORLDS: Final = 1
+TIME_TWISTER: Final = 2
+ROLLERCOASTER_TYCOON_2: Final = 8
+ORIGINAL_GAMES: Final = frozenset({WACKY_WORLDS, TIME_TWISTER, ROLLERCOASTER_TYCOON_2})
 
 
 class LegacyDescriptor(BaseModel):
@@ -40,6 +44,11 @@ class LegacyDescriptor(BaseModel):
     @property
     def source_game(self) -> int:
         return (self.flags >> SOURCE_GAME_SHIFT) & SOURCE_GAME_MASK
+
+    @property
+    def from_original_game(self) -> bool:
+        """Whether the object shipped with RollerCoaster Tycoon 2 or one of its expansion packs."""
+        return self.source_game in ORIGINAL_GAMES
 
     @property
     def is_empty(self) -> bool:

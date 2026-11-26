@@ -115,6 +115,13 @@ def test_reads_from_files(tmp_path: Path) -> None:
     assert read_legacy_file(path).descriptor.source_game == 8
 
 
+@pytest.mark.parametrize(
+    ("flags", "original"), [(0x15, True), (0x25, True), (0x85, True), (0x05, False), (0x45, False)]
+)
+def test_objects_of_the_original_games_are_told_apart(flags: int, original: bool) -> None:
+    assert LegacyDescriptor(flags=flags, name="PATH", checksum=0).from_original_game == original
+
+
 def test_descriptor_round_trips_to_bytes() -> None:
     descriptor = LegacyDescriptor(flags=0x01, name="TREE1", checksum=9)
     assert descriptor.to_bytes() == descriptor_bytes(0x01, "TREE1", 9)

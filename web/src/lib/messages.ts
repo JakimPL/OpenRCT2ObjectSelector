@@ -70,6 +70,7 @@ export const outcomeNames: Record<Outcome, [string, string]> = {
   protected: ["Left in place", "the park cannot do without them"],
   not_replaced: ["Not swapped in", "you keep several, and a park holds only one of this kind"],
   over_limit: ["No room", "the park has no free slot for them"],
+  old_path: ["Old paths left out", "paths from the original games; their OpenRCT2 surfaces and railings go in instead"],
 };
 
 export const issueLabels: Record<IssueCode, string> = {

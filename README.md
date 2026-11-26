@@ -88,6 +88,8 @@ they rely on stay exactly as they were. The dialog shows the full list of change
 * Objects you have not decided stay as they are, unless you choose to remove the unused ones or to make the used
   ones passive.
 * Water, climate and guest objects always stay, as does the last object of a kind every park needs.
+* Paths from RollerCoaster Tycoon 2 and its expansion packs, such as the Time Twister Circuit FootPath, go in as
+  OpenRCT2's own surfaces, queues and railings that look the same. OpenRCT2 opens these paths only in that form.
 
 ### Working together
 

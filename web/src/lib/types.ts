@@ -269,7 +269,8 @@ export type Outcome =
   | "conflict"
   | "protected"
   | "not_replaced"
-  | "over_limit";
+  | "over_limit"
+  | "old_path";
 
 export interface ExportOptions {
   new_rides: NewRides;

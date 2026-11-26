@@ -16,11 +16,12 @@ from objectselector.export.injection import (
     apply_plan,
     plan_injection,
 )
+from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, ObjectSlot, read_object_list, write_object_list
 from objectselector.formats.park.research import Research, ResearchItem, read_research, write_research
 from objectselector.formats.park.restricted import read_restricted
-from objectselector.objects.reference import JsonReference
+from objectselector.objects.reference import JsonReference, LegacyReference
 from objectselector.objects.types import ObjectType
 
 DEFAULTS = InjectionOptions(
@@ -252,6 +253,20 @@ def test_kinds_a_park_file_does_not_hold_are_skipped() -> None:
     plan = plan_injection(park(), wishes((kept(ObjectType.AUDIO, "sound"),)), DEFAULTS)
     assert plan.report.skipped == 1
     assert plan.object_list.lists == {}
+
+
+@pytest.mark.parametrize(("flags", "outcome"), [(0x25, Outcome.OLD_PATH), (0x05, Outcome.ADDED)])
+def test_footpaths_of_the_original_games_are_left_out(flags: int, outcome: Outcome) -> None:
+    descriptor = LegacyDescriptor(flags=flags, name="FUTRPATH", checksum=1)
+    path = Addition(
+        object_type=ObjectType.FOOTPATH,
+        identity="path",
+        name="path",
+        reference=LegacyReference(descriptor=descriptor),
+        research=None,
+    )
+    plan = plan_injection(park(), wishes((path,)), DEFAULTS)
+    assert plan.report.of(outcome) == ["path"]
 
 
 def test_keeping_everything_a_park_loads_changes_nothing() -> None:

@@ -80,7 +80,7 @@ def run_export(settings: Settings, arguments: Arguments) -> int:
             added=len(report.of(Outcome.ADDED)) + len(report.of(Outcome.REPLACED)),
             removed=len(report.of(Outcome.REMOVED)),
             present=report.already_present,
-            skipped=report.skipped,
+            skipped=report.skipped + len(report.of(Outcome.OLD_PATH)),
         )
     )
     if arguments.dry_run:
