@@ -68,6 +68,9 @@ class ParkContainer:
         return next((chunk.data for chunk in self.chunks if chunk.identifier == identifier), None)
 
     def with_chunk(self, identifier: ChunkId, data: bytes) -> "ParkContainer":
+        """Replaces a chunk where it sits, or adds it at the end for a park written without it."""
+        if self.find(identifier) is None:
+            return replace(self, chunks=(*self.chunks, Chunk(identifier, data)))
         chunks = tuple(Chunk(identifier, data) if chunk.identifier == identifier else chunk for chunk in self.chunks)
         return replace(self, chunks=chunks)
 
