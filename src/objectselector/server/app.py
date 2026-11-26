@@ -18,7 +18,9 @@ from objectselector.errors import (
     DestinationExistsError,
     InvalidParkNameError,
     InvalidThemeDecisionError,
+    NotRemovableError,
     ObjectLimitError,
+    OutsideObjectFolderError,
     ParkFormatError,
     SelectionExistsError,
     SelectorError,
@@ -51,6 +53,9 @@ from objectselector.server.schemas import (
     ObjectListParameters,
     Page,
     ParkItem,
+    RemovalBody,
+    RemovalResult,
+    RemovedObject,
     ReversalsBody,
     RideFacets,
     SelectionItem,
@@ -75,6 +80,8 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     InvalidParkNameError: 422,
     ParkFormatError: 422,
     InvalidThemeDecisionError: 422,
+    NotRemovableError: 422,
+    OutsideObjectFolderError: 422,
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
@@ -275,6 +282,24 @@ def themes_router(service: EditorService) -> APIRouter:
     return router
 
 
+def library_router(service: EditorService) -> APIRouter:
+    router = APIRouter(prefix="/api/library")
+
+    @router.post("/removals")
+    def remove_from_library(body: RemovalBody, client: EditorClient) -> RemovalResult:
+        if body.dry_run:
+            entries = [service.view.objects[key] for key in service.removal_plan(body.key, body.scope)]
+            objects = [RemovedObject(key=entry.key, name=entry.name) for entry in entries]
+            files = sum(len(entry.files) for entry in entries)
+        else:
+            removals = service.remove_from_library(body.key, body.scope, origin=client)
+            objects = [RemovedObject(key=removal.key, name=removal.name) for removal in removals]
+            files = sum(len(removal.files) for removal in removals)
+        return RemovalResult(objects=objects, files=files, quarantine=str(service.removals.quarantine_directory))
+
+    return router
+
+
 def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     router = APIRouter(prefix="/api")
 
@@ -355,6 +380,7 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     app.include_router(exports_router(context.service))
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
+    app.include_router(library_router(context.service))
     app.include_router(files_router(context.service, context.images))
     app.include_router(interface_router(context.fonts))
     mount_web(app, web_directory)

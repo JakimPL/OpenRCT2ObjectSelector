@@ -3,8 +3,11 @@ import pytest
 from objectselector.browse.changes import Change, ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
+from objectselector.browse.view import CatalogView
+from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
-from objectselector.errors import UnknownObjectError, UnknownSelectionError
+from objectselector.errors import NotRemovableError, UnknownObjectError, UnknownSelectionError
+from objectselector.library.model import RemovalScope
 from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
 
@@ -85,3 +88,33 @@ class TestUndoScenario:
         outcome = service.restore_theme(selection, CASTLE, Reversal(restore=None, expected=Decision.KEEP), origin=ME)
         assert outcome == RestoreOutcome(restored=(), skipped=(CASTLE,))
         assert listener.changes == []
+
+
+@pytest.fixture
+def built_in_tower(view: CatalogView) -> CatalogView:
+    """The shared view, with the tower shipped with OpenRCT2 instead of added by the user."""
+    path = view.objects[TOWER].path
+    view.records[path] = view.records[path].model_copy(update={"source": SourceKind.BUILT_IN})
+    return view
+
+
+class TestRemovalPlanScenario:
+    """A removal takes what the card shows, and never an object shipped with OpenRCT2."""
+
+    def test_each_scope_takes_what_its_card_shows(self, service: EditorService) -> None:
+        assert service.removal_plan(BLUE, RemovalScope.OBJECT) == [BLUE]
+        assert service.removal_plan(BLUE, RemovalScope.COLOR_SET) == [RED, BLUE]
+        assert service.removal_plan(CASTLE, RemovalScope.OBJECT) == [CASTLE]
+        assert service.removal_plan(CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE, TOWER]
+
+    def test_built_in_objects_stay(self, service: EditorService, built_in_tower: CatalogView) -> None:
+        assert not built_in_tower.removable(TOWER)
+        assert service.removal_plan(CASTLE, RemovalScope.THEME_AND_OBJECTS) == [CASTLE, RED, BLUE]
+        with pytest.raises(NotRemovableError):
+            service.removal_plan(TOWER, RemovalScope.OBJECT)
+
+    def test_unknown_objects_and_themes_are_refused(self, service: EditorService) -> None:
+        with pytest.raises(UnknownObjectError):
+            service.removal_plan("json:missing", RemovalScope.OBJECT)
+        with pytest.raises(UnknownObjectError):
+            service.removal_plan(RED, RemovalScope.THEME_AND_OBJECTS)

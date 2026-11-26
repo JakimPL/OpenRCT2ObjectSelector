@@ -8,6 +8,7 @@ from objectselector.server.live import LiveHub
 from tests.server.conftest import EDITOR
 
 TREE = "dat:00000001|TREE1   |00000005"
+FENCE = "json:a.scenery_wall.fence"
 OTHER_EDITOR = "editor-two"
 LIVE = "/api/live"
 
@@ -67,3 +68,10 @@ class TestLiveScenario:
             assert len(live.subscribers) == 1
         client.post("/api/selections", json={"name": "City"})
         assert not live.subscribers
+
+    def test_a_library_removal_reaches_every_page(self, client: TestClient) -> None:
+        with client.websocket_connect(LIVE) as socket:
+            body = {"key": FENCE, "scope": "object", "dry_run": False}
+            client.post("/api/library/removals", json=body, headers={CLIENT_HEADER: OTHER_EDITOR})
+            change = next_change(socket)
+            assert (change["kind"], change["selection"], change["keys"]) == ("library", 0, [FENCE])

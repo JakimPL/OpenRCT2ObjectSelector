@@ -16,7 +16,7 @@ from objectselector.browse.view import CatalogView
 from objectselector.catalog.details.model import RideDetails
 from objectselector.objects.rides import RIDE_TYPES_BY_IDENTIFIER, RideCategory
 from objectselector.objects.types import ObjectType
-from tests.browse.conftest import entry
+from tests.fixtures.views import entry
 
 WOODEN = "json:a.ride.wooden"
 STEEL = "json:a.ride.steel"

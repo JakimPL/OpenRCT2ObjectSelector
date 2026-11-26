@@ -87,6 +87,7 @@ def object_card(view: CatalogView, state: SelectionState, key: str, *, by_set: b
         themes=len(entry.themes),
         caption=caption(entry.record),
         ride_type=ride_type_name(entry),
+        removable=any(view.removable(member) for member in members),
     )
 
 
@@ -162,6 +163,7 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
             ThemeLink(key=theme, name=view.themes[theme].name, decision=state.themes.get(theme))
             for theme in entry.themes
         ],
+        removable=view.removable(key),
     )
 
 
@@ -183,6 +185,8 @@ def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
         own_choices=summary.own_choices,
         shared_members=sum(1 for member in members if len(member.themes) > 1),
         members_with_issues=sum(1 for member in members if member.quality.issues),
+        removable=view.removable(key),
+        custom_members=sum(1 for member in theme.members if view.removable(member)),
     )
 
 

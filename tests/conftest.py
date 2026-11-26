@@ -1,14 +1,22 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-pytest_plugins = ("tests.fixtures.installation", "tests.fixtures.fonts", "tests.fixtures.slots", "tests.fixtures.rides")
+pytest_plugins = (
+    "tests.fixtures.installation",
+    "tests.fixtures.fonts",
+    "tests.fixtures.slots",
+    "tests.fixtures.rides",
+    "tests.fixtures.views",
+)
 
 from objectselector.export.injection import KeptPassive, NewRides, UnusedUndecided, UsedUndecided
 from objectselector.export.settings import ExportSettings
 from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, write_object_list
+from objectselector.library.store import LibraryStore
 from objectselector.objects.reference import JsonReference, LegacyReference
 from objectselector.objects.types import ObjectType
 
@@ -71,3 +79,11 @@ def export_settings() -> ExportSettings:
         used_undecided=UsedUndecided.PASSIVE,
         kept_passive=KeptPassive.BUILDABLE,
     )
+
+
+@pytest.fixture
+def library(tmp_path: Path) -> Iterator[LibraryStore]:
+    """An empty record of objects taken out of the library."""
+    store = LibraryStore(tmp_path / "data" / "library.sqlite")
+    yield store
+    store.close()

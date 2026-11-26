@@ -10,6 +10,7 @@ from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
 from objectselector.decisions.model import Decision, Origin, Reversal, State
 from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
+from objectselector.library.model import RemovalScope
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, Severity
@@ -160,6 +161,7 @@ class ObjectCard(Schema):
     themes: int
     caption: str | None
     ride_type: str | None
+    removable: bool
 
 
 class Page[Item](Schema):
@@ -211,6 +213,7 @@ class ObjectDetail(Schema):
     same_look: list[PartMatch]
     issues: list[Issue]
     themes: list[ThemeLink]
+    removable: bool
 
 
 class ThemeCard(Schema):
@@ -226,6 +229,8 @@ class ThemeCard(Schema):
     own_choices: int
     shared_members: int
     members_with_issues: int
+    removable: bool
+    custom_members: int
 
 
 class ObjectDecisionResult(Schema):
@@ -340,3 +345,24 @@ class ExportResult(Schema):
 
 class ErrorBody(Schema):
     message: str
+
+
+class RemovalBody(Schema):
+    """A request to take objects out of the library; ``dry_run`` asks only what would go."""
+
+    key: str
+    scope: RemovalScope
+    dry_run: bool
+
+
+class RemovedObject(Schema):
+    key: str
+    name: str
+
+
+class RemovalResult(Schema):
+    """What a removal takes out of the library, or would take with ``dry_run``, and where the files go."""
+
+    objects: list[RemovedObject]
+    files: int
+    quarantine: str

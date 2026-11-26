@@ -131,3 +131,5 @@ The editor has no password: anyone who can reach that address can change your se
 Use this only on a network you trust."""
 WEB_BUILD_MISSING: Final = "The editor's web page hasn't been built yet. Run “just web” first."
 UNKNOWN_PARK: Final = "There is no park called “{name}” in your landscape, save or scenario folders."
+NOT_REMOVABLE: Final = "“{name}” comes with OpenRCT2, so it stays in the library."
+OUTSIDE_OBJECT_FOLDER: Final = "“{path}” isn't in your OpenRCT2 object folder, so the selector leaves it where it is."

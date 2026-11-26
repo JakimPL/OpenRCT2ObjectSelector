@@ -93,3 +93,15 @@ class InvalidParkNameError(SelectorError):
 class UnknownParkError(SelectorError):
     def __init__(self, name: str) -> None:
         super().__init__(messages.UNKNOWN_PARK.format(name=name))
+
+
+class NotRemovableError(SelectorError):
+    """Raised for objects that ship with OpenRCT2, or have a copy that does; the library keeps those."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.NOT_REMOVABLE.format(name=name))
+
+
+class OutsideObjectFolderError(SelectorError):
+    def __init__(self, path: Path) -> None:
+        super().__init__(messages.OUTSIDE_OBJECT_FOLDER.format(path=path))

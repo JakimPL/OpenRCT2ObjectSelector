@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Protocol
+from typing import Final, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -9,12 +9,17 @@ class ChangeKind(StrEnum):
     THEMES = "themes"
     SELECTIONS = "selections"
     EXPORT_SETTINGS = "export_settings"
+    LIBRARY = "library"
+
+
+LIBRARY_SELECTION: Final = 0
 
 
 class Change(BaseModel):
     """A saved edit, described for everyone who has the editor open.
 
     ``keys`` names the objects or themes that changed; a change to the list of selections carries none.
+    A library change concerns every selection and carries ``LIBRARY_SELECTION``, which names none of them.
     ``origin`` identifies the editor page that made the change, so that page can recognize its own edits.
     """
 

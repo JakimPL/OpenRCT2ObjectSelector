@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from objectselector.catalog.store import CatalogStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.export.settings import ExportSettings
+from objectselector.library.store import LibraryStore
 from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
@@ -212,6 +213,40 @@ class TestEditorScenario:
         assert client.put(url, json=unknown).status_code == 422
         assert client.get("/api/selections/99/export/settings").status_code == 404
 
+    def test_custom_objects_leave_the_library(
+        self, client: TestClient, settings: Settings, library: LibraryStore
+    ) -> None:
+        card = client.get("/api/selections/1/objects", params={"listing": "scenery_wall"}).json()["items"][0]
+        assert (card["key"], card["removable"]) == (FENCE, True)
+        body = {"key": FENCE, "scope": "object", "dry_run": True}
+        plan = client.post("/api/library/removals", json=body).json()
+        assert (plan["objects"], plan["files"]) == ([{"key": FENCE, "name": "Fence"}], 1)
+        assert plan["quarantine"] == str(settings.openrct2.quarantine_directory)
+        fence = settings.openrct2.object_directory / "fence.parkobj"
+        assert fence.exists()
+        assert client.post("/api/library/removals", json=body | {"dry_run": False}).json() == plan
+        assert not fence.exists() and (settings.openrct2.quarantine_directory / "fence.parkobj").exists()
+        assert [removal.key for removal in library.removals()] == [FENCE]
+        assert client.get(f"/api/selections/1/objects/{path_key(FENCE)}").status_code == 404
+        members = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()["members"]
+        assert [member["key"] for member in members] == [TREE]
+        assert client.post("/api/library/removals", json=body).status_code == 404
+
+    def test_a_built_in_theme_gives_up_only_its_custom_objects(self, client: TestClient, settings: Settings) -> None:
+        theme = client.get("/api/selections/1/themes").json()["items"][0]
+        assert (theme["removable"], theme["custom_members"]) == (False, 2)
+        alone = {"key": THEME, "scope": "object", "dry_run": False}
+        assert client.post("/api/library/removals", json=alone).status_code == 422
+        with_objects = alone | {"scope": "theme_and_objects"}
+        removed = client.post("/api/library/removals", json=with_objects).json()
+        assert sorted(item["key"] for item in removed["objects"]) == sorted([TREE, FENCE])
+        left = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()
+        assert (left["theme"]["members"], left["members"]) == (0, [])
+        assert sorted(path.name for path in settings.openrct2.quarantine_directory.iterdir()) == [
+            "TREE1.DAT",
+            "fence.parkobj",
+        ]
+
     def test_web_page_is_served(self, client: TestClient) -> None:
         assert "editor" in client.get("/").text
 
@@ -226,10 +261,12 @@ def test_game_font_is_served_from_the_installation(
     assert client.get("/api/interface/fonts/huge").status_code == 422
 
 
-def test_missing_web_build_explains_itself(settings: Settings, live: LiveHub, tmp_path: Path) -> None:
+def test_missing_web_build_explains_itself(
+    settings: Settings, live: LiveHub, library: LibraryStore, tmp_path: Path
+) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
-    app = create_app(open_context(settings, catalog, decisions, live), tmp_path / "none")
+    app = create_app(open_context(settings, catalog, decisions, library, live), tmp_path / "none")
     with TestClient(app) as test_client:
         assert "just web" in test_client.get("/").text
     decisions.close()

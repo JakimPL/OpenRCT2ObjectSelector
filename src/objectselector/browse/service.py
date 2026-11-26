@@ -1,15 +1,18 @@
-import threading
-
-from objectselector.browse.changes import Change, ChangeKind, ChangeListener
+from objectselector.browse.changes import LIBRARY_SELECTION, Change, ChangeKind, ChangeListener
 from objectselector.browse.combining import Combination, Operation, combine
 from objectselector.browse.exporting import ParkExports
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
 from objectselector.browse.parks import ParkFiles
+from objectselector.browse.removing import LibraryRemovals
+from objectselector.browse.state_cache import StateCache
 from objectselector.browse.states import SelectionState, compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, Selection
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import UnknownObjectError
+from objectselector.errors import NotRemovableError, UnknownObjectError
+from objectselector.library.model import Removal, RemovalScope
+from objectselector.library.pruning import pruned
+from objectselector.library.store import LibraryStore
 from objectselector.paths import OpenRCT2Layout
 
 
@@ -18,28 +21,38 @@ class EditorService:
 
     Resolved states are cached per selection and dropped whenever a decision in that selection changes.
     Every write is reported to the listener once it is saved, naming the editor page that made it.
+    Removing objects from the library replaces ``view`` with a copy that leaves them out.
     """
 
     def __init__(
-        self, view: CatalogView, decisions: DecisionStore, openrct2: OpenRCT2Layout, listener: ChangeListener
+        self,
+        view: CatalogView,
+        decisions: DecisionStore,
+        openrct2: OpenRCT2Layout,
+        listener: ChangeListener,
+        library: LibraryStore,
     ) -> None:
         self.view = view
         self.decisions = decisions
         self.parks = ParkFiles(openrct2)
+        self.removals = LibraryRemovals(openrct2, library)
         self.listener = listener
-        self.cached: dict[int, SelectionState] = {}
-        self.lock = threading.RLock()
+        self.states = StateCache()
         self.exports = ParkExports(view, self.parks, decisions, listener, self.state)
 
     def state(self, selection: int) -> SelectionState:
-        """The resolved state of a selection; requests arriving together wait and share one computation."""
-        with self.lock:
-            if selection not in self.cached:
-                self.decisions.selection(selection)
-                self.cached[selection] = compute_state(
-                    self.view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
-                )
-            return self.cached[selection]
+        """The resolved state of a selection, as the editor shows it.
+
+        Raises:
+            UnknownSelectionError: there is no such selection.
+        """
+        self.decisions.selection(selection)
+        return self.states.get(
+            selection,
+            lambda: compute_state(
+                self.view, self.decisions.object_decisions(selection), self.decisions.theme_decisions(selection)
+            ),
+        )
 
     def selections(self) -> list[Selection]:
         return self.decisions.selections()
@@ -58,9 +71,9 @@ class EditorService:
         return renamed
 
     def delete(self, selection: int, *, origin: str) -> None:
-        with self.lock:
+        with self.states.lock:
             self.decisions.delete(selection)
-            self.cached.pop(selection, None)
+            self.states.drop(selection)
         self.announce(ChangeKind.SELECTIONS, selection, (), origin=origin)
 
     def object(self, key: str) -> ObjectEntry:
@@ -81,18 +94,18 @@ class EditorService:
         """Writes object decisions and returns the previous ones, so the editor can undo them."""
         for key in changes:
             self.object(key)
-        with self.lock:
+        with self.states.lock:
             previous = self.decisions.set_objects(selection, changes)
-            self.cached.pop(selection, None)
+            self.states.drop(selection)
         self.announce(ChangeKind.OBJECTS, selection, tuple(changes), origin=origin)
         return previous
 
     def decide_theme(self, selection: int, key: str, decision: Decision | None, *, origin: str) -> Decision | None:
         """Changes only the theme's own decision; objects with their own choice keep it. Returns the previous one."""
         self.theme(key)
-        with self.lock:
+        with self.states.lock:
             previous = self.decisions.set_theme(selection, key, decision)
-            self.cached.pop(selection, None)
+            self.states.drop(selection)
         self.announce(ChangeKind.THEMES, selection, (key,), origin=origin)
         return previous
 
@@ -100,9 +113,9 @@ class EditorService:
         """Undoes object decisions, keeping the ones someone changed again since."""
         for key in reversals:
             self.object(key)
-        with self.lock:
+        with self.states.lock:
             outcome = self.decisions.restore_objects(selection, reversals)
-            self.cached.pop(selection, None)
+            self.states.drop(selection)
         if outcome.restored:
             self.announce(ChangeKind.OBJECTS, selection, outcome.restored, origin=origin)
         return outcome
@@ -110,9 +123,9 @@ class EditorService:
     def restore_theme(self, selection: int, key: str, reversal: Reversal, *, origin: str) -> RestoreOutcome:
         """Undoes a theme decision unless someone changed it again since."""
         self.theme(key)
-        with self.lock:
+        with self.states.lock:
             outcome = self.decisions.restore_theme(selection, key, reversal)
-            self.cached.pop(selection, None)
+            self.states.drop(selection)
         if outcome.restored:
             self.announce(ChangeKind.THEMES, selection, outcome.restored, origin=origin)
         return outcome
@@ -142,3 +155,33 @@ class EditorService:
         created = self.decisions.copy(selection, name)
         self.announce(ChangeKind.SELECTIONS, created.identifier, (), origin=origin)
         return created
+
+    def removal_plan(self, key: str, scope: RemovalScope) -> list[str]:
+        """The objects a removal would take out of the library; objects shipped with OpenRCT2 always stay.
+
+        Raises:
+            NotRemovableError: nothing within ``scope`` can be removed.
+        """
+        entry = self.object(key)
+        match scope:
+            case RemovalScope.OBJECT:
+                candidates = [key]
+            case RemovalScope.COLOR_SET:
+                candidates = self.view.sets[entry.set_key]
+            case RemovalScope.THEME_AND_OBJECTS:
+                candidates = [key, *self.theme(key).members]
+        removable = [candidate for candidate in candidates if self.view.removable(candidate)]
+        if not removable:
+            raise NotRemovableError(entry.name)
+        return removable
+
+    def remove_from_library(self, key: str, scope: RemovalScope, *, origin: str) -> list[Removal]:
+        """Moves the objects' files into the quarantine folder, records the removal and leaves them out of the view."""
+        entries = [self.view.objects[candidate] for candidate in self.removal_plan(key, scope)]
+        removals = self.removals.take_out(self.view, entries)
+        with self.states.lock:
+            self.view = pruned(self.view, {entry.key for entry in entries})
+            self.exports.view = self.view
+            self.states.clear()
+        self.announce(ChangeKind.LIBRARY, LIBRARY_SELECTION, tuple(entry.key for entry in entries), origin=origin)
+        return removals

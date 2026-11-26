@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Final
 
-from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind
+from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind, SourceKind
 from objectselector.catalog.store import CatalogStore
 from objectselector.objects.reference import LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
@@ -81,6 +81,10 @@ class CatalogView:
 
     def object(self, key: str) -> ObjectEntry | None:
         return self.objects.get(key)
+
+    def removable(self, key: str) -> bool:
+        """Whether every file of the object sits in the user's object folder, so taking it out of the library works."""
+        return all(self.records[path].source == SourceKind.CUSTOM for path in self.objects[key].files)
 
     @cached_property
     def aliases(self) -> dict[str, str]:

@@ -8,6 +8,7 @@ from objectselector.catalog.indexer import run_index
 from objectselector.catalog.store import CatalogStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.formats.park.container import ParkContainer, write_park
+from objectselector.library.store import LibraryStore
 from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
@@ -27,7 +28,9 @@ def live() -> LiveHub:
 
 
 @pytest.fixture
-def client(settings: Settings, container: ParkContainer, live: LiveHub, tmp_path: Path) -> Iterator[TestClient]:
+def client(
+    settings: Settings, container: ParkContainer, live: LiveHub, library: LibraryStore, tmp_path: Path
+) -> Iterator[TestClient]:
     """The editor over an indexed test installation, with one empty landscape, speaking as editor page ``EDITOR``."""
     catalog = CatalogStore(settings.cache.catalog_file)
     run_index(settings, catalog, workers=1)
@@ -40,7 +43,7 @@ def client(settings: Settings, container: ParkContainer, live: LiveHub, tmp_path
     web = tmp_path / "web"
     web.mkdir()
     (web / "index.html").write_text("<p>editor</p>", encoding="utf-8")
-    app = create_app(open_context(settings, catalog, decisions, live), web)
+    app = create_app(open_context(settings, catalog, decisions, library, live), web)
     with TestClient(app, headers={CLIENT_HEADER: EDITOR}) as test_client:
         yield test_client
     decisions.close()

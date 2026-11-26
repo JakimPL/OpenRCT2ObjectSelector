@@ -120,6 +120,10 @@ class DataLayout(BaseModel):
     def selections_file(self) -> Path:
         return self.data_directory / "selections.sqlite"
 
+    @property
+    def library_file(self) -> Path:
+        return self.data_directory / "library.sqlite"
+
 
 class CacheLayout(BaseModel):
     """Files the selector keeps between runs: the catalog database and rendered thumbnails."""
