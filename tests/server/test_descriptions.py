@@ -33,6 +33,11 @@ def test_ride_description_names_its_type_and_train() -> None:
     )
 
 
+def test_single_seat_is_written_in_the_singular() -> None:
+    details = ride(RideCategory.GENTLE, "car_ride", cars=(1, 1), seats=1, sells=())
+    assert describe(ObjectType.RIDE, ride_record(details)) == "Car Ride · 1 seat per car"
+
+
 def test_stall_description_names_what_it_sells() -> None:
     details = ride(RideCategory.SHOP, "food_stall", cars=(1, 1), seats=0, sells=("ice_cream", "burger"))
     assert describe(ObjectType.RIDE, ride_record(details)) == "Food Stall · sells ice cream, burger"

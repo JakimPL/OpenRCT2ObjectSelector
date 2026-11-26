@@ -2,7 +2,14 @@ import { api, ApiError } from "./api";
 import { text } from "./messages";
 import type { Selection, Summary } from "./types";
 
-export type View = "themes" | "objects";
+export type View = "themes" | "objects" | "rides";
+
+const VIEWS: View[] = ["themes", "objects", "rides"];
+
+/** The view named in the address, so a reload or a shared link opens the same tab. */
+function viewInAddress(): View | null {
+  return VIEWS.find((view) => location.hash === `#${view}`) ?? null;
+}
 
 export interface Toast {
   message: string;
@@ -43,7 +50,7 @@ function describe(error: unknown): string {
 class AppState {
   selections = $state<Selection[]>([]);
   selection = $state<number | null>(null);
-  view = $state<View>(location.hash === "#objects" ? "objects" : recall("view", { name: "themes" as View }).name);
+  view = $state<View>(viewInAddress() ?? recall("view", { name: "themes" as View }).name);
   summary = $state<Summary | null>(null);
   error = $state<string | null>(null);
   revision = $state(0);

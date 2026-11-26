@@ -29,7 +29,9 @@ def train_facts(details: RideDetails) -> list[str]:
         facts.append(messages.DESCRIPTION_CAR_RANGE.format(minimum=details.minimum_cars, maximum=details.maximum_cars))
     elif details.maximum_cars > 1:
         facts.append(messages.DESCRIPTION_CARS.format(count=details.maximum_cars))
-    if details.seats:
+    if details.seats == 1:
+        facts.append(messages.DESCRIPTION_ONE_SEAT)
+    elif details.seats:
         facts.append(messages.DESCRIPTION_SEATS.format(count=details.seats))
     return facts
 

@@ -43,8 +43,8 @@ just web
 An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
 never changes objects you decided one by one.
 
-**Objects** lists every kind of object: scenery, rides, shops and stalls, paths, land and water, and park
-buildings. Rides can be narrowed by category and ride type, and grouped by ride type; stalls by what they sell.
+**Objects** lists scenery, paths, land and water, and park buildings. **Rides**, the red tab, lists rides and,
+apart from them, shops and stalls. Rides can be narrowed by category and ride type, and grouped by ride type; stalls by what they sell.
 The panel shows a ride's cars from four sides, and for footpaths the other objects that share the same path, queue
 line or railings. Themes only ever include scenery, so rides, paths and land are decided one by one.
 

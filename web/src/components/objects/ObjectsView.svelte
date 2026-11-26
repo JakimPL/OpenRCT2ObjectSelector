@@ -28,9 +28,10 @@
 
   interface Props {
     selection: number;
+    scope: "objects" | "rides";
   }
 
-  let { selection }: Props = $props();
+  let { selection, scope }: Props = $props();
 
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
   const SORTS: ObjectSort[] = ["name", "theme", "author", "colors", "quality"];
@@ -41,8 +42,9 @@
   const SEARCH_DELAY = 250;
   const FLASH_DURATION = 450;
   const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
+  const inRides = untrack(() => scope) === "rides";
   const DEFAULT_QUERY: ObjectQuery = {
-    listing: "scenery_small",
+    listing: inRides ? "ride" : "scenery_small",
     text: "",
     by_set: true,
     status: "all",
@@ -56,14 +58,17 @@
   };
 
   /** The filters last used in each listing, so coming back to rides restores the ride filters. */
-  const remembered = recall("objects-view", {
+  const STORAGE_NAME = inRides ? "rides-view" : "objects-view";
+  const RIDE_LISTINGS: Listing[] = ["ride", "shop"];
+  const remembered = recall(STORAGE_NAME, {
     listing: DEFAULT_QUERY.listing,
     queries: {} as Partial<Record<Listing, ObjectQuery>>,
   });
+  const startListing = RIDE_LISTINGS.includes(remembered.listing) === inRides ? remembered.listing : DEFAULT_QUERY.listing;
   const initialQuery: ObjectQuery = {
     ...DEFAULT_QUERY,
-    ...remembered.queries[remembered.listing],
-    listing: remembered.listing,
+    ...remembered.queries[startListing],
+    listing: startListing,
   };
   let queries = $state(remembered.queries);
   let query = $state<ObjectQuery>(initialQuery);
@@ -78,12 +83,13 @@
   let focusedKey: string | undefined;
   let reloads = 0;
 
-  let listings = $derived(app.summary?.listings ?? []);
+  let listings = $derived((app.summary?.listings ?? []).filter((item) => (item.group === "rides") === inRides));
   let listing = $derived(listings.find((item) => item.listing === query.listing) ?? null);
   let budget = $derived(app.summary?.types.find((item) => item.object_type === listing?.object_type) ?? null);
   let focused = $derived(objects.items[focus] ?? null);
   let panelKey = $derived(shownKey ?? focused?.key ?? null);
-  let isRides = $derived(listing?.group === "rides");
+  const isRides = inRides;
+  const frame = inRides ? "red" : "purple";
   let sorts = $derived(isRides ? RIDE_SORTS : listing?.themeable ? SORTS : PLAIN_SORTS);
   let grouped = $derived(isRides && query.group_by_ride_type);
 
@@ -96,7 +102,7 @@
   });
 
   $effect(() => {
-    remember("objects-view", { listing: query.listing, queries: { ...untrack(() => queries), [query.listing]: query } });
+    remember(STORAGE_NAME, { listing: query.listing, queries: { ...untrack(() => queries), [query.listing]: query } });
   });
 
   onMount(() => {
@@ -210,7 +216,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="layout">
-  <Window title={text.objectsWindow(listingNames[query.listing])} frame={isRides ? "red" : "purple"} page="grey" size="fill">
+  <Window title={(inRides ? text.ridesWindow : text.objectsWindow)(listingNames[query.listing])} {frame} page={inRides ? "red" : "grey"} size="fill">
     <div class="content">
       <aside class="sidebar" aria-label={text.objectTypes}>
         <GroupBox title={text.objectTypes}>
@@ -309,6 +315,7 @@
     <ObjectPanel
       {selection}
       objectKey={panelKey}
+      frame={inRides ? "red" : "grey"}
       filesOpen={filesOpen}
       onToggleFiles={() => (filesOpen = !filesOpen)}
       onShow={(key) => (shownKey = key)}
@@ -320,7 +327,7 @@
       <FilesPanel {selection} objectKey={panelKey} onClose={() => (filesOpen = false)} />
     {/if}
   {:else}
-    <Window title={text.objects} frame="grey" page="yellow" size="side">
+    <Window title={inRides ? text.rides : text.objects} frame={inRides ? "red" : "grey"} page="yellow" size="side">
       <p class="panel">{text.pickObject}</p>
     </Window>
   {/if}

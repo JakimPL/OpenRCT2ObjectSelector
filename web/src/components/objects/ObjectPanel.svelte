@@ -2,6 +2,7 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { partNames, text, typeNames } from "../../lib/messages";
+  import type { Scheme } from "../../lib/schemes";
   import type { Decision, ObjectCard, ObjectDetail } from "../../lib/types";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -12,6 +13,7 @@
   interface Props {
     selection: number;
     objectKey: string;
+    frame: Scheme;
     filesOpen: boolean;
     focusedCard: boolean;
     onToggleFiles: () => void;
@@ -20,7 +22,7 @@
     onNext: () => void;
   }
 
-  let { selection, objectKey, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
+  let { selection, objectKey, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
   let detail = $state<ObjectDetail | null>(null);
   let rotation = $state(0);
 
@@ -78,7 +80,7 @@
   }
 </script>
 
-<Window title={detail?.name ?? text.loading} frame="grey" page="yellow" size="side">
+<Window title={detail?.name ?? text.loading} {frame} page="yellow" size="side">
   <div class="panel">
     {#if detail}
       <div class="heading-block">

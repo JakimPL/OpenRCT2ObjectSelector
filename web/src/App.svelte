@@ -25,7 +25,9 @@
     {#if app.view === "themes"}
       <ThemesView selection={app.selection} />
     {:else}
-      <ObjectsView selection={app.selection} />
+      {#key app.view}
+        <ObjectsView selection={app.selection} scope={app.view} />
+      {/key}
     {/if}
   {:else}
     <p class="empty outlined">{text.loading}</p>

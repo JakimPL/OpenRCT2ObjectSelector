@@ -14,6 +14,7 @@
     <nav class="segmented" aria-label={text.views}>
       <button type="button" aria-current={app.view === "themes" ? "page" : undefined} onclick={() => app.show("themes")}>{text.themes}</button>
       <button type="button" aria-current={app.view === "objects" ? "page" : undefined} onclick={() => app.show("objects")}>{text.objects}</button>
+      <button type="button" class="scheme-red" aria-current={app.view === "rides" ? "page" : undefined} onclick={() => app.show("rides")}>{text.rides}</button>
     </nav>
   </div>
   <div class="block wide scheme-blue raised">

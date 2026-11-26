@@ -110,6 +110,7 @@ export const text = {
   appName: "Object Selector",
   themes: "Themes",
   objects: "Objects",
+  rides: "Rides",
   selection: "Selection",
   newSelection: "New selection…",
   newSelectionPrompt: "Name the new selection",
@@ -205,6 +206,7 @@ export const text = {
   countOfLimit: (count: number, limit: number) => `${fmt(count)} of ${fmt(limit)}`,
   filters: "Filters",
   objectsWindow: (type: string) => `Objects – ${type}`,
+  ridesWindow: (type: string) => type,
   shown: (count: number) => `${fmt(count)} shown`,
   counted: (title: string, count: number) => `${title} (${fmt(count)})`,
   viewLabel: (role: ViewRole, position: number) =>
