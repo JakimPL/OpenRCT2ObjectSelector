@@ -63,6 +63,10 @@ class ParkContainer:
                 return chunk.data
         raise ParkFormatError(messages.PARK_CHUNK_MISSING)
 
+    def find(self, identifier: ChunkId) -> bytes | None:
+        """The data of a chunk, or ``None`` for a park written without it."""
+        return next((chunk.data for chunk in self.chunks if chunk.identifier == identifier), None)
+
     def with_chunk(self, identifier: ChunkId, data: bytes) -> "ParkContainer":
         chunks = tuple(Chunk(identifier, data) if chunk.identifier == identifier else chunk for chunk in self.chunks)
         return replace(self, chunks=chunks)
