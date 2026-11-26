@@ -20,6 +20,16 @@ from objectselector.themes.store import ThemeStore
 THEME = "json:rct2.scenery_group.scgtrees"
 TREE = "dat:00000001|TREE1   |00000005"
 FENCE = "json:a.scenery_wall.fence"
+EXPORT = {
+    "name": "Mine",
+    "park": "landscape/Empty.park",
+    "overwrite": False,
+    "dry_run": False,
+    "new_rides": "available",
+    "unused_undecided": "keep",
+    "used_undecided": "leave",
+    "kept_passive": "leave",
+}
 
 
 @pytest.fixture
@@ -123,22 +133,36 @@ class TestEditorScenario:
         client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
         summary = client.get("/api/selections/1/summary").json()
         assert (summary["themes"], summary["decided_themes"], summary["damaged_files"]) == (1, 1, 1)
-        assert client.get("/api/templates").json() == ["Empty.park"]
-        body = {"name": "Mine", "template": "Empty.park", "overwrite": False}
+        body = EXPORT | {"name": "Mine"}
+        preview = client.post("/api/selections/1/export", json=body | {"dry_run": True}).json()
+        assert (preview["written"], preview["exists"], len(preview["outcomes"]["added"])) == (False, False, 3)
+        assert not (settings.openrct2.landscape_directory / "Mine.park").exists()
         result = client.post("/api/selections/1/export", json=body).json()
-        assert result["added"] == 3
+        assert result["written"] and sorted(result["outcomes"]) == ["added"]
+        assert Path(result["path"]) == settings.openrct2.landscape_directory / "Mine.park"
         assert (settings.openrct2.landscape_directory / "Mine.park").is_file()
+        assert client.post("/api/selections/1/export", json=body | {"dry_run": True}).json()["exists"]
         assert client.post("/api/selections/1/export", json=body).status_code == 409
         assert client.post("/api/selections/1/export", json=body | {"name": "../x"}).status_code == 422
-        assert client.post("/api/selections/1/export", json=body | {"template": "Nope.park"}).status_code == 404
+        assert client.post("/api/selections/1/export", json=body | {"park": "landscape/Nope.park"}).status_code == 404
+
+    def test_export_into_a_saved_game_stays_among_the_saves(self, client: TestClient, settings: Settings) -> None:
+        saves = settings.openrct2.save_directory
+        saves.mkdir(parents=True, exist_ok=True)
+        (saves / "Game.park").write_bytes((settings.openrct2.landscape_directory / "Empty.park").read_bytes())
+        client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
+        body = EXPORT | {"name": "Game with trees", "park": "save/Game.park"}
+        result = client.post("/api/selections/1/export", json=body).json()
+        assert Path(result["path"]) == saves / "Game with trees.park"
+        assert (saves / "Game with trees.park").is_file()
+        assert (saves / "Game.park").read_bytes() == (settings.openrct2.landscape_directory / "Empty.park").read_bytes()
 
     def test_exported_park_imports_back(self, client: TestClient) -> None:
         client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json={"decision": "keep"})
         client.put(
             f"/api/selections/1/objects/{path_key(FENCE)}/decision", json={"decision": "reject", "all_colors": False}
         )
-        body = {"name": "Mine", "template": "Empty.park", "overwrite": False}
-        assert client.post("/api/selections/1/export", json=body).status_code == 200
+        assert client.post("/api/selections/1/export", json=EXPORT | {"name": "Mine"}).status_code == 200
         parks = client.get("/api/parks").json()
         assert {"identifier": "landscape/Mine.park", "folder": "landscape", "name": "Mine.park"} in parks
         request = {

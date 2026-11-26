@@ -1,86 +1,63 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from objectselector import messages
 from objectselector.errors import DestinationExistsError, ObjectLimitError
-from objectselector.export.limits import OBJECT_LIMITS, PARK_FILE_TYPES, SINGLE
-from objectselector.formats.park.container import ChunkId, read_park, write_park
-from objectselector.formats.park.objects_chunk import ObjectList, ObjectSlot, read_object_list, write_object_list
-from objectselector.objects.reference import ObjectReference
-from objectselector.objects.types import ObjectType
+from objectselector.export.injection import (
+    InjectionOptions,
+    InjectionReport,
+    Outcome,
+    Wanted,
+    apply_plan,
+    plan_injection,
+)
+from objectselector.export.park_state import Identify, read_park_state
+from objectselector.formats.park.container import ParkContainer, read_park, write_park
 
 
 @dataclass(frozen=True)
-class ExportReport:
-    """What an export changed: objects added per type, ones the template already had, and unsaveable ones."""
+class Injection:
+    """A park with a selection worked into it, the account of what changed, and how sure the ride reading was."""
 
-    added: dict[ObjectType, int]
-    already_present: int
-    skipped: int
-
-    @property
-    def added_total(self) -> int:
-        return sum(self.added.values())
+    park: ParkContainer
+    report: InjectionReport
+    rides_exact: bool
 
 
-def merge_type(
-    slots: tuple[ObjectSlot, ...], additions: list[ObjectReference], object_type: ObjectType
-) -> tuple[ObjectSlot, ...]:
-    """Appends new objects after the template's slots; a single-object type takes the last chosen object instead."""
-    if OBJECT_LIMITS[object_type] == SINGLE and additions:
-        return (additions[-1],)
-    return slots + tuple(additions)
+@dataclass(frozen=True)
+class InjectionRequest:
+    """What to work into a park: the selection, the options, and how the caller knows the park's objects."""
+
+    wanted: Wanted
+    options: InjectionOptions
+    identify: Identify
 
 
-def check_limits(lists: dict[ObjectType, tuple[ObjectSlot, ...]]) -> None:
-    exceeded = [
-        messages.OBJECT_LIMIT_DETAIL.format(
-            object_type=object_type.value, count=len(slots), limit=OBJECT_LIMITS[object_type]
-        )
-        for object_type, slots in lists.items()
-        if len(slots) > OBJECT_LIMITS[object_type]
-    ]
-    if exceeded:
-        raise ObjectLimitError("; ".join(exceeded))
+def inject(container: ParkContainer, request: InjectionRequest) -> Injection:
+    """Brings a park in line with a selection in memory; the caller decides whether to write it."""
+    read = read_park_state(container, request.identify)
+    plan = plan_injection(read.state, request.wanted, request.options)
+    return Injection(park=apply_plan(container, plan), report=plan.report, rides_exact=read.rides_exact)
 
 
-def merge_selection(object_list: ObjectList, selection: Sequence[ObjectReference]) -> tuple[ObjectList, ExportReport]:
-    """Adds the selection to a park's object list, keeping every slot the template's map may refer to."""
-    present = object_list.keys()
-    additions: dict[ObjectType, list[ObjectReference]] = {}
-    already_present = 0
-    skipped = 0
-    for reference in selection:
-        object_type = reference.object_type
-        if object_type not in PARK_FILE_TYPES:
-            skipped += 1
-        elif reference.key in present:
-            already_present += 1
-        else:
-            present.add(reference.key)
-            additions.setdefault(object_type, []).append(reference)
-    lists = dict(object_list.lists)
-    for object_type, references in additions.items():
-        lists[object_type] = merge_type(lists.get(object_type, ()), references, object_type)
-    check_limits(lists)
-    report = ExportReport(
-        added={object_type: len(references) for object_type, references in additions.items()},
-        already_present=already_present,
-        skipped=skipped,
-    )
-    return ObjectList(lists=lists), report
+def check_room(report: InjectionReport) -> None:
+    """Stops an export that could not place every kept object."""
+    left_out = report.of(Outcome.OVER_LIMIT)
+    if left_out:
+        raise ObjectLimitError(messages.OBJECTS_WITHOUT_ROOM.format(count=len(left_out), names=", ".join(left_out[:5])))
 
 
-def export_park(
-    *, template: Path, destination: Path, selection: Sequence[ObjectReference], overwrite: bool
-) -> ExportReport:
-    """Writes a copy of the template landscape whose object list also loads the selection."""
+def export_park(*, source: Path, destination: Path, request: InjectionRequest, overwrite: bool) -> Injection:
+    """Writes a copy of a landscape, scenario or saved game with a selection worked into it.
+
+    Raises:
+        DestinationExistsError: the destination exists and ``overwrite`` is off.
+        ObjectLimitError: the park has no free slot for some kept object.
+    """
     if destination.exists() and not overwrite:
         raise DestinationExistsError(destination)
-    container = read_park(template.read_bytes())
-    merged, report = merge_selection(read_object_list(container.chunk(ChunkId.OBJECTS)), selection)
-    updated = container.with_chunk(ChunkId.OBJECTS, write_object_list(merged))
+    injection = inject(read_park(source.read_bytes()), request)
+    check_room(injection.report)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(write_park(updated))
-    return report
+    destination.write_bytes(write_park(injection.park))
+    return injection

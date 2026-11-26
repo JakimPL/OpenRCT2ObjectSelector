@@ -85,11 +85,6 @@ class UnknownObjectError(SelectorError):
         super().__init__(messages.UNKNOWN_OBJECT.format(key=key))
 
 
-class UnknownTemplateError(SelectorError):
-    def __init__(self, name: str) -> None:
-        super().__init__(messages.UNKNOWN_TEMPLATE.format(name=name))
-
-
 class InvalidParkNameError(SelectorError):
     def __init__(self) -> None:
         super().__init__(messages.INVALID_PARK_NAME)

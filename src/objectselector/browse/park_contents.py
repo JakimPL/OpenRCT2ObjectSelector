@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Final
 
 from objectselector.browse.view import CatalogView
 from objectselector.formats.park.container import ChunkId, ParkContainer
@@ -7,10 +6,6 @@ from objectselector.formats.park.objects_chunk import ObjectList, read_object_li
 from objectselector.formats.park.usage import ParkUsage, read_park_usage
 from objectselector.objects.reference import JsonReference, ObjectReference
 from objectselector.objects.types import ObjectType
-
-ALWAYS_USED_TYPES: Final = frozenset(
-    {ObjectType.WATER, ObjectType.CLIMATE, ObjectType.PEEP_NAMES, ObjectType.PEEP_ANIMATIONS}
-)
 
 
 @dataclass(frozen=True)
@@ -53,7 +48,7 @@ def read_park_contents(view: CatalogView, container: ParkContainer) -> ParkConte
             slot=slot,
             reference=reference,
             key=view.resolve(reference, object_type),
-            in_use=object_type in ALWAYS_USED_TYPES or usage.uses(object_type, slot),
+            in_use=usage.uses(object_type, slot),
             passive=usage.is_passive(object_type, slot),
         )
         for object_type, slots in object_list.lists.items()

@@ -16,13 +16,14 @@ from objectselector.errors import (
     InvalidParkNameError,
     InvalidThemeDecisionError,
     ObjectLimitError,
+    ParkFormatError,
     SelectionExistsError,
     SelectorError,
     UnknownObjectError,
     UnknownParkError,
     UnknownSelectionError,
-    UnknownTemplateError,
 )
+from objectselector.export.injection import InjectionOptions
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
@@ -64,11 +65,11 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownSelectionError: 404,
     UnknownObjectError: 404,
     UnknownParkError: 404,
-    UnknownTemplateError: 404,
     SelectionExistsError: 409,
     DestinationExistsError: 409,
     ObjectLimitError: 422,
     InvalidParkNameError: 422,
+    ParkFormatError: 422,
     InvalidThemeDecisionError: 422,
 }
 BAD_REQUEST: Final = 400
@@ -135,9 +136,29 @@ def selections_router(service: EditorService) -> APIRouter:
 
     @router.post("/{selection}/export")
     def export(selection: int, body: ExportBody) -> ExportResult:
-        path, report = service.export(selection, name=body.name, template=body.template, overwrite=body.overwrite)
+        options = InjectionOptions(
+            new_rides=body.new_rides,
+            unused_undecided=body.unused_undecided,
+            used_undecided=body.used_undecided,
+            kept_passive=body.kept_passive,
+        )
+        if body.dry_run:
+            exists = service.destination(service.park(body.park), body.name).exists()
+            outcome = service.preview_export(selection, park=body.park, name=body.name, options=options)
+        else:
+            exists = True
+            outcome = service.export(
+                selection, park=body.park, name=body.name, options=options, overwrite=body.overwrite
+            )
+        report = outcome.injection.report
         return ExportResult(
-            path=str(path), added=report.added_total, already_present=report.already_present, skipped=report.skipped
+            path=str(outcome.destination),
+            written=not body.dry_run,
+            exists=exists,
+            outcomes=report.names,
+            already_present=report.already_present,
+            skipped=report.skipped,
+            rides_exact=outcome.injection.rides_exact,
         )
 
     return router
@@ -234,10 +255,6 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     @router.get("/rides")
     def ride_facets() -> RideFacets:
         return presenters.ride_facets(service.view)
-
-    @router.get("/templates")
-    def list_templates() -> list[str]:
-        return [path.name for path in service.templates()]
 
     @router.get("/files/{identifier}/thumbnail")
     def thumbnail(identifier: str) -> Response:

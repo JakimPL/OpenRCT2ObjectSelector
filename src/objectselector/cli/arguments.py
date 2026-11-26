@@ -24,6 +24,9 @@ class Arguments(argparse.Namespace):
     object_list: Path | None
     objects: list[Path]
     overwrite: bool
+    research: bool
+    remove_unused: bool
+    dry_run: bool
     workers: int
     port: int
     expose: bool

@@ -195,5 +195,13 @@ def ride_type_by_number(number: int) -> RideType | None:
     return RIDE_TYPES[number] if 0 <= number < len(RIDE_TYPES) else None
 
 
+def ride_type_number(identifier: str) -> int | None:
+    """The number the game gives a ride type, which research entries and DAT objects store."""
+    numbers = [
+        number for number, ride_type in enumerate(RIDE_TYPES) if ride_type and ride_type.identifier == identifier
+    ]
+    return numbers[0] if numbers else None
+
+
 def ride_type_by_identifier(identifier: str) -> RideType | None:
     return RIDE_TYPES_BY_IDENTIFIER.get(identifier)

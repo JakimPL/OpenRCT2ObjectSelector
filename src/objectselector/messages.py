@@ -38,15 +38,20 @@ UNKNOWN_DESCRIPTOR_KIND: Final = "The park's object list has an unknown entry ty
 OBJECT_LIMIT_EXCEEDED: Final = "Too many objects of some types: {details}."
 OBJECT_LIMIT_DETAIL: Final = "{object_type} has {count} of {limit} allowed"
 DESTINATION_EXISTS: Final = "{path} already exists. Choose another name or allow overwriting."
-EXPORT_HELP: Final = "Write a landscape that loads the chosen objects."
-EXPORT_TEMPLATE_HELP: Final = "The landscape to start from, for example an empty one you saved in OpenRCT2."
-EXPORT_OUTPUT_HELP: Final = "Where to save the new landscape."
+EXPORT_HELP: Final = "Write a copy of a landscape, scenario or saved game that also loads the chosen objects."
+EXPORT_TEMPLATE_HELP: Final = "The park to start from: a landscape, scenario or saved game."
+EXPORT_OUTPUT_HELP: Final = "Where to save the new park."
 EXPORT_LIST_HELP: Final = "A text file with one object file path per line."
 EXPORT_OBJECTS_HELP: Final = "Object files to add."
 EXPORT_OVERWRITE_HELP: Final = "Replace the output file if it already exists."
+EXPORT_RESEARCH_HELP: Final = "Queue new rides and themes for research instead of making them available at once."
+EXPORT_REMOVE_UNUSED_HELP: Final = "Remove objects the park loads but uses nowhere."
+EXPORT_DRY_RUN_HELP: Final = "Show what would change and write nothing."
 EXPORT_REPORT: Final = (
-    "Saved {path}: added {added} objects, {present} were already there, {skipped} can't be saved in parks."
+    "{path}: added {added} objects, removed {removed}; {present} were already there and {skipped} can't be saved."
 )
+EXPORT_PREVIEW: Final = "Nothing was written."
+OBJECTS_WITHOUT_ROOM: Final = "The park has no free slot for {count} kept objects, starting with: {names}."
 INDEX_HELP: Final = "Read every object file and remember what it contains, so the editor opens quickly."
 INDEX_WORKERS_HELP: Final = "How many files to read at the same time."
 INDEX_REPORT: Final = (
@@ -114,7 +119,6 @@ DESCRIPTION_QUEUE: Final = "queue line"
 DESCRIPTION_EDITOR_ONLY: Final = "scenario editor only"
 DESCRIPTION_POLE_SUPPORTS: Final = "pole supports"
 DESCRIPTION_BOX_SUPPORTS: Final = "box supports"
-UNKNOWN_TEMPLATE: Final = "There is no landscape called “{name}” to start from."
 INVALID_PARK_NAME: Final = (
     "A landscape name can't contain slashes, colons or other characters Windows doesn't allow in file names."
 )

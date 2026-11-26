@@ -8,6 +8,7 @@ from objectselector.browse.listings import Listing, ListingGroup
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
 from objectselector.decisions.model import Decision, Origin, State
+from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, Severity
@@ -293,16 +294,28 @@ class Summary(Schema):
 
 
 class ExportBody(Schema):
+    """An export request; ``dry_run`` asks for the account of changes only."""
+
     name: str
-    template: str
+    park: str
     overwrite: bool
+    dry_run: bool
+    new_rides: NewRides
+    unused_undecided: UnusedUndecided
+    used_undecided: UsedUndecided
+    kept_passive: KeptPassive
 
 
 class ExportResult(Schema):
+    """What an export did or would do: object names per outcome, and whether the file was written."""
+
     path: str
-    added: int
+    written: bool
+    exists: bool
+    outcomes: dict[Outcome, list[str]]
     already_present: int
     skipped: int
+    rides_exact: bool
 
 
 class ErrorBody(Schema):

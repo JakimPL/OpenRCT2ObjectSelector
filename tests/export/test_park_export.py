@@ -3,65 +3,88 @@ from pathlib import Path
 import pytest
 
 from objectselector.errors import DestinationExistsError, ObjectLimitError
+from objectselector.export.injection import (
+    Addition,
+    InjectionOptions,
+    KeptPassive,
+    NewRides,
+    Outcome,
+    UnusedUndecided,
+    UsedUndecided,
+    Wanted,
+    Wish,
+)
 from objectselector.export.limits import OBJECT_LIMITS
-from objectselector.export.park_export import export_park, merge_selection
-from objectselector.formats.dat.descriptor import LegacyDescriptor
+from objectselector.export.park_export import InjectionRequest, export_park
+from objectselector.export.park_state import identify_by_reference, read_park_state
 from objectselector.formats.park.container import ChunkId, ParkContainer, read_park, write_park
-from objectselector.formats.park.objects_chunk import ObjectList, read_object_list
-from objectselector.objects.reference import JsonReference, LegacyReference
+from objectselector.formats.park.objects_chunk import read_object_list
+from objectselector.objects.reference import JsonReference, ObjectReference
 from objectselector.objects.types import ObjectType
 
 BENCH = JsonReference(object_type=ObjectType.SMALL_SCENERY, identifier="a.scenery_small.bench", version="1.0.0")
-TREE = LegacyReference(descriptor=LegacyDescriptor(flags=0x01, name="TREE1   ", checksum=3))
-NEW_WATER = LegacyReference(descriptor=LegacyDescriptor(flags=0x09, name="WTRGREEN", checksum=7))
-SCENARIO_TEXT = JsonReference(object_type=ObjectType.SCENARIO_META, identifier="a.scenario_meta.x", version="1.0.0")
+OPTIONS = InjectionOptions(
+    new_rides=NewRides.AVAILABLE,
+    unused_undecided=UnusedUndecided.KEEP,
+    used_undecided=UsedUndecided.LEAVE,
+    kept_passive=KeptPassive.LEAVE,
+)
 
 
-def test_merge_appends_new_objects_after_template_slots(object_list: ObjectList) -> None:
-    merged, report = merge_selection(object_list, [BENCH, TREE, BENCH])
-    assert merged.lists[ObjectType.SMALL_SCENERY] == (BENCH, TREE)
-    assert merged.lists[ObjectType.FOOTPATH_SURFACE] == object_list.lists[ObjectType.FOOTPATH_SURFACE]
-    assert report.added == {ObjectType.SMALL_SCENERY: 2}
-    assert report.already_present == 1
+def keeping(*references: ObjectReference) -> InjectionRequest:
+    additions = tuple(
+        Addition(
+            object_type=reference.object_type,
+            identity=reference.key,
+            name=reference.key,
+            reference=reference,
+            research=None,
+        )
+        for reference in references
+    )
+    wanted = Wanted(wishes={addition.identity: Wish.KEEP for addition in additions}, additions=additions)
+    return InjectionRequest(wanted=wanted, options=OPTIONS, identify=identify_by_reference)
 
 
-def test_merge_replaces_single_object_types(object_list: ObjectList) -> None:
-    merged, _ = merge_selection(object_list, [NEW_WATER])
-    assert merged.lists[ObjectType.WATER] == (NEW_WATER,)
+@pytest.fixture
+def source(tmp_path: Path, container: ParkContainer) -> Path:
+    path = tmp_path / "Empty.park"
+    path.write_bytes(write_park(container))
+    return path
 
 
-def test_merge_counts_objects_the_template_has(object_list: ObjectList) -> None:
-    existing = object_list.lists[ObjectType.RIDE][0]
-    assert existing is not None
-    _, report = merge_selection(object_list, [existing, SCENARIO_TEXT])
-    assert report.already_present == 1
-    assert report.skipped == 1
-    assert report.added_total == 0
+def test_export_writes_a_park_with_the_selection(tmp_path: Path, source: Path, container: ParkContainer) -> None:
+    destination = tmp_path / "out" / "Selection.park"
+    injection = export_park(source=source, destination=destination, request=keeping(BENCH), overwrite=False)
+    written = read_park(destination.read_bytes())
+    assert read_object_list(written.chunk(ChunkId.OBJECTS)).references(ObjectType.SMALL_SCENERY) == (BENCH,)
+    assert written.chunk(ChunkId.TILES) == container.chunk(ChunkId.TILES)
+    assert injection.report.of(Outcome.ADDED) == [BENCH.key]
+    assert injection.rides_exact
 
 
-def test_merge_rejects_too_many_objects(object_list: ObjectList) -> None:
+def test_export_keeps_existing_files_unless_asked(source: Path) -> None:
+    with pytest.raises(DestinationExistsError):
+        export_park(source=source, destination=source, request=keeping(BENCH), overwrite=False)
+    export_park(source=source, destination=source, request=keeping(BENCH), overwrite=True)
+
+
+def test_export_stops_when_kept_objects_find_no_room(tmp_path: Path, source: Path) -> None:
     banners = [
         JsonReference(object_type=ObjectType.BANNER, identifier=f"a.footpath_banner.b{index}", version="1.0.0")
         for index in range(OBJECT_LIMITS[ObjectType.BANNER] + 1)
     ]
+    destination = tmp_path / "Full.park"
     with pytest.raises(ObjectLimitError):
-        merge_selection(object_list, banners)
+        export_park(source=source, destination=destination, request=keeping(*banners), overwrite=False)
+    assert not destination.exists()
 
 
-def test_export_writes_a_park_with_the_selection(tmp_path: Path, container: ParkContainer) -> None:
-    template = tmp_path / "Empty.park"
-    template.write_bytes(write_park(container))
-    destination = tmp_path / "out" / "Selection.park"
-    report = export_park(template=template, destination=destination, selection=[BENCH], overwrite=False)
-    written = read_park(destination.read_bytes())
-    assert read_object_list(written.chunk(ChunkId.OBJECTS)).references(ObjectType.SMALL_SCENERY) == (BENCH,)
-    assert written.chunk(ChunkId.TILES) == container.chunk(ChunkId.TILES)
-    assert report.added_total == 1
-
-
-def test_export_keeps_existing_files_unless_asked(tmp_path: Path, container: ParkContainer) -> None:
-    template = tmp_path / "Empty.park"
-    template.write_bytes(write_park(container))
-    with pytest.raises(DestinationExistsError):
-        export_park(template=template, destination=template, selection=[BENCH], overwrite=False)
-    export_park(template=template, destination=template, selection=[BENCH], overwrite=True)
+def test_park_state_names_objects_and_marks_what_every_park_needs(container: ParkContainer) -> None:
+    read = read_park_state(container, identify_by_reference)
+    by_type = {item.object_type: item for item in read.state.slots}
+    assert by_type[ObjectType.WATER].in_use
+    assert not by_type[ObjectType.RIDE].in_use
+    assert by_type[ObjectType.RIDE].name == "#RCT1TOI"
+    assert by_type[ObjectType.FOOTPATH_SURFACE].identity == "json:rct1.footpath_surface.tarmac"
+    assert read.state.research is None and read.state.restricted == ()

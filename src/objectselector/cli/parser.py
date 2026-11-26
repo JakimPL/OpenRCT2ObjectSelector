@@ -55,4 +55,7 @@ def add_export_parser(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--output", type=Path, required=True, help=messages.EXPORT_OUTPUT_HELP)
     parser.add_argument("--list", dest="object_list", type=Path, default=None, help=messages.EXPORT_LIST_HELP)
     parser.add_argument("--overwrite", action="store_true", help=messages.EXPORT_OVERWRITE_HELP)
+    parser.add_argument("--research", action="store_true", help=messages.EXPORT_RESEARCH_HELP)
+    parser.add_argument("--remove-unused", action="store_true", help=messages.EXPORT_REMOVE_UNUSED_HELP)
+    parser.add_argument("--dry-run", action="store_true", help=messages.EXPORT_DRY_RUN_HELP)
     parser.add_argument("objects", type=Path, nargs="*", help=messages.EXPORT_OBJECTS_HELP)

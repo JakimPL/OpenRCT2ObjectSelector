@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Final
 
 from objectselector.formats.park.banners import read_banner_objects
 from objectselector.formats.park.container import ChunkId, ParkContainer
@@ -8,6 +9,9 @@ from objectselector.formats.park.rides import RideUsage, read_ride_usage
 from objectselector.formats.park.tiles import TileUsage, read_tile_usage
 from objectselector.objects.types import ObjectType
 
+ALWAYS_USED_TYPES: Final = frozenset(
+    {ObjectType.WATER, ObjectType.CLIMATE, ObjectType.PEEP_NAMES, ObjectType.PEEP_ANIMATIONS}
+)
 NO_TILES = TileUsage(slots={}, banners=frozenset())
 NO_RIDES = RideUsage(rides=frozenset(), stations=frozenset(), music=frozenset())
 
@@ -26,7 +30,8 @@ class ParkUsage:
     rides_exact: bool
 
     def uses(self, object_type: ObjectType, slot: int) -> bool:
-        return slot in self.in_use.get(object_type, frozenset())
+        """Whether the park depends on a slot; water, climate, guest names and animations always count."""
+        return object_type in ALWAYS_USED_TYPES or slot in self.in_use.get(object_type, frozenset())
 
     def is_passive(self, object_type: ObjectType, slot: int) -> bool:
         return (object_type, slot) in self.passive

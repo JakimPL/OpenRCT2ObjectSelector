@@ -5,17 +5,28 @@ from typing import Final
 
 from objectselector.browse.combining import Combination, Operation, combine
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
-from objectselector.browse.selection import selected_references
+from objectselector.browse.injecting import catalog_identity, wanted
 from objectselector.browse.states import SelectionState, compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.decisions.model import Decision, Selection
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import InvalidParkNameError, UnknownObjectError, UnknownParkError, UnknownTemplateError
-from objectselector.export.park_export import ExportReport, export_park
+from objectselector.errors import InvalidParkNameError, UnknownObjectError, UnknownParkError
+from objectselector.export.injection import InjectionOptions
+from objectselector.export.park_export import Injection, InjectionRequest, export_park, inject
+from objectselector.formats.park.container import read_park
 from objectselector.paths import OpenRCT2Layout
 
 FORBIDDEN_NAME_CHARACTERS: Final = frozenset(r'<>:"/\|?*')
 PARK_PATTERN: Final = "*.park"
+PARK_SUFFIX: Final = ".park"
+
+
+@dataclass(frozen=True)
+class ExportOutcome:
+    """Where an export goes and what it does to the park."""
+
+    destination: Path
+    injection: Injection
 
 
 @dataclass(frozen=True)
@@ -98,12 +109,20 @@ class EditorService:
             for path in sorted(directory.glob(PARK_PATTERN))
         ]
 
+    def park(self, identifier: str) -> ParkFile:
+        """Finds one of the listed parks by its ``folder/file`` name.
+
+        Raises:
+            UnknownParkError: no listed park has that name.
+        """
+        found = next((item for item in self.parks() if item.identifier == identifier), None)
+        if found is None:
+            raise UnknownParkError(identifier)
+        return found
+
     def import_selection(self, *, name: str, park: str, options: ImportOptions) -> tuple[Selection, ImportReport]:
         """Creates a new selection from the objects of a landscape, scenario or saved game."""
-        found = next((item for item in self.parks() if item.identifier == park), None)
-        if found is None:
-            raise UnknownParkError(park)
-        imported = import_park(self.view, found.path.read_bytes(), options)
+        imported = import_park(self.view, self.park(park).path.read_bytes(), options)
         created = self.decisions.create_with(name, imported.themes, imported.objects)
         return created, imported.report
 
@@ -120,22 +139,36 @@ class EditorService:
     def duplicate(self, selection: int, name: str) -> Selection:
         return self.decisions.copy(selection, name)
 
-    def templates(self) -> list[Path]:
-        directory = self.openrct2.landscape_directory
-        return sorted(directory.glob("*.park")) if directory.is_dir() else []
+    def destination(self, park: ParkFile, name: str) -> Path:
+        """Where a park exported from ``park`` goes: beside it, so a saved game stays a saved game.
 
-    def export(self, selection: int, *, name: str, template: str, overwrite: bool) -> tuple[Path, ExportReport]:
+        Raises:
+            InvalidParkNameError: the name is empty, hidden or holds characters Windows forbids in file names.
+        """
         cleaned = name.strip()
         if not cleaned or cleaned.startswith(".") or FORBIDDEN_NAME_CHARACTERS & set(cleaned):
             raise InvalidParkNameError()
-        if template not in {path.name for path in self.templates()}:
-            raise UnknownTemplateError(template)
-        destination = self.openrct2.landscape_path(Path(cleaned))
-        references = selected_references(self.view, self.state(selection))
-        report = export_park(
-            template=self.openrct2.landscape_directory / template,
-            destination=destination,
-            selection=references,
-            overwrite=overwrite,
+        return park.path.with_name(cleaned + PARK_SUFFIX)
+
+    def request(self, selection: int, options: InjectionOptions) -> InjectionRequest:
+        return InjectionRequest(
+            wanted=wanted(self.view, self.state(selection)), options=options, identify=catalog_identity(self.view)
         )
-        return destination, report
+
+    def preview_export(self, selection: int, *, park: str, name: str, options: InjectionOptions) -> ExportOutcome:
+        """Works out what an export would do, without writing anything."""
+        source = self.park(park)
+        destination = self.destination(source, name)
+        container = read_park(source.path.read_bytes())
+        injection = inject(container, self.request(selection, options))
+        return ExportOutcome(destination=destination, injection=injection)
+
+    def export(
+        self, selection: int, *, park: str, name: str, options: InjectionOptions, overwrite: bool
+    ) -> ExportOutcome:
+        """Writes a copy of a landscape, scenario or saved game with the selection worked into it."""
+        source = self.park(park)
+        destination = self.destination(source, name)
+        request = self.request(selection, options)
+        injection = export_park(source=source.path, destination=destination, request=request, overwrite=overwrite)
+        return ExportOutcome(destination=destination, injection=injection)
