@@ -36,15 +36,21 @@ just web
 3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
    the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
    arrow keys move. Every change is saved at once; the status bar shows when everything is saved. **Options**
-   turns the Undo notice after each choice on or off; `Z` undoes your last choice either way. In a theme's panel,
-   right-click an object to decide it or to show its details in **Objects**.
+   turns the Undo notice after each choice on or off; `Z` undoes your last choice either way. Right-click any card
+   or panel for the same choices in a menu; in a theme's panel, the menu also shows an object's details in
+   **Objects**. Each tab keeps its place, so switching between **Themes**, **Objects** and **Rides** and back brings
+   you to the same spot.
 
 4. Click **Export** and pick the park to start from: a landscape, a scenario or a saved game. The new park is
    saved beside it under the name you give, and the one you started from stays as it is. Each selection remembers
    its export setup, so the dialog opens the way you left it.
 
 An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
-never changes objects you decided one by one.
+never changes objects you decided one by one. In a theme's panel, a green number on an object counts the other kept
+themes that hold it too.
+
+The status bar warns in red when you keep more objects of one kind than a park can hold, and names each kind over
+its limit.
 
 **Objects** lists scenery, paths, land and water, and park buildings. **Rides**, the red tab, lists rides and,
 apart from them, shops and stalls. Rides can be narrowed by category and ride type, and grouped by ride type; stalls by what they sell.
@@ -56,6 +62,17 @@ line or railings. Themes only ever include scenery, so rides, paths and land are
 * import a landscape, scenario or saved game, turning its scenery groups into kept themes. You can take
   everything the park loads or only what its map and rides use;
 * combine two selections (union, intersection, difference or symmetric difference) into a new one.
+
+### Removing objects from your library
+
+Objects you added yourself can leave your library: right-click one and choose **Remove from the library**, then
+confirm in the red dialog. A card that stands for a color set removes every color in it. A theme offers two
+choices: remove only the theme, or the theme with all its custom objects. Objects that come with OpenRCT2 always
+stay.
+
+The files move to the `object_quarantine` folder beside your `object` folder, so OpenRCT2 stops loading them, and
+you can move them back by hand. The selector records every removal. Opening a park that includes a removed object
+may bring it back into your object folder.
 
 ### What an export does to a park
 
