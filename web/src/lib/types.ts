@@ -204,9 +204,14 @@ export interface HeartbeatMessage {
 
 export type LiveMessage = ChangeMessage | HeartbeatMessage;
 
+/** An object in the theme under review, with how many other kept themes contain it. */
+export interface ThemeMember extends ObjectCard {
+  other_kept_themes: number;
+}
+
 export interface ThemeDetail {
   theme: ThemeCard;
-  members: ObjectCard[];
+  members: ThemeMember[];
 }
 
 export interface TypeCount {

@@ -57,6 +57,7 @@ class TestEditorScenario:
         assert client.put(f"/api/selections/1/themes/{path_key(THEME)}/decision", json=later).status_code == 422
         detail = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()
         states = {member["key"]: (member["state"], member["origin"]) for member in detail["members"]}
+        assert [member["other_kept_themes"] for member in detail["members"]] == [0, 0]
         assert states == {TREE: ("keep", "theme"), FENCE: ("reject", "own")}
 
     def test_objects_list_and_detail(self, client: TestClient) -> None:

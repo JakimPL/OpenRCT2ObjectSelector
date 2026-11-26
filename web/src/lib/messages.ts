@@ -160,6 +160,8 @@ export const text = {
   themeMembers: "Objects in this theme",
   themeMembersHint: "Click an object to cycle: follow its themes, keep, reject, decide later. Right-click it for a menu.",
   showDetails: "Show details",
+  keptElsewhere: (count: number) => `Kept in ${plural(count, "other theme", "other themes")}`,
+  keptElsewhereLegend: "Kept in other themes",
   sharedMembers: (count: number) => `${fmt(count)} also in other themes`,
   withProblems: (count: number) => `${fmt(count)} with problems`,
   partlyKept: (kept: number, total: number) => `${fmt(kept)} of ${fmt(total)} kept`,

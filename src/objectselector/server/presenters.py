@@ -5,7 +5,7 @@ from typing import Final
 from objectselector.browse.listings import LISTING_RULES, RULES_BY_LISTING, listing_of
 from objectselector.browse.queries import ride_type_name
 from objectselector.browse.rides import count_rides
-from objectselector.browse.selection import kept_counts
+from objectselector.browse.selection import kept_counts, kept_in_other_themes
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
 from objectselector.decisions.model import State
@@ -30,6 +30,7 @@ from objectselector.server.schemas import (
     ThemeCard,
     ThemeDetail,
     ThemeLink,
+    ThemeMember,
     TypeCount,
     ViewItem,
 )
@@ -188,7 +189,13 @@ def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
 def theme_detail(view: CatalogView, state: SelectionState, key: str) -> ThemeDetail:
     return ThemeDetail(
         theme=theme_card(view, state, key),
-        members=[object_card(view, state, member, by_set=False) for member in view.themes[key].members],
+        members=[
+            ThemeMember(
+                **object_card(view, state, member, by_set=False).model_dump(),
+                other_kept_themes=kept_in_other_themes(view.objects[member], state, key),
+            )
+            for member in view.themes[key].members
+        ],
     )
 
 

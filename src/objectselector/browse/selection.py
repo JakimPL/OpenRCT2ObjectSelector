@@ -1,7 +1,7 @@
 from collections import Counter
 
 from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView
+from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.decisions.model import Decision, State
 from objectselector.objects.reference import ObjectReference
 from objectselector.objects.types import ObjectType
@@ -28,3 +28,8 @@ def selected_references(view: CatalogView, state: SelectionState) -> list[Object
 
 def kept_counts(view: CatalogView, state: SelectionState) -> Counter[ObjectType]:
     return Counter(reference.object_type for reference in selected_references(view, state))
+
+
+def kept_in_other_themes(entry: ObjectEntry, state: SelectionState, theme: str) -> int:
+    """How many kept themes contain this object besides ``theme``, the one under review."""
+    return sum(1 for other in entry.themes if other != theme and state.themes.get(other) == Decision.KEEP)

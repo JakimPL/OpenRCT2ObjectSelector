@@ -2,7 +2,7 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import type { Decision, ThemeDecision, ObjectCard, ThemeDetail } from "../../lib/types";
+  import type { Decision, ThemeDecision, ThemeDetail, ThemeMember } from "../../lib/types";
   import ContextMenu, { type MenuEntry } from "../ContextMenu.svelte";
   import GroupBox from "../GroupBox.svelte";
   import Sprite from "../Sprite.svelte";
@@ -15,7 +15,7 @@
   }
 
   interface MemberMenu {
-    member: ObjectCard;
+    member: ThemeMember;
     trigger: HTMLElement;
     x: number;
     y: number;
@@ -54,7 +54,7 @@
     app.changed();
   }
 
-  async function decideMember(member: ObjectCard, next: Decision | null): Promise<void> {
+  async function decideMember(member: ThemeMember, next: Decision | null): Promise<void> {
     await app.save(async () => {
       const result = await api.decideObject(selection, member.key, next, false);
       if (detail !== null) {
@@ -68,7 +68,7 @@
     app.changed();
   }
 
-  function openMenu(event: MouseEvent, member: ObjectCard): void {
+  function openMenu(event: MouseEvent, member: ThemeMember): void {
     event.preventDefault();
     menu = { member, trigger: event.currentTarget as HTMLElement, x: event.clientX, y: event.clientY };
   }
@@ -80,7 +80,7 @@
   }
 
   /** The member's four decisions, then a way to open it in the object view when that view lists its kind. */
-  function menuEntries(member: ObjectCard): MenuEntry[] {
+  function menuEntries(member: ThemeMember): MenuEntry[] {
     const decisions: MenuEntry[] = MEMBER_CHOICES.map((choice) => ({
       label: choice.label,
       checked: member.own === choice.value,
@@ -114,6 +114,9 @@
             <button type="button" class="member bed {ringClass(member)}" title={member.name} aria-label={member.name} aria-haspopup="menu" onclick={() => decideMember(member, cycle(member.own))} oncontextmenu={(event) => openMenu(event, member)}>
               <Sprite source={member.thumbnail} width={78} height={74} maximumScale={2} />
               {#if member.own !== null}<span class="own" aria-hidden="true"></span>{/if}
+              {#if member.other_kept_themes > 0}
+                <span class="elsewhere" title={text.keptElsewhere(member.other_kept_themes)}>{member.other_kept_themes}</span>
+              {/if}
             </button>
           {/each}
         </div>
@@ -122,6 +125,7 @@
           <span><i class="swatch ring-own-keep"></i>{text.kept}</span>
           <span><i class="swatch ring-own-reject"></i>{text.rejected}</span>
           <span><i class="dot"></i>{text.ownChoice}</span>
+          <span><i class="elsewhere sample">1</i>{text.keptElsewhereLegend}</span>
         </div>
         <span class="faint">{text.themeMembersHint}</span>
       </GroupBox>
@@ -178,6 +182,24 @@
     height: calc(4 * var(--pixel));
     background: var(--attention);
     box-shadow: 0 0 0 var(--pixel) var(--ink);
+  }
+
+  .elsewhere {
+    min-width: calc(7 * var(--pixel));
+    padding: 0 calc(1 * var(--pixel));
+    color: var(--keep-ink);
+    background: var(--keep);
+    box-shadow: 0 0 0 var(--pixel) var(--ink);
+    font-family: var(--font-detail);
+    font-style: normal;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .member .elsewhere {
+    position: absolute;
+    top: calc(3 * var(--pixel));
+    left: calc(3 * var(--pixel));
   }
 
   .own {

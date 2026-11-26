@@ -238,9 +238,15 @@ class ThemeDecisionResult(Schema):
     previous: Decision | None
 
 
+class ThemeMember(ObjectCard):
+    """An object in the theme under review; ``other_kept_themes`` counts the other kept themes that contain it."""
+
+    other_kept_themes: int
+
+
 class ThemeDetail(Schema):
     theme: ThemeCard
-    members: list[ObjectCard]
+    members: list[ThemeMember]
 
 
 class TypeCount(Schema):
