@@ -85,7 +85,7 @@ def decompress(compression: int, payload: bytes, uncompressed_size: int) -> byte
             raise ParkFormatError(messages.UNSUPPORTED_PARK_COMPRESSION.format(compression=compression))
 
 
-def read_park(data: bytes) -> ParkContainer:
+def open_park(data: bytes, *, verify: bool) -> ParkContainer:
     if len(data) < HEADER_LAYOUT.size:
         raise ParkFormatError(messages.NOT_A_PARK)
     magic, target, minimum, count, uncompressed_size, compression, compressed_size, checksum, _ = (
@@ -96,10 +96,20 @@ def read_park(data: bytes) -> ParkContainer:
     table_end = HEADER_LAYOUT.size + count * CHUNK_LAYOUT.size
     entries = [CHUNK_LAYOUT.unpack_from(data, HEADER_LAYOUT.size + index * CHUNK_LAYOUT.size) for index in range(count)]
     body = decompress(compression, data[table_end : table_end + compressed_size], uncompressed_size)
-    if fnv1a_words(body) != checksum:
+    if verify and fnv1a_words(body) != checksum:
         raise ParkFormatError(messages.PARK_CHECKSUM_MISMATCH)
     chunks = tuple(Chunk(identifier, body[offset : offset + length]) for identifier, offset, length in entries)
     return ParkContainer(target_version=target, minimum_version=minimum, chunks=chunks)
+
+
+def read_park(data: bytes) -> ParkContainer:
+    """Reads a park and checks its checksum, as OpenRCT2 does on loading."""
+    return open_park(data, verify=True)
+
+
+def peek_park(data: bytes) -> ParkContainer:
+    """Reads a park for looking only, leaving the checksum unchecked; large saves take seconds to verify."""
+    return open_park(data, verify=False)
 
 
 def write_park(container: ParkContainer) -> bytes:

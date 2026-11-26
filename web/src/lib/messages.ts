@@ -1,4 +1,4 @@
-import type { IssueCode, Listing, ListingGroup, ObjectType, RideCategory, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
+import type { IssueCode, Listing, ListingGroup, ObjectType, Outcome, RideCategory, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
   ride: "Rides and stalls",
@@ -60,6 +60,18 @@ export const categoryNames: Record<RideCategory, string> = {
   shop: "Shops and stalls",
 };
 
+export const outcomeNames: Record<Outcome, [string, string]> = {
+  added: ["Added", "kept objects the park did not load"],
+  replaced: ["Replaced", "the park's only object of its kind, swapped for the one you keep"],
+  removed: ["Removed", "objects the park loaded but used nowhere"],
+  made_passive: ["Made passive", "they stay on the map, and the player can no longer build them"],
+  made_buildable: ["Made buildable", "passive objects you keep"],
+  conflict: ["Rejected but still buildable", "in use, and this kind of object cannot be made passive"],
+  protected: ["Left in place", "the park cannot do without them"],
+  not_replaced: ["Not swapped in", "you keep several, and a park holds only one of this kind"],
+  over_limit: ["No room", "the park has no free slot for them"],
+};
+
 export const issueLabels: Record<IssueCode, string> = {
   unreadable: "Damaged",
   unsupported: "Ignored by the game",
@@ -116,7 +128,7 @@ export const text = {
   newSelectionPrompt: "Name the new selection",
   rename: "Rename",
   renamePrompt: "New name for this selection",
-  exportLandscape: "Export landscape",
+  exportLandscape: "Export",
   progressThemes: (decided: number, total: number) => `${fmt(decided)} of ${fmt(total)} themes decided`,
   progressSets: (decided: number, total: number) => `${fmt(decided)} of ${fmt(total)} sets decided`,
   search: "Search",
@@ -297,19 +309,47 @@ export const text = {
   combinedName: (first: string, operation: string, second: string) => `${first} ${operation} ${second}`,
   operationSymbols: { union: "∪", intersection: "∩", difference: "−", symmetric_difference: "△" },
   created: (name: string) => `Created “${name}”.`,
-  exportTitle: "Export a landscape",
-  landscapeName: "Landscape name",
+  exportTitle: "Export into a park",
+  landscapeName: "Name of the new park",
   startFrom: "Start from",
   objectType: "Object type",
   keptColumn: "Kept",
   roomColumn: "Room in the park",
   overLimit: (type: string, limit: number, over: number) =>
     `A park can hold ${fmt(limit)} ${type.toLowerCase()}. Reject ${fmt(over)} of them, then export again.`,
-  replaceExisting: "Replace a landscape with the same name",
+  replaceExisting: "A park with this name exists there. Replace it.",
+  exportHint: "The new park is saved beside the one you start from, which stays as it is.",
+  parkFolders: { landscape: "Landscapes", scenario: "Scenarios", save: "Saved games" } as Record<string, string>,
+  newRidesTitle: "New rides and themes",
+  newRidesOptions: {
+    available: ["Available right away", "The player can build them from the start."],
+    research: ["Must be researched", "They join the park's research queue."],
+  },
+  unusedTitle: "Undecided objects the park does not use",
+  unusedOptions: {
+    keep: ["Keep them", "The park keeps loading them."],
+    remove: ["Remove them", "Only what you keep, and what the park uses, stays."],
+  },
+  usedTitle: "Undecided objects the park uses",
+  usedOptions: {
+    leave: ["Leave as they are", "They stay buildable."],
+    passive: ["Make passive", "Scenery stays on the map but leaves the building menus."],
+  },
+  keptPassiveTitle: "Kept objects that are passive in the park",
+  keptPassiveOptions: {
+    leave: ["Leave passive", "They stay on the map only."],
+    buildable: ["Make buildable", "The player can build them again."],
+  },
+  exportDone: "Done",
+  exportedTo: (path: string) => `Saved ${path}.`,
+  exportWillWrite: (path: string) => `Will save ${path}.`,
+  nothingChanges: "The park already matches your selection.",
+  andMore: (count: number) => ` and ${fmt(count)} more`,
+  exportUntouched: (present: number, skipped: number) =>
+    `${fmt(present)} kept objects are already in the park; ${fmt(skipped)} are of kinds a park file does not hold.`,
   cancel: "Cancel",
   exporting: "Exporting…",
-  exported: (path: string, added: number) => `Saved ${path} with ${fmt(added)} new objects.`,
-  noTemplates: "No landscapes found. Save an empty landscape in OpenRCT2 first.",
+  noTemplates: "No parks found. Save a landscape in OpenRCT2 first.",
   defaultParkName: "My park",
   errorPrefix: "Something went wrong:",
 };

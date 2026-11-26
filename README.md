@@ -37,8 +37,8 @@ just web
    the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
    arrow keys move. Every change is saved at once; the header shows when everything is saved.
 
-4. Click **Export landscape**. The new landscape appears in OpenRCT2's landscape list. Undecided objects are left
-   out.
+4. Click **Export** and pick the park to start from: a landscape, a scenario or a saved game. The new park is
+   saved beside it under the name you give, and the one you started from stays as it is.
 
 An object with no choice of its own follows its themes: it is kept if any of its themes is kept. Deciding a theme
 never changes objects you decided one by one.
@@ -50,11 +50,24 @@ line or railings. Themes only ever include scenery, so rides, paths and land are
 
 **Selections** holds several named sets of decisions. There you can also:
 
-* import a landscape or save you made in OpenRCT2, turning its scenery groups into kept themes;
+* import a landscape, scenario or saved game, turning its scenery groups into kept themes. You can take
+  everything the park loads or only what its map and rides use;
 * combine two selections (union, intersection, difference or symmetric difference) into a new one.
 
-To export, the selector starts from a landscape you saved in OpenRCT2, by default `Empty.park` in your landscape
-folder.
+### What an export does to a park
+
+An export adds the objects you keep and never disturbs what the park uses: the map, the rides and every object
+they rely on stay exactly as they were. The dialog shows the full list of changes before anything is written.
+
+* Kept objects the park lacks are added. New rides and themes are available at once or join the research queue,
+  as you choose.
+* Rejected objects the park loads but uses nowhere are removed.
+* Rejected scenery that is on the map becomes passive: it stays where it is, and the player can no longer build
+  it. Rides, paths, land and entrances in use have no passive state, so they stay buildable and the dialog lists
+  them.
+* Objects you have not decided stay as they are, unless you choose to remove the unused ones or to make the used
+  ones passive.
+* Water, climate and guest objects always stay, as does the last object of a kind every park needs.
 
 `just serve --expose` also lets other devices on your network open the editor, at the address it prints. The editor
 has no password, so use this only on a network you trust.

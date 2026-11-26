@@ -1,6 +1,7 @@
 import type {
   CombineResult,
   Decision,
+  ExportRequest,
   ExportResult,
   ImportResult,
   ImportOptions,
@@ -93,11 +94,7 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ decision }),
     }),
-  templates: () => request<string[]>("/api/templates"),
   rideFacets: () => request<RideFacets>("/api/rides"),
-  exportPark: (selection: number, name: string, template: string, overwrite: boolean) =>
-    request<ExportResult>(`${base(selection)}/export`, {
-      method: "POST",
-      body: JSON.stringify({ name, template, overwrite }),
-    }),
+  exportPark: (selection: number, body: ExportRequest) =>
+    request<ExportResult>(`${base(selection)}/export`, { method: "POST", body: JSON.stringify(body) }),
 };

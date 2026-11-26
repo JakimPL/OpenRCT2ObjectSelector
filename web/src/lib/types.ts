@@ -205,11 +205,43 @@ export interface Summary {
   decided_sets: number;
 }
 
+export type NewRides = "available" | "research";
+export type UnusedUndecided = "keep" | "remove";
+export type UsedUndecided = "leave" | "passive";
+export type KeptPassive = "leave" | "buildable";
+export type Outcome =
+  | "added"
+  | "replaced"
+  | "removed"
+  | "made_passive"
+  | "made_buildable"
+  | "conflict"
+  | "protected"
+  | "not_replaced"
+  | "over_limit";
+
+export interface ExportOptions {
+  new_rides: NewRides;
+  unused_undecided: UnusedUndecided;
+  used_undecided: UsedUndecided;
+  kept_passive: KeptPassive;
+}
+
+export interface ExportRequest extends ExportOptions {
+  name: string;
+  park: string;
+  overwrite: boolean;
+  dry_run: boolean;
+}
+
 export interface ExportResult {
   path: string;
-  added: number;
+  written: boolean;
+  exists: boolean;
+  outcomes: Partial<Record<Outcome, string[]>>;
   already_present: number;
   skipped: number;
+  rides_exact: boolean;
 }
 
 export type MissingMembers = "reject" | "theme" | "undecided";

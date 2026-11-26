@@ -13,7 +13,7 @@ from objectselector.decisions.store import DecisionStore
 from objectselector.errors import InvalidParkNameError, UnknownObjectError, UnknownParkError
 from objectselector.export.injection import InjectionOptions
 from objectselector.export.park_export import Injection, InjectionRequest, export_park, inject
-from objectselector.formats.park.container import read_park
+from objectselector.formats.park.container import ParkContainer, peek_park
 from objectselector.paths import OpenRCT2Layout
 
 FORBIDDEN_NAME_CHARACTERS: Final = frozenset(r'<>:"/\|?*')
@@ -53,6 +53,7 @@ class EditorService:
         self.openrct2 = openrct2
         self.cached: dict[int, SelectionState] = {}
         self.lock = threading.RLock()
+        self.preview_park: tuple[tuple[str, int, float], ParkContainer] | None = None
 
     def state(self, selection: int) -> SelectionState:
         """The resolved state of a selection; requests arriving together wait and share one computation."""
@@ -155,12 +156,20 @@ class EditorService:
             wanted=wanted(self.view, self.state(selection)), options=options, identify=catalog_identity(self.view)
         )
 
+    def peeked(self, path: Path) -> ParkContainer:
+        """Opens a park for previews, remembering the last one so changing options does not read it again."""
+        status = path.stat()
+        stamp = (str(path), status.st_size, status.st_mtime)
+        with self.lock:
+            if self.preview_park is None or self.preview_park[0] != stamp:
+                self.preview_park = (stamp, peek_park(path.read_bytes()))
+            return self.preview_park[1]
+
     def preview_export(self, selection: int, *, park: str, name: str, options: InjectionOptions) -> ExportOutcome:
         """Works out what an export would do, without writing anything."""
         source = self.park(park)
         destination = self.destination(source, name)
-        container = read_park(source.path.read_bytes())
-        injection = inject(container, self.request(selection, options))
+        injection = inject(self.peeked(source.path), self.request(selection, options))
         return ExportOutcome(destination=destination, injection=injection)
 
     def export(

@@ -9,6 +9,7 @@ from objectselector.formats.park.container import (
     ChunkId,
     Compression,
     ParkContainer,
+    peek_park,
     read_park,
     write_park,
 )
@@ -58,3 +59,11 @@ def test_unknown_compression_raises() -> None:
     header = HEADER_LAYOUT.pack(PARK_MAGIC, 63, 57, 0, 0, Compression.GZIP, 0, bytes(8), bytes(20))
     with pytest.raises(ParkFormatError):
         read_park(header + struct.pack("<I", 0))
+
+
+def test_peeking_reads_a_park_without_checking_its_checksum(container: ParkContainer) -> None:
+    data = bytearray(write_park(container))
+    data[40:48] = bytes(8)
+    assert peek_park(bytes(data)) == container
+    with pytest.raises(ParkFormatError):
+        read_park(bytes(data))
