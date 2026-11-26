@@ -35,7 +35,8 @@ just web
 
 3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
    the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
-   arrow keys move. Every change is saved at once; the header shows when everything is saved.
+   arrow keys move. Every change is saved at once; the status bar shows when everything is saved. **Options**
+   turns the Undo notice after each choice on or off; `Z` undoes your last choice either way.
 
 4. Click **Export** and pick the park to start from: a landscape, a scenario or a saved game. The new park is
    saved beside it under the name you give, and the one you started from stays as it is.
@@ -69,8 +70,19 @@ they rely on stay exactly as they were. The dialog shows the full list of change
   ones passive.
 * Water, climate and guest objects always stay, as does the last object of a kind every park needs.
 
+### Working together
+
 `just serve --expose` also lets other devices on your network open the editor, at the address it prints. The editor
 has no password, so use this only on a network you trust.
+
+Everyone opens the address of that one running editor, and can work on the same selection at the same time:
+
+* A change anyone saves shows up on every open page within a second. The status bar says when it came from someone
+  else.
+* Undo puts back only your own choices. A choice someone else changed after you keeps their version, and the status
+  bar says how many were left as they are.
+* If the connection drops, the status bar says so, and the page reconnects and catches up on its own.
+* Options are saved per browser, so each person picks their own.
 
 `uv run objectselector paths` shows which folders the selector uses. Your selections are stored apart from the
 catalog, so indexing again never loses them.
