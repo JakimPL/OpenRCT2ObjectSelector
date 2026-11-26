@@ -12,7 +12,9 @@
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
   import Window from "../Window.svelte";
+  import ContextMenu from "../ContextMenu.svelte";
   import { flashOf, themeMessage, type Flash } from "../objects/decisions";
+  import { menuAt, themeDecisionEntries, themeRemovalEntries, type OpenMenu } from "../objects/menus";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
 
@@ -38,6 +40,7 @@
   let search = $state(initialQuery.text);
   let openKey = $state<string | null>(recall("open-theme", { key: null as string | null }).key);
   let flashes = $state<Record<string, Flash>>({});
+  let menu = $state<OpenMenu | null>(null);
   const themes = new PagedList<ThemeCard>((offset, limit) => api.themes(selection, query, offset, limit));
   let lastSignature = "";
   let loadedRevision = -1;
@@ -71,7 +74,9 @@
   });
 
   $effect(() => {
-    if (openKey === null && themes.items[0]) openKey = themes.items[0].key;
+    if (openKey !== null) return;
+    const first = themes.items.find((item) => !app.removed.has(item.key));
+    if (first) openKey = first.key;
   });
 
   function flash(key: string, kind: Flash): void {
@@ -96,6 +101,21 @@
     if (!saved) themes.patch(theme.key, theme);
     app.changed();
   }
+
+  function openMenu(event: MouseEvent, theme: ThemeCard): void {
+    const decisions = themeDecisionEntries(theme, (decision) => void decide(theme, decision));
+    menu = menuAt(event, theme.name, [...decisions, ...themeRemovalEntries(theme)]);
+  }
+
+  function closeMenu(): void {
+    const trigger = menu?.trigger;
+    menu = null;
+    trigger?.focus();
+  }
+
+  $effect(() => {
+    if (openKey !== null && app.removed.has(openKey)) openKey = null;
+  });
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
@@ -165,7 +185,7 @@
         <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each themes.items as theme (theme.key)}
-              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
+              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} />
             {/each}
           </div>
           {#if !themes.loading && themes.items.length === 0}
@@ -187,6 +207,9 @@
     </Window>
   {/if}
 </div>
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={closeMenu} />
+{/if}
 
 <style>
   .layout {

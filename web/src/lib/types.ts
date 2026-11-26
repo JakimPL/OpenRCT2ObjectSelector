@@ -72,6 +72,8 @@ export interface ObjectCard {
   themes: number;
   caption: string | null;
   ride_type: string | null;
+  /** Whether what the card shows holds an object the user added, so it can leave the library. */
+  removable: boolean;
 }
 
 export interface FileItem {
@@ -147,6 +149,7 @@ export interface ObjectDetail {
   same_look: PartMatch[];
   issues: Issue[];
   themes: ThemeLink[];
+  removable: boolean;
 }
 
 export interface ThemeCard {
@@ -162,6 +165,10 @@ export interface ThemeCard {
   own_choices: number;
   shared_members: number;
   members_with_issues: number;
+  /** Whether the theme itself is an object the user added. */
+  removable: boolean;
+  /** How many of its objects the user added, and so could leave the library with it. */
+  custom_members: number;
 }
 
 export interface ObjectDecisionResult {
@@ -185,7 +192,16 @@ export interface RestoreOutcome {
   skipped: string[];
 }
 
-export type ChangeKind = "objects" | "themes" | "selections" | "export_settings";
+export type ChangeKind = "objects" | "themes" | "selections" | "export_settings" | "library";
+
+/** What one removal takes out of the library: one object, its color set, or a theme with its custom objects. */
+export type RemovalScope = "object" | "color_set" | "theme_and_objects";
+
+export interface RemovalResult {
+  objects: { key: string; name: string }[];
+  files: number;
+  quarantine: string;
+}
 
 export interface ChangeMessage {
   type: "change";

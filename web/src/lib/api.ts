@@ -14,6 +14,8 @@ import type {
   Operation,
   Page,
   ParkItem,
+  RemovalResult,
+  RemovalScope,
   RestoreOutcome,
   Reversal,
   RideFacets,
@@ -101,6 +103,11 @@ export const api = {
     request<ThemeDecisionResult>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {
       method: "PUT",
       body: JSON.stringify({ decision }),
+    }),
+  removeFromLibrary: (key: string, scope: RemovalScope, dryRun: boolean) =>
+    request<RemovalResult>("/api/library/removals", {
+      method: "POST",
+      body: JSON.stringify({ key, scope, dry_run: dryRun }),
     }),
   rideFacets: () => request<RideFacets>("/api/rides"),
   exportSettings: (selection: number) => request<ExportSettings | null>(`${base(selection)}/export/settings`),

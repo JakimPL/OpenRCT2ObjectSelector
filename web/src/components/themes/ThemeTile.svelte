@@ -10,9 +10,10 @@
     flash: Flash | null;
     onOpen: () => void;
     onDecide: (decision: ThemeDecision) => void;
+    onMenu: (event: MouseEvent) => void;
   }
 
-  let { theme, open, flash, onOpen, onDecide }: Props = $props();
+  let { theme, open, flash, onOpen, onDecide, onMenu }: Props = $props();
 
   let contents = $derived(
     Object.entries(theme.type_counts)
@@ -29,6 +30,7 @@
   class:ring-own-keep={theme.decision === "keep"}
   class:ring-own-reject={theme.decision === "reject"}
   class:dimmed={theme.decision === "reject" && !open}
+  oncontextmenu={onMenu}
 >
   <button type="button" class="open-button" onclick={onOpen}>
     <span class="title">

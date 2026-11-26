@@ -4,7 +4,7 @@ import { LiveConnection } from "./live.svelte";
 import { text } from "./messages";
 import { options } from "./options.svelte";
 import { recall, remember } from "./storage";
-import type { ChangeMessage, Listing, RestoreOutcome, Selection, Summary } from "./types";
+import type { ChangeMessage, Listing, RemovalResult, RemovalScope, RestoreOutcome, Selection, Summary } from "./types";
 
 export type View = "themes" | "objects" | "rides";
 
@@ -34,6 +34,13 @@ export interface Toast {
 export interface StatusNote {
   message: string;
   at: Date;
+}
+
+/** A removal waiting for the person to confirm it, with what it would take out of the library. */
+export interface PendingRemoval {
+  key: string;
+  scope: RemovalScope;
+  plan: RemovalResult;
 }
 
 interface SaveFailure {
@@ -67,6 +74,9 @@ class AppState {
   /** Views opened so far; each stays in place while hidden, so coming back finds it as it was left. */
   visited = $state<View[]>([this.view]);
   revealed = $state<Reveal | null>(null);
+  removal = $state<PendingRemoval | null>(null);
+  /** Objects taken out of the library since the page opened; panels showing one of them close. */
+  removed = $state<ReadonlySet<string>>(new Set());
   readonly live = new LiveConnection({
     onChange: (change) => this.heard(change),
     onMissed: () => void this.catchUp(),
@@ -76,7 +86,7 @@ class AppState {
 
   /** While a dialog is open, keyboard shortcuts belong to it. */
   get dialogOpen(): boolean {
-    return this.exportOpen || this.selectionsOpen || this.optionsOpen;
+    return this.exportOpen || this.selectionsOpen || this.optionsOpen || this.removal !== null;
   }
 
   async start(): Promise<void> {
@@ -145,6 +155,12 @@ class AppState {
       void this.guard(() => this.syncSelections());
       return;
     }
+    if (change.kind === "library") {
+      this.forget(change.keys);
+      if (options.current.othersChanges) this.tell(text.othersRemoved(change.keys.length));
+      this.changed();
+      return;
+    }
     if (change.kind === "export_settings" || change.selection !== this.selection) return;
     if (options.current.othersChanges) this.tell(text.othersChanged);
     this.changed();
@@ -154,6 +170,28 @@ class AppState {
   async catchUp(): Promise<void> {
     await this.guard(() => this.syncSelections());
     this.changed();
+  }
+
+  /** Asks what a removal would take out of the library, then opens the confirmation for it. */
+  async requestRemoval(key: string, scope: RemovalScope): Promise<void> {
+    await this.guard(async () => {
+      this.removal = { key, scope, plan: await api.removeFromLibrary(key, scope, true) };
+    });
+  }
+
+  /** Carries out the removal waiting for confirmation; a failure stays in the dialog for the person to read. */
+  async confirmRemoval(): Promise<void> {
+    const pending = this.removal;
+    if (pending === null) return;
+    const result = await api.removeFromLibrary(pending.key, pending.scope, false);
+    this.removal = null;
+    this.forget(result.objects.map((item) => item.key));
+    this.showToast({ message: text.removedNotice(result.objects.length), undo: null });
+    this.changed();
+  }
+
+  private forget(keys: string[]): void {
+    this.removed = new Set([...this.removed, ...keys]);
   }
 
   tell(message: string): void {

@@ -3,11 +3,12 @@
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
   import type { Decision, ThemeDecision, ThemeDetail, ThemeMember } from "../../lib/types";
-  import ContextMenu, { type MenuEntry } from "../ContextMenu.svelte";
+  import ContextMenu from "../ContextMenu.svelte";
   import GroupBox from "../GroupBox.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
   import { cycle, decisionMessage, reversals, ringClass, themeMessage } from "../objects/decisions";
+  import { decisionEntries, menuAt, removalEntries, themeDecisionEntries, themeRemovalEntries, type OpenMenu } from "../objects/menus";
 
   interface Props {
     selection: number;
@@ -16,29 +17,15 @@
     active: boolean;
   }
 
-  interface MemberMenu {
-    member: ThemeMember;
-    trigger: HTMLElement;
-    x: number;
-    y: number;
-  }
-
-  const MEMBER_CHOICES: { label: string; value: Decision | null }[] = [
-    { label: text.followThemes, value: null },
-    { label: text.keep, value: "keep" },
-    { label: text.reject, value: "reject" },
-    { label: text.later, value: "undecided" },
-  ];
-
   let { selection, themeKey, active }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
   let loaded = "";
-  let menu = $state<MemberMenu | null>(null);
+  let menu = $state<OpenMenu | null>(null);
 
   $effect(() => {
     const key = themeKey;
     const signature = `${selection}|${key}|${app.revision}`;
-    if (!active || signature === loaded) return;
+    if (!active || signature === loaded || app.removed.has(key)) return;
     loaded = signature;
     void app.guard(async () => {
       detail = await api.theme(selection, key);
@@ -73,9 +60,21 @@
     app.changed();
   }
 
-  function openMenu(event: MouseEvent, member: ThemeMember): void {
-    event.preventDefault();
-    menu = { member, trigger: event.currentTarget as HTMLElement, x: event.clientX, y: event.clientY };
+  /** A member's choices, a way to open it in the object view when that view lists its kind, and its removal. */
+  function openMemberMenu(event: MouseEvent, member: ThemeMember): void {
+    const entries = decisionEntries(member.own, true, (decision) => void decideMember(member, decision));
+    const listing = app.summary?.listings.find((item) => item.object_type === member.object_type)?.listing;
+    if (listing !== undefined) {
+      entries.push(null, { label: text.showDetails, checked: null, run: () => app.reveal(member.key, listing) });
+    }
+    menu = menuAt(event, member.name, [...entries, ...removalEntries(member.key, member.removable, "object")]);
+  }
+
+  function openThemeMenu(event: MouseEvent): void {
+    if (detail === null) return;
+    const theme = detail.theme;
+    const decisions = themeDecisionEntries(theme, (decision) => void decideTheme(decision));
+    menu = menuAt(event, theme.name, [...decisions, ...themeRemovalEntries(theme)]);
   }
 
   function closeMenu(): void {
@@ -84,24 +83,13 @@
     trigger?.focus();
   }
 
-  /** The member's four decisions, then a way to open it in the object view when that view lists its kind. */
-  function menuEntries(member: ThemeMember): MenuEntry[] {
-    const decisions: MenuEntry[] = MEMBER_CHOICES.map((choice) => ({
-      label: choice.label,
-      checked: member.own === choice.value,
-      run: () => void decideMember(member, choice.value),
-    }));
-    const listing = app.summary?.listings.find((item) => item.object_type === member.object_type)?.listing;
-    if (listing === undefined) return decisions;
-    return [...decisions, null, { label: text.showDetails, checked: null, run: () => app.reveal(member.key, listing) }];
-  }
 </script>
 
 <Window title={detail?.theme.name ?? text.loading} frame="grey" page="yellow" size="side">
   <div class="panel">
     {#if detail}
       {@const theme = detail.theme}
-      <div class="title">
+      <div class="title" role="group" aria-label={theme.name} oncontextmenu={openThemeMenu}>
         <span class="bed icon"><Sprite source={theme.icon} width={46} height={46} maximumScale={1} /></span>
         <span>{theme.source === "built_in" ? text.builtIn : text.custom} · {text.themeObjects(theme.members)}</span>
       </div>
@@ -116,7 +104,7 @@
         <span class="faint">{text.themeSummary(theme.kept_members, theme.members, theme.own_choices)}</span>
         <div class="members">
           {#each detail.members as member (member.key)}
-            <button type="button" class="member bed {ringClass(member)}" title={member.name} aria-label={member.name} aria-haspopup="menu" onclick={() => decideMember(member, cycle(member.own))} oncontextmenu={(event) => openMenu(event, member)}>
+            <button type="button" class="member bed {ringClass(member)}" title={member.name} aria-label={member.name} aria-haspopup="menu" onclick={() => decideMember(member, cycle(member.own))} oncontextmenu={(event) => openMemberMenu(event, member)}>
               <Sprite source={member.thumbnail} width={78} height={74} maximumScale={2} />
               {#if member.own !== null}<span class="own" aria-hidden="true"></span>{/if}
               {#if member.other_kept_themes > 0}
@@ -140,7 +128,7 @@
   </div>
 </Window>
 {#if menu}
-  <ContextMenu x={menu.x} y={menu.y} label={menu.member.name} entries={menuEntries(menu.member)} onClose={closeMenu} />
+  <ContextMenu x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={closeMenu} />
 {/if}
 
 <style>

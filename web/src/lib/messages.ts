@@ -208,6 +208,22 @@ export const text = {
   othersChangesLabel: "Show when someone else changes this selection",
   othersChangesHint: "A short line in the status bar, replaced by each newer change.",
   done: "Done",
+  removeFromLibrary: "Remove from the library…",
+  removeTheme: "Remove theme from the library…",
+  removeThemeWithObjects: "Remove theme and its custom objects…",
+  removeThemeObjects: "Remove this theme’s custom objects…",
+  removeTitle: "Remove from the library",
+  removeSummary: (names: string[], total: number, files: number) =>
+    `${names.map((name) => `“${name}”`).join(", ")}${total > names.length ? ` and ${fmt(total - names.length)} more` : ""} · ${plural(files, "file", "files")}`,
+  removeIntro: (total: number) =>
+    total === 1 ? "This object leaves your library:" : `These ${fmt(total)} objects leave your library:`,
+  removeWhere: (folder: string) =>
+    `The files move to ${folder}. OpenRCT2 stops loading them, and you can move them back by hand. Your choices about them are kept.`,
+  removeAgain: "Parks that include these objects may bring them back when you open them in OpenRCT2.",
+  remove: "Remove",
+  removing: "Removing…",
+  removedNotice: (count: number) => `Removed ${plural(count, "object", "objects")} from the library.`,
+  othersRemoved: (count: number) => `Someone else removed ${plural(count, "object", "objects")} from the library`,
   noteAt: (message: string, time: Date) =>
     `${message} · ${time.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
   dismiss: "Dismiss",

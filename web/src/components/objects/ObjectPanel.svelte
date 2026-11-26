@@ -8,7 +8,9 @@
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
+  import ContextMenu from "../ContextMenu.svelte";
   import { cycle, decisionMessage, reversals, ringClass } from "./decisions";
+  import { OBJECT_CHOICES, PLAIN_CHOICES, decisionEntries, menuAt, removalEntries, type OpenMenu } from "./menus";
 
   interface Props {
     selection: number;
@@ -27,31 +29,18 @@
   let { selection, objectKey, active, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
   let detail = $state<ObjectDetail | null>(null);
   let loaded = "";
+  let menu = $state<OpenMenu | null>(null);
   let rotation = $state(0);
-
-  const MODES: { label: string; value: Decision | null }[] = [
-    { label: text.followThemes, value: null },
-    { label: text.keep, value: "keep" },
-    { label: text.reject, value: "reject" },
-    { label: text.later, value: "undecided" },
-  ];
-
-  /** For kinds no theme can include, having no choice simply means undecided. */
-  const PLAIN_MODES: { label: string; value: Decision | null }[] = [
-    { label: text.noChoice, value: null },
-    { label: text.keep, value: "keep" },
-    { label: text.reject, value: "reject" },
-  ];
 
   $effect(() => {
     const key = objectKey;
     const signature = `${selection}|${key}|${app.revision}`;
-    if (!active || signature === loaded) return;
+    if (!active || signature === loaded || app.removed.has(key)) return;
     loaded = signature;
     void app.guard(async () => {
-      const loaded = await api.object(selection, key);
-      if (loaded.key !== detail?.key) rotation = 0;
-      detail = loaded;
+      const fetched = await api.object(selection, key);
+      if (fetched.key !== detail?.key) rotation = 0;
+      detail = fetched;
     });
   });
 
@@ -63,6 +52,20 @@
     if (detail.state === "reject") return text.modeRejectedByTheme;
     return text.modeUndecided(detail.themes.length);
   });
+
+  /** The shown object's own choices and its removal, from a right click on its description or picture. */
+  function openMenu(event: MouseEvent): void {
+    if (detail === null) return;
+    const shown = detail;
+    const decisions = decisionEntries(shown.own, shown.themeable, (decision) => void setOwn(shown.key, shown.name, decision));
+    menu = menuAt(event, shown.name, [...decisions, ...removalEntries(shown.key, shown.removable, "object")]);
+  }
+
+  function closeMenu(): void {
+    const trigger = menu?.trigger;
+    menu = null;
+    trigger?.focus();
+  }
 
   async function setOwn(key: string, name: string, decision: Decision | null): Promise<void> {
     await app.save(async () => {
@@ -88,7 +91,7 @@
 <Window title={detail?.name ?? text.loading} {frame} page="yellow" size="side">
   <div class="panel">
     {#if detail}
-      <div class="heading-block">
+      <div class="heading-block" role="group" aria-label={detail.name} oncontextmenu={openMenu}>
         <span>{detail.description}</span>
         {#if detail.authors.length}<span class="reading">{detail.authors.join(", ")}</span>{/if}
       </div>
@@ -109,7 +112,7 @@
 
       <GroupBox title={text.decision}>
         <div class="segmented" role="radiogroup" aria-label={text.decision}>
-          {#each detail.themeable ? MODES : PLAIN_MODES as mode (mode.label)}
+          {#each detail.themeable ? OBJECT_CHOICES : PLAIN_CHOICES as mode (mode.label)}
             <button type="button" role="radio" aria-checked={detail.own === mode.value} onclick={() => detail && setOwn(detail.key, detail.name, mode.value)}>{mode.label}</button>
           {/each}
         </div>
@@ -118,7 +121,7 @@
 
       {#if detail.views.length}
         <section aria-label={text.views}>
-          <div class="bed stage"><Sprite source={detail.views[rotation]?.url ?? null} width={380} height={236} maximumScale={3} /></div>
+          <div class="bed stage" role="group" aria-label={text.views} oncontextmenu={openMenu}><Sprite source={detail.views[rotation]?.url ?? null} width={380} height={236} maximumScale={3} /></div>
           {#if detail.views.length > 1}
             <div class="rotations">
               {#each detail.views as view, index (view.url)}
@@ -205,6 +208,9 @@
     {/if}
   </div>
 </Window>
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={closeMenu} />
+{/if}
 
 <style>
   .heading-block {

@@ -12,9 +12,10 @@
     onFocus: () => void;
     onKeep: () => void;
     onReject: () => void;
+    onMenu: (event: MouseEvent) => void;
   }
 
-  let { card, index, focused, flash, onFocus, onKeep, onReject }: Props = $props();
+  let { card, index, focused, flash, onFocus, onKeep, onReject, onMenu }: Props = $props();
   let fromTheme = $derived(card.origin === "theme" && card.state !== "undecided");
 </script>
 
@@ -23,6 +24,7 @@
   class="tile {ringClass(card)} {flash ? `flash-${flash}` : ''}"
   class:focused
   class:dimmed={card.state === "reject" && !focused}
+  oncontextmenu={onMenu}
 >
   <button type="button" class="bed picture" aria-label={card.name} onclick={onFocus}>
     <Sprite source={card.thumbnail} width={156} height={116} maximumScale={2} />

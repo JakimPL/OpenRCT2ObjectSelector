@@ -1,0 +1,82 @@
+import { app } from "../../lib/app.svelte";
+import { text } from "../../lib/messages";
+import type { Decision, RemovalScope, ThemeCard, ThemeDecision } from "../../lib/types";
+import type { MenuEntry } from "../ContextMenu.svelte";
+
+export interface DecisionChoice {
+  label: string;
+  value: Decision | null;
+}
+
+/** An object's own choices; having none means it follows its themes. */
+export const OBJECT_CHOICES: DecisionChoice[] = [
+  { label: text.followThemes, value: null },
+  { label: text.keep, value: "keep" },
+  { label: text.reject, value: "reject" },
+  { label: text.later, value: "undecided" },
+];
+
+/** For kinds no theme can include, having no choice simply means undecided. */
+export const PLAIN_CHOICES: DecisionChoice[] = [
+  { label: text.noChoice, value: null },
+  { label: text.keep, value: "keep" },
+  { label: text.reject, value: "reject" },
+];
+
+/** The choices for one object, with its current choice marked. */
+export function decisionEntries(
+  own: Decision | null,
+  themeable: boolean,
+  decide: (decision: Decision | null) => void,
+): MenuEntry[] {
+  return (themeable ? OBJECT_CHOICES : PLAIN_CHOICES).map((choice) => ({
+    label: choice.label,
+    checked: own === choice.value,
+    run: () => decide(choice.value),
+  }));
+}
+
+/** Keep and reject for a theme; choosing the current one clears it, as the theme buttons do. */
+export function themeDecisionEntries(theme: ThemeCard, decide: (decision: ThemeDecision) => void): MenuEntry[] {
+  return [
+    { label: text.keepTheme, checked: theme.decision === "keep", run: () => decide("keep") },
+    { label: text.rejectTheme, checked: theme.decision === "reject", run: () => decide("reject") },
+  ];
+}
+
+/** A divider and the way out of the library, for cards that hold objects the user added. */
+export function removalEntries(key: string, removable: boolean, scope: RemovalScope): MenuEntry[] {
+  if (!removable) return [];
+  return [null, { label: text.removeFromLibrary, checked: null, run: () => void app.requestRemoval(key, scope) }];
+}
+
+/** Removing a theme alone, and removing it with its custom objects; a built-in theme offers only its objects. */
+export function themeRemovalEntries(theme: ThemeCard): MenuEntry[] {
+  const entries: MenuEntry[] = [];
+  if (theme.removable) {
+    entries.push({ label: text.removeTheme, checked: null, run: () => void app.requestRemoval(theme.key, "object") });
+  }
+  if (theme.custom_members > 0) {
+    entries.push({
+      label: theme.removable ? text.removeThemeWithObjects : text.removeThemeObjects,
+      checked: null,
+      run: () => void app.requestRemoval(theme.key, "theme_and_objects"),
+    });
+  }
+  return entries.length > 0 ? [null, ...entries] : [];
+}
+
+/** A context menu open at the pointer; ``trigger`` gets the focus back once it closes. */
+export interface OpenMenu {
+  label: string;
+  entries: MenuEntry[];
+  x: number;
+  y: number;
+  trigger: HTMLElement;
+}
+
+/** Opens a menu where the right click happened, in place of the browser's own menu. */
+export function menuAt(event: MouseEvent, label: string, entries: MenuEntry[]): OpenMenu {
+  event.preventDefault();
+  return { label, entries, x: event.clientX, y: event.clientY, trigger: event.currentTarget as HTMLElement };
+}

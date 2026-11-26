@@ -22,7 +22,9 @@
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
   import Window from "../Window.svelte";
+  import ContextMenu from "../ContextMenu.svelte";
   import { decisionMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
+  import { decisionEntries, menuAt, removalEntries, type OpenMenu } from "./menus";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
@@ -82,6 +84,7 @@
   let shownKey = $state<string | null>(null);
   let filesOpen = $state(recall("files-panel", { open: false }).open);
   let flashes = $state<Record<string, Flash>>({});
+  let menu = $state<OpenMenu | null>(null);
   const objects = new PagedList<ObjectCard>((offset, limit) => api.objects(selection, query, offset, limit));
   let lastSignature = "";
   let loadedRevision = -1;
@@ -184,6 +187,25 @@
     query = { ...DEFAULT_QUERY, by_set: query.by_set, ...queries[next], listing: next };
     search = query.text;
   }
+
+  /** A card's choices, matching its keys: keep takes one color, the others the whole card. */
+  function openMenu(event: MouseEvent, card: ObjectCard, index: number): void {
+    const decisions = decisionEntries(card.own, listing?.themeable ?? false, (decision) =>
+      void decide(index, decision, decision !== "keep" && query.by_set),
+    );
+    const scope = query.by_set ? "color_set" : "object";
+    menu = menuAt(event, card.name, [...decisions, ...removalEntries(card.key, card.removable, scope)]);
+  }
+
+  function closeMenu(): void {
+    const trigger = menu?.trigger;
+    menu = null;
+    trigger?.focus();
+  }
+
+  $effect(() => {
+    if (shownKey !== null && app.removed.has(shownKey)) shownKey = null;
+  });
 
   function move(step: number): void {
     shownKey = null;
@@ -328,6 +350,7 @@
                 }}
                 onKeep={() => decide(index, card.own === "keep" ? null : "keep", false)}
                 onReject={() => decide(index, card.own === "reject" ? null : "reject", query.by_set)}
+                onMenu={(event) => openMenu(event, card, index)}
               />
             {/each}
           </div>
@@ -360,6 +383,9 @@
     </Window>
   {/if}
 </div>
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} label={menu.label} entries={menu.entries} onClose={closeMenu} />
+{/if}
 
 <style>
   .layout {

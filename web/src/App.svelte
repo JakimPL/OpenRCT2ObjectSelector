@@ -4,6 +4,7 @@
   import ExportDialog from "./components/ExportDialog.svelte";
   import Header from "./components/Header.svelte";
   import OptionsDialog from "./components/OptionsDialog.svelte";
+  import RemovalDialog from "./components/RemovalDialog.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import Toast from "./components/Toast.svelte";
   import SelectionsDialog from "./components/selections/SelectionsDialog.svelte";
@@ -50,6 +51,9 @@
   {/if}
   {#if app.optionsOpen}
     <OptionsDialog />
+  {/if}
+  {#if app.removal}
+    <RemovalDialog pending={app.removal} />
   {/if}
 </div>
 
