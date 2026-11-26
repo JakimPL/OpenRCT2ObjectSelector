@@ -2,7 +2,8 @@
   import { onMount, untrack } from "svelte";
 
   import { api } from "../../lib/api";
-  import { app, recall, remember } from "../../lib/app.svelte";
+  import { app } from "../../lib/app.svelte";
+  import { recall, remember } from "../../lib/storage";
   import { issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import type {
@@ -193,7 +194,7 @@
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    const blocked = app.exportOpen || app.selectionsOpen || event.ctrlKey || event.metaKey || event.altKey;
+    const blocked = app.dialogOpen || event.ctrlKey || event.metaKey || event.altKey;
     if (TYPING_TARGETS.has(target.tagName) || blocked) return;
     const actions: Record<string, () => void> = {
       k: () => void decide(focus, "keep", false),

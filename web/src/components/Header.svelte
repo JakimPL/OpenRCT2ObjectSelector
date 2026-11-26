@@ -29,6 +29,9 @@
     <button type="button" class="button" onclick={() => (app.selectionsOpen = true)}>{text.selections}</button>
   </div>
   <div class="spacer"></div>
+  <div class="block scheme-grey raised">
+    <button type="button" class="button" onclick={() => (app.optionsOpen = true)}>{text.options}</button>
+  </div>
   <div class="block scheme-brown raised">
     <button type="button" class="button" onclick={() => (app.exportOpen = true)}>
       <Icon name="download" />{text.exportLandscape}

@@ -2,7 +2,8 @@
   import { untrack } from "svelte";
 
   import { api } from "../../lib/api";
-  import { app, recall, remember } from "../../lib/app.svelte";
+  import { app } from "../../lib/app.svelte";
+  import { recall, remember } from "../../lib/storage";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
@@ -91,7 +92,7 @@
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.exportOpen || app.selectionsOpen) return;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.dialogOpen) return;
     if (event.key.toLowerCase() === "z" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       void app.undoLast();

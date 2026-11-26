@@ -2,6 +2,8 @@ import { api, ApiError } from "./api";
 import { CLIENT_ID } from "./client";
 import { LiveConnection } from "./live.svelte";
 import { text } from "./messages";
+import { options } from "./options.svelte";
+import { recall, remember } from "./storage";
 import type { ChangeMessage, RestoreOutcome, Selection, Summary } from "./types";
 
 export type View = "themes" | "objects" | "rides";
@@ -34,25 +36,6 @@ interface SaveFailure {
 
 const REFRESH_DELAY = 400;
 const TOAST_DURATION = 6000;
-const STORAGE_PREFIX = "objectselector.";
-
-/** Reads a remembered value; browsers that block storage simply start from the default. */
-export function recall<Value extends object>(name: string, fallback: Value): Value {
-  try {
-    const stored = localStorage.getItem(STORAGE_PREFIX + name);
-    return stored === null ? fallback : { ...fallback, ...(JSON.parse(stored) as Value) };
-  } catch {
-    return fallback;
-  }
-}
-
-export function remember(name: string, value: unknown): void {
-  try {
-    localStorage.setItem(STORAGE_PREFIX + name, JSON.stringify(value));
-  } catch {
-    // Storage can be full or disabled; the editor then forgets the view on reload.
-  }
-}
 
 function describe(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : text.errorPrefix;
@@ -67,17 +50,24 @@ class AppState {
   revision = $state(0);
   exportOpen = $state(false);
   selectionsOpen = $state(false);
+  optionsOpen = $state(false);
   pending = $state(0);
   lastSaved = $state<Date | null>(null);
   failure = $state<SaveFailure | null>(null);
   toast = $state<Toast | null>(null);
   note = $state<StatusNote | null>(null);
+  private lastUndo: Undo | null = null;
   readonly live = new LiveConnection({
     onChange: (change) => this.heard(change),
     onMissed: () => void this.catchUp(),
   });
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** While a dialog is open, keyboard shortcuts belong to it. */
+  get dialogOpen(): boolean {
+    return this.exportOpen || this.selectionsOpen || this.optionsOpen;
+  }
 
   async start(): Promise<void> {
     this.live.start();
@@ -139,7 +129,7 @@ class AppState {
       return;
     }
     if (change.selection !== this.selection) return;
-    this.tell(text.othersChanged);
+    if (options.current.othersChanges) this.tell(text.othersChanged);
     this.changed();
   }
 
@@ -186,23 +176,31 @@ class AppState {
     }
   }
 
+  /** Shows a short notice; a change that can be undone becomes the one Z undoes, notice or not. */
   notify(message: string, undo: Undo | null): void {
-    clearTimeout(this.toastTimer);
-    this.toast = { message, undo };
-    this.toastTimer = setTimeout(() => (this.toast = null), TOAST_DURATION);
+    this.lastUndo = undo;
+    if (undo !== null && !options.current.undoNotices) return;
+    this.showToast({ message, undo });
   }
 
   async undoLast(): Promise<void> {
-    const undo = this.toast?.undo;
+    const undo = this.lastUndo;
+    this.lastUndo = null;
     this.toast = null;
-    if (!undo) return;
+    if (undo === null) return;
     const saved = await this.save(async () => this.undone(await undo()));
     if (saved) this.changed();
   }
 
   private undone(outcome: RestoreOutcome): void {
     if (outcome.skipped.length > 0) this.tell(text.undoSkipped(outcome.skipped.length));
-    if (outcome.restored.length > 0) this.notify(text.undone, null);
+    if (outcome.restored.length > 0 && options.current.undoNotices) this.showToast({ message: text.undone, undo: null });
+  }
+
+  private showToast(toast: Toast): void {
+    clearTimeout(this.toastTimer);
+    this.toast = toast;
+    this.toastTimer = setTimeout(() => (this.toast = null), TOAST_DURATION);
   }
 
   async guard(action: () => Promise<void>): Promise<void> {
