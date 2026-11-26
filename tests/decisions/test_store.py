@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from objectselector.decisions.model import Decision
+from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
 from objectselector.decisions.store import DecisionStore
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
 
@@ -74,3 +74,41 @@ def test_threads_can_read_and_write_at_the_same_time(store: DecisionStore) -> No
         results = list(pool.map(work, range(8)))
     assert all(names == ["Shared"] * rounds for names in results)
     assert len(store.object_decisions(selection)) == 8 * rounds
+
+
+class TestRestoreScenario:
+    """Undo puts back an earlier decision only while nobody has changed it again."""
+
+    def test_restore_puts_back_what_is_still_unchanged(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        store.set_objects(selection, {"a": Decision.KEEP, "b": Decision.KEEP})
+        store.set_objects(selection, {"a": Decision.REJECT, "b": Decision.REJECT, "c": Decision.UNDECIDED})
+        store.set_objects(selection, {"b": Decision.UNDECIDED})
+        outcome = store.restore_objects(
+            selection,
+            {
+                "a": Reversal(restore=Decision.KEEP, expected=Decision.REJECT),
+                "b": Reversal(restore=Decision.KEEP, expected=Decision.REJECT),
+                "c": Reversal(restore=None, expected=Decision.UNDECIDED),
+            },
+        )
+        assert outcome == RestoreOutcome(restored=("a", "c"), skipped=("b",))
+        assert store.object_decisions(selection) == {"a": Decision.KEEP, "b": Decision.UNDECIDED}
+
+    def test_restoring_a_cleared_decision_expects_it_cleared(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        store.set_theme(selection, "theme", Decision.KEEP)
+        cleared = Reversal(restore=Decision.KEEP, expected=None)
+        assert store.restore_theme(selection, "theme", cleared).skipped == ("theme",)
+        store.set_theme(selection, "theme", None)
+        assert store.restore_theme(selection, "theme", cleared).restored == ("theme",)
+        assert store.theme_decisions(selection) == {"theme": Decision.KEEP}
+
+    def test_themes_are_restored_only_to_keep_or_reject(self, store: DecisionStore) -> None:
+        selection = store.create("Park").identifier
+        with pytest.raises(InvalidThemeDecisionError):
+            store.restore_theme(selection, "theme", Reversal(restore=Decision.UNDECIDED, expected=None))
+
+    def test_restoring_into_a_missing_selection_fails(self, store: DecisionStore) -> None:
+        with pytest.raises(UnknownSelectionError):
+            store.restore_objects(42, {"a": Reversal(restore=None, expected=None)})

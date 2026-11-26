@@ -1,13 +1,14 @@
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from objectselector.browse.changes import ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers, PassiveObjects, Take
 from objectselector.browse.listings import Listing, ListingGroup
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
-from objectselector.decisions.model import Decision, Origin, State
+from objectselector.decisions.model import Decision, Origin, Reversal, State
 from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
@@ -111,16 +112,29 @@ class ObjectDecisionBody(Schema):
     all_colors: bool
 
 
-class DecisionsBody(Schema):
-    """Several object decisions at once, as an undo writes them back; ``None`` means follow themes."""
+class ReversalsBody(Schema):
+    """Object decisions an undo puts back, each with the decision it expects to replace."""
 
-    decisions: dict[str, Decision | None]
+    reversals: dict[str, Reversal]
 
 
-class DecisionsResult(Schema):
-    """What each changed object's own decision was before, so the change can be undone."""
+class ChangeMessage(Schema):
+    """Tells every open editor page about a saved change."""
 
-    previous: dict[str, Decision | None]
+    type: Literal["change"] = "change"
+    revision: int
+    kind: ChangeKind
+    selection: int
+    keys: list[str]
+    origin: str
+
+
+class HeartbeatMessage(Schema):
+    """Sent to every open editor page every few seconds, and once as soon as a page connects."""
+
+    type: Literal["heartbeat"] = "heartbeat"
+    revision: int
+    instance: str
 
 
 class Issue(Schema):

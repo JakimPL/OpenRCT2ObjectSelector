@@ -13,6 +13,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "tqdm>=4.70.1",
     "uvicorn>=0.54.0",
+    "websockets>=15.0",
     "zstandard>=0.25.0",
 ]
 

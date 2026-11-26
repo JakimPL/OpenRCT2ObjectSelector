@@ -1,8 +1,10 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Final
 
-from fastapi import APIRouter, FastAPI, Query, Request, Response
+from fastapi import APIRouter, FastAPI, Header, Query, Request, Response, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -11,6 +13,7 @@ from objectselector.browse.importing import ImportOptions
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
+from objectselector.decisions.model import RestoreOutcome, Reversal
 from objectselector.errors import (
     DestinationExistsError,
     InvalidParkNameError,
@@ -29,12 +32,11 @@ from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
 from objectselector.server.fonts import FontProvider
 from objectselector.server.images import ImageProvider
+from objectselector.server.live import LiveHub
 from objectselector.server.schemas import (
     CombineBody,
     CombineResult,
     DecisionBody,
-    DecisionsBody,
-    DecisionsResult,
     ErrorBody,
     ExportBody,
     ExportResult,
@@ -48,6 +50,7 @@ from objectselector.server.schemas import (
     ObjectListParameters,
     Page,
     ParkItem,
+    ReversalsBody,
     RideFacets,
     SelectionItem,
     SelectionName,
@@ -74,6 +77,9 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
+CLIENT_HEADER: Final = "X-Editor-Client"
+
+EditorClient = Annotated[str, Header(alias=CLIENT_HEADER, min_length=1)]
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,7 @@ class AppContext:
     service: EditorService
     images: ImageProvider
     fonts: FontProvider
+    live: LiveHub
 
 
 def selections_router(service: EditorService) -> APIRouter:
@@ -91,21 +98,27 @@ def selections_router(service: EditorService) -> APIRouter:
         return [SelectionItem(identifier=item.identifier, name=item.name) for item in service.selections()]
 
     @router.post("", status_code=201)
-    def create_selection(body: SelectionName) -> SelectionItem:
-        created = service.decisions.create(body.name.strip())
+    def create_selection(body: SelectionName, client: EditorClient) -> SelectionItem:
+        created = service.create(body.name.strip(), origin=client)
         return SelectionItem(identifier=created.identifier, name=created.name)
 
     @router.post("/import", status_code=201)
-    def import_selection(body: ImportBody) -> ImportResult:
+    def import_selection(body: ImportBody, client: EditorClient) -> ImportResult:
         options = ImportOptions(take=body.take, passive=body.passive_objects, missing=body.missing_members)
-        created, report = service.import_selection(name=body.name.strip(), park=body.park, options=options)
+        created, report = service.import_selection(
+            name=body.name.strip(), park=body.park, options=options, origin=client
+        )
         return ImportResult(selection=SelectionItem(identifier=created.identifier, name=created.name), report=report)
 
     @router.post("/combine")
-    def combine_selections(body: CombineBody) -> CombineResult:
+    def combine_selections(body: CombineBody, client: EditorClient) -> CombineResult:
         combination = service.combination(body.first, body.second, body.operation)
         kept = kept_counts(service.view, service.combination_state(combination))
-        created = None if body.dry_run else service.create_combined(name=body.name.strip(), combination=combination)
+        created = (
+            None
+            if body.dry_run
+            else service.create_combined(name=body.name.strip(), combination=combination, origin=client)
+        )
         return CombineResult(
             selection=None if created is None else SelectionItem(identifier=created.identifier, name=created.name),
             kept=[
@@ -116,19 +129,18 @@ def selections_router(service: EditorService) -> APIRouter:
         )
 
     @router.post("/{selection}/duplicate", status_code=201)
-    def duplicate_selection(selection: int, body: SelectionName) -> SelectionItem:
-        created = service.duplicate(selection, body.name.strip())
+    def duplicate_selection(selection: int, body: SelectionName, client: EditorClient) -> SelectionItem:
+        created = service.duplicate(selection, body.name.strip(), origin=client)
         return SelectionItem(identifier=created.identifier, name=created.name)
 
     @router.patch("/{selection}")
-    def rename_selection(selection: int, body: SelectionName) -> SelectionItem:
-        renamed = service.decisions.rename(selection, body.name.strip())
+    def rename_selection(selection: int, body: SelectionName, client: EditorClient) -> SelectionItem:
+        renamed = service.rename(selection, body.name.strip(), origin=client)
         return SelectionItem(identifier=renamed.identifier, name=renamed.name)
 
     @router.delete("/{selection}", status_code=204)
-    def delete_selection(selection: int) -> None:
-        service.decisions.delete(selection)
-        service.cached.pop(selection, None)
+    def delete_selection(selection: int, client: EditorClient) -> None:
+        service.delete(selection, origin=client)
 
     @router.get("/{selection}/summary")
     def get_summary(selection: int) -> Summary:
@@ -143,7 +155,7 @@ def selections_router(service: EditorService) -> APIRouter:
             kept_passive=body.kept_passive,
         )
         if body.dry_run:
-            exists = service.destination(service.park(body.park), body.name).exists()
+            exists = service.parks.destination(service.parks.find(body.park), body.name).exists()
             outcome = service.preview_export(selection, park=body.park, name=body.name, options=options)
         else:
             exists = True
@@ -190,15 +202,15 @@ def objects_router(service: EditorService) -> APIRouter:
         items = [presenters.object_card(service.view, state, key, by_set=parameters.by_set) for key in window]
         return Page[ObjectCard](total=len(keys), offset=parameters.offset, items=items)
 
-    @router.put("/decisions")
-    def decide_objects(selection: int, body: DecisionsBody) -> DecisionsResult:
-        return DecisionsResult(previous=service.decide_objects(selection, body.decisions))
+    @router.post("/restore")
+    def restore_objects(selection: int, body: ReversalsBody, client: EditorClient) -> RestoreOutcome:
+        return service.restore_objects(selection, body.reversals, origin=client)
 
     @router.put("/{key:path}/decision")
-    def decide_object(selection: int, key: str, body: ObjectDecisionBody) -> ObjectDecisionResult:
+    def decide_object(selection: int, key: str, body: ObjectDecisionBody, client: EditorClient) -> ObjectDecisionResult:
         entry = service.object(key)
         keys = service.view.sets[entry.set_key] if body.all_colors else [key]
-        previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision))
+        previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision), origin=client)
         detail = presenters.object_detail(service.view, service.state(selection), key)
         return ObjectDecisionResult(detail=detail, previous=previous)
 
@@ -229,11 +241,15 @@ def themes_router(service: EditorService) -> APIRouter:
         return Page[ThemeCard](total=len(keys), offset=parameters.offset, items=items)
 
     @router.put("/{key:path}/decision")
-    def decide_theme(selection: int, key: str, body: DecisionBody) -> ThemeDecisionResult:
-        previous = service.decide_theme(selection, key, body.decision)
+    def decide_theme(selection: int, key: str, body: DecisionBody, client: EditorClient) -> ThemeDecisionResult:
+        previous = service.decide_theme(selection, key, body.decision, origin=client)
         return ThemeDecisionResult(
             theme=presenters.theme_card(service.view, service.state(selection), key), previous=previous
         )
+
+    @router.post("/{key:path}/restore")
+    def restore_theme(selection: int, key: str, body: Reversal, client: EditorClient) -> RestoreOutcome:
+        return service.restore_theme(selection, key, body, origin=client)
 
     @router.get("/{key:path}")
     def get_theme(selection: int, key: str) -> ThemeDetail:
@@ -249,7 +265,8 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     @router.get("/parks")
     def list_parks() -> list[ParkItem]:
         return [
-            ParkItem(identifier=park.identifier, folder=park.folder, name=park.path.name) for park in service.parks()
+            ParkItem(identifier=park.identifier, folder=park.folder, name=park.path.name)
+            for park in service.parks.listing()
         ]
 
     @router.get("/rides")
@@ -303,11 +320,20 @@ def mount_web(app: FastAPI, web_directory: Path) -> None:
 
 
 def create_app(context: AppContext, web_directory: Path) -> FastAPI:
-    app = FastAPI(title="Object Selector")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        async with context.live.running():
+            yield
+
+    app = FastAPI(title="Object Selector", lifespan=lifespan)
 
     @app.exception_handler(SelectorError)
     def handle_selector_error(_: Request, error: SelectorError) -> JSONResponse:
         return JSONResponse(status_code=error_status(error), content=ErrorBody(message=str(error)).model_dump())
+
+    @app.websocket("/api/live")
+    async def live(socket: WebSocket) -> None:
+        await context.live.serve(socket)
 
     app.include_router(selections_router(context.service))
     app.include_router(objects_router(context.service))

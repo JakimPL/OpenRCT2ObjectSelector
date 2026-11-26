@@ -9,11 +9,13 @@ from objectselector.decisions.store import DecisionStore
 from objectselector.paths import WEB_BUILD_DIRECTORY
 from objectselector.server.app import create_app
 from objectselector.server.context import open_context
+from objectselector.server.live import LiveHub
 from objectselector.settings.model import Settings
 
 HOST: Final = "127.0.0.1"
 EVERY_ADDRESS: Final = "0.0.0.0"
 PROBE_ADDRESS: Final = ("192.0.2.1", 9)
+HEARTBEAT_SECONDS: Final = 5.0
 
 
 def network_address() -> str:
@@ -36,7 +38,8 @@ def run_serve_command(settings: Settings, *, port: int, expose: bool) -> int:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
     try:
-        app = create_app(open_context(settings, catalog, decisions), WEB_BUILD_DIRECTORY)
+        live = LiveHub(heartbeat_seconds=HEARTBEAT_SECONDS)
+        app = create_app(open_context(settings, catalog, decisions, live), WEB_BUILD_DIRECTORY)
         print(messages.SERVE_READY.format(url=f"http://{HOST}:{port}"), flush=True)
         if expose:
             print(messages.SERVE_EXPOSED.format(url=f"http://{network_address()}:{port}"), flush=True)

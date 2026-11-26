@@ -1,11 +1,27 @@
 import pytest
 
+from objectselector.browse.changes import Change
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, QualityReport
 from tests.fixtures.records import json_record, legacy_record
 
 CLEAN = QualityReport(issues=(), metrics=None)
+
+
+class RecordingListener:
+    """Keeps every change it hears about, in order."""
+
+    def __init__(self) -> None:
+        self.changes: list[Change] = []
+
+    def changed(self, change: Change) -> None:
+        self.changes.append(change)
+
+
+@pytest.fixture
+def listener() -> RecordingListener:
+    return RecordingListener()
 
 
 def entry(path: str, identifier: str, object_type: ObjectType, *, set_key: str, themes: list[str]) -> ObjectEntry:

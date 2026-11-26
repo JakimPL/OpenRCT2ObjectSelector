@@ -5,7 +5,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Concatenate, Final
 
-from objectselector.decisions.model import THEME_DECISIONS, Decision, Selection
+from objectselector.decisions.model import THEME_DECISIONS, Decision, RestoreOutcome, Reversal, Selection
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
 
 SCHEMA: Final = """
@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS theme_decisions (
 """
 OBJECT_TABLE: Final = "object_decisions"
 THEME_TABLE: Final = "theme_decisions"
+BUSY_TIMEOUT_SECONDS: Final = 10.0
 
 
 def one_at_a_time[**Parameters, Result](
@@ -49,13 +50,15 @@ class DecisionStore:
     Decisions are stored by object identity (the key a park file uses), so they survive re-indexing and moving files.
     Object and theme choices live in separate tables: changing a theme never rewrites an object's own choice.
     The web server calls the store from several threads at once, so every method takes the store's lock.
+    Other programs reading the file at the same time, such as a command-line export, read alongside the server.
     """
 
     def __init__(self, database: Path) -> None:
         database.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.connection = sqlite3.connect(database, check_same_thread=False)
+        self.connection = sqlite3.connect(database, timeout=BUSY_TIMEOUT_SECONDS, check_same_thread=False)
         self.connection.execute("PRAGMA foreign_keys = ON")
+        self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.executescript(SCHEMA)
 
     @one_at_a_time
@@ -171,3 +174,22 @@ class DecisionStore:
         if decision is not None and decision not in THEME_DECISIONS:
             raise InvalidThemeDecisionError(decision)
         return self.apply(THEME_TABLE, selection, {key: decision})[key]
+
+    @one_at_a_time
+    def restore(self, table: str, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
+        """Puts back earlier decisions as an undo does, keeping every decision that changed again since."""
+        current = self.decisions(table, selection)
+        restored = tuple(key for key, reversal in reversals.items() if current.get(key) == reversal.expected)
+        skipped = tuple(key for key in reversals if key not in restored)
+        self.apply(table, selection, {key: reversals[key].restore for key in restored})
+        return RestoreOutcome(restored=restored, skipped=skipped)
+
+    @one_at_a_time
+    def restore_objects(self, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
+        return self.restore(OBJECT_TABLE, selection, reversals)
+
+    @one_at_a_time
+    def restore_theme(self, selection: int, key: str, reversal: Reversal) -> RestoreOutcome:
+        if reversal.restore is not None and reversal.restore not in THEME_DECISIONS:
+            raise InvalidThemeDecisionError(reversal.restore)
+        return self.restore(THEME_TABLE, selection, {key: reversal})

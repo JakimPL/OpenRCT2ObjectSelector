@@ -53,3 +53,21 @@ class Selection(BaseModel):
 
     identifier: int
     name: str
+
+
+class Reversal(BaseModel):
+    """Puts back an earlier decision while the current one is still the decision that replaced it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    restore: Decision | None
+    expected: Decision | None
+
+
+class RestoreOutcome(BaseModel):
+    """Which decisions an undo put back, and which it left because someone changed them again."""
+
+    model_config = ConfigDict(frozen=True)
+
+    restored: tuple[str, ...]
+    skipped: tuple[str, ...]

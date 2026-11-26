@@ -1,21 +1,14 @@
-from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import quote
 
-import pytest
 from fastapi.testclient import TestClient
 
-from objectselector.catalog.indexer import run_index
 from objectselector.catalog.store import CatalogStore
 from objectselector.decisions.store import DecisionStore
-from objectselector.formats.park.container import ParkContainer, write_park
-from objectselector.server.app import create_app
+from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
+from objectselector.server.live import LiveHub
 from objectselector.settings.model import Settings
-from objectselector.similarity.analysis import run_grouping
-from objectselector.similarity.store import SimilarityStore
-from objectselector.themes.analysis import run_theme_analysis
-from objectselector.themes.store import ThemeStore
 
 THEME = "json:rct2.scenery_group.scgtrees"
 TREE = "dat:00000001|TREE1   |00000005"
@@ -30,25 +23,6 @@ EXPORT = {
     "used_undecided": "leave",
     "kept_passive": "leave",
 }
-
-
-@pytest.fixture
-def client(settings: Settings, container: ParkContainer, tmp_path: Path) -> Iterator[TestClient]:
-    catalog = CatalogStore(settings.cache.catalog_file)
-    run_index(settings, catalog, workers=1)
-    similarity = SimilarityStore(catalog.connection)
-    run_grouping(catalog, similarity)
-    run_theme_analysis(catalog, similarity, ThemeStore(catalog.connection))
-    settings.openrct2.landscape_directory.mkdir(parents=True)
-    (settings.openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
-    decisions = DecisionStore(settings.data.selections_file)
-    web = tmp_path / "web"
-    web.mkdir()
-    (web / "index.html").write_text("<p>editor</p>", encoding="utf-8")
-    with TestClient(create_app(open_context(settings, catalog, decisions), web)) as test_client:
-        yield test_client
-    decisions.close()
-    catalog.close()
 
 
 def path_key(key: str) -> str:
@@ -112,11 +86,29 @@ class TestEditorScenario:
         client.put(url, json={"decision": "keep", "all_colors": False})
         changed = client.put(url, json={"decision": "undecided", "all_colors": False}).json()
         assert changed["detail"]["origin"] == "own" and changed["detail"]["state"] == "undecided"
-        undone = client.put("/api/selections/1/objects/decisions", json={"decisions": changed["previous"]}).json()
-        assert undone["previous"] == {TREE: "undecided"}
+        reversal = {"restore": changed["previous"][TREE], "expected": "undecided"}
+        undone = client.post("/api/selections/1/objects/restore", json={"reversals": {TREE: reversal}}).json()
+        assert undone == {"restored": [TREE], "skipped": []}
         assert client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()["own"] == "keep"
-        missing = {"decisions": {"json:missing": "keep"}}
-        assert client.put("/api/selections/1/objects/decisions", json=missing).status_code == 404
+        again = client.post("/api/selections/1/objects/restore", json={"reversals": {TREE: reversal}}).json()
+        assert again == {"restored": [], "skipped": [TREE]}
+        missing = {"reversals": {"json:missing": reversal}}
+        assert client.post("/api/selections/1/objects/restore", json=missing).status_code == 404
+
+    def test_theme_decisions_can_be_undone(self, client: TestClient) -> None:
+        url = f"/api/selections/1/themes/{path_key(THEME)}"
+        decided = client.put(f"{url}/decision", json={"decision": "keep"}).json()
+        undo = {"restore": decided["previous"], "expected": "keep"}
+        assert client.post(f"{url}/restore", json=undo).json() == {"restored": [THEME], "skipped": []}
+        assert client.get(url).json()["theme"]["decision"] is None
+        later = {"restore": "undecided", "expected": None}
+        assert client.post(f"{url}/restore", json=later).status_code == 422
+
+    def test_changes_need_to_name_their_editor_page(self, client: TestClient) -> None:
+        response = client.post("/api/selections", json={"name": "City"}, headers={CLIENT_HEADER: ""})
+        assert response.status_code == 422
+        del client.headers[CLIENT_HEADER]
+        assert client.post("/api/selections", json={"name": "Town"}).status_code == 422
 
     def test_images(self, client: TestClient) -> None:
         detail = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
@@ -221,10 +213,11 @@ def test_game_font_is_served_from_the_installation(
     assert client.get("/api/interface/fonts/huge").status_code == 422
 
 
-def test_missing_web_build_explains_itself(settings: Settings, tmp_path: Path) -> None:
+def test_missing_web_build_explains_itself(settings: Settings, live: LiveHub, tmp_path: Path) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
-    with TestClient(create_app(open_context(settings, catalog, decisions), tmp_path / "none")) as test_client:
+    app = create_app(open_context(settings, catalog, decisions, live), tmp_path / "none")
+    with TestClient(app) as test_client:
         assert "just web" in test_client.get("/").text
     decisions.close()
     catalog.close()
