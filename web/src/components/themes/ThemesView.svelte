@@ -7,6 +7,7 @@
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
+  import { keepScroll } from "../../lib/scroll";
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -17,9 +18,11 @@
 
   interface Props {
     selection: number;
+    /** Whether this view is the one on screen; a hidden view keeps its place and catches up when shown. */
+    active: boolean;
   }
 
-  let { selection }: Props = $props();
+  let { selection, active }: Props = $props();
 
   const SOURCES: SourceFilter[] = ["all", "built_in", "custom"];
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
@@ -37,6 +40,7 @@
   let flashes = $state<Record<string, Flash>>({});
   const themes = new PagedList<ThemeCard>((offset, limit) => api.themes(selection, query, offset, limit));
   let lastSignature = "";
+  let loadedRevision = -1;
 
   $effect(() => {
     const value = search;
@@ -56,9 +60,12 @@
 
   $effect(() => {
     const signature = `${selection}|${JSON.stringify(query)}`;
-    void app.revision;
+    const revision = app.revision;
+    if (!active) return;
     const sameView = signature === lastSignature;
+    if (sameView && revision === loadedRevision) return;
     lastSignature = signature;
+    loadedRevision = revision;
     // Reloading reads the list it replaces; untracked, so the new list does not start another reload.
     untrack(() => void app.guard(() => themes.reload(sameView)));
   });
@@ -92,7 +99,7 @@
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.dialogOpen) return;
+    if (!active || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.dialogOpen) return;
     if (event.key.toLowerCase() === "z" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       void app.undoLast();
@@ -155,7 +162,7 @@
             </select>
           </label>
         </div>
-        <div class="scroller">
+        <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each themes.items as theme (theme.key)}
               <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} />
@@ -173,7 +180,7 @@
   </Window>
 
   {#if openKey !== null}
-    <ThemePanel {selection} themeKey={openKey} />
+    <ThemePanel {selection} themeKey={openKey} {active} />
   {:else}
     <Window title={text.themes} frame="grey" page="yellow" size="side">
       <p class="panel">{text.pickTheme}</p>

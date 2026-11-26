@@ -12,6 +12,8 @@
   import { app } from "./lib/app.svelte";
   import { text } from "./lib/messages";
 
+  const OBJECT_SCOPES = ["objects", "rides"] as const;
+
   onMount(() => {
     void app.start();
   });
@@ -23,13 +25,18 @@
     <p class="error scheme-red raised" role="alert">{text.errorPrefix} {app.error}</p>
   {/if}
   {#if app.selection !== null}
-    {#if app.view === "themes"}
-      <ThemesView selection={app.selection} />
-    {:else}
-      {#key app.view}
-        <ObjectsView selection={app.selection} scope={app.view} />
-      {/key}
+    {#if app.visited.includes("themes")}
+      <div class="page" class:shown={app.view === "themes"}>
+        <ThemesView selection={app.selection} active={app.view === "themes"} />
+      </div>
     {/if}
+    {#each OBJECT_SCOPES as scope (scope)}
+      {#if app.visited.includes(scope)}
+        <div class="page" class:shown={app.view === scope}>
+          <ObjectsView selection={app.selection} {scope} active={app.view === scope} />
+        </div>
+      {/if}
+    {/each}
   {:else}
     <p class="empty outlined">{text.loading}</p>
   {/if}
@@ -53,6 +60,16 @@
     flex-direction: column;
     gap: calc(3 * var(--pixel));
     padding: calc(3 * var(--pixel));
+  }
+
+  .page {
+    display: none;
+  }
+
+  .page.shown {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
 
   .error {

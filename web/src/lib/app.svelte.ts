@@ -64,7 +64,9 @@ class AppState {
   toast = $state<Toast | null>(null);
   note = $state<StatusNote | null>(null);
   private lastUndo: Undo | null = null;
-  private revealed: Reveal | null = null;
+  /** Views opened so far; each stays in place while hidden, so coming back finds it as it was left. */
+  visited = $state<View[]>([this.view]);
+  revealed = $state<Reveal | null>(null);
   readonly live = new LiveConnection({
     onChange: (change) => this.heard(change),
     onMissed: () => void this.catchUp(),
@@ -95,21 +97,15 @@ class AppState {
 
   show(view: View): void {
     this.view = view;
+    if (!this.visited.includes(view)) this.visited = [...this.visited, view];
     remember("view", { name: view });
     history.replaceState(null, "", `#${view}`);
   }
 
-  /** Switches to the view listing ``key`` and opens that object in its panel. */
+  /** Switches to the view listing ``key``; that view picks up ``revealed`` and opens the object in its panel. */
   reveal(key: string, listing: Listing): void {
     this.revealed = { key, listing };
     this.show(RIDE_LISTINGS.includes(listing) ? "rides" : "objects");
-  }
-
-  /** Hands a pending reveal to the object view that opens it, once. */
-  takeRevealed(): Reveal | null {
-    const revealed = this.revealed;
-    this.revealed = null;
-    return revealed;
   }
 
   /** Asks lists and counts to catch up with saved changes, once per burst of quick decisions. */

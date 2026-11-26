@@ -12,6 +12,8 @@
   interface Props {
     selection: number;
     themeKey: string;
+    /** Whether the theme view is on screen; a hidden panel catches up when shown. */
+    active: boolean;
   }
 
   interface MemberMenu {
@@ -28,13 +30,16 @@
     { label: text.later, value: "undecided" },
   ];
 
-  let { selection, themeKey }: Props = $props();
+  let { selection, themeKey, active }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
+  let loaded = "";
   let menu = $state<MemberMenu | null>(null);
 
   $effect(() => {
     const key = themeKey;
-    void app.revision;
+    const signature = `${selection}|${key}|${app.revision}`;
+    if (!active || signature === loaded) return;
+    loaded = signature;
     void app.guard(async () => {
       detail = await api.theme(selection, key);
     });

@@ -13,6 +13,8 @@
   interface Props {
     selection: number;
     objectKey: string;
+    /** Whether the view holding this panel is on screen; a hidden panel catches up when shown. */
+    active: boolean;
     frame: Scheme;
     filesOpen: boolean;
     focusedCard: boolean;
@@ -22,8 +24,9 @@
     onNext: () => void;
   }
 
-  let { selection, objectKey, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
+  let { selection, objectKey, active, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
   let detail = $state<ObjectDetail | null>(null);
+  let loaded = "";
   let rotation = $state(0);
 
   const MODES: { label: string; value: Decision | null }[] = [
@@ -42,7 +45,9 @@
 
   $effect(() => {
     const key = objectKey;
-    void app.revision;
+    const signature = `${selection}|${key}|${app.revision}`;
+    if (!active || signature === loaded) return;
+    loaded = signature;
     void app.guard(async () => {
       const loaded = await api.object(selection, key);
       if (loaded.key !== detail?.key) rotation = 0;

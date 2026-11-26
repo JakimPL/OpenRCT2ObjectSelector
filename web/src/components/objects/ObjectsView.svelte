@@ -17,6 +17,7 @@
     RideFacets,
     StatusFilter,
   } from "../../lib/types";
+  import { keepScroll } from "../../lib/scroll";
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
@@ -30,9 +31,11 @@
   interface Props {
     selection: number;
     scope: "objects" | "rides";
+    /** Whether this view is the one on screen; a hidden view keeps its place and catches up when shown. */
+    active: boolean;
   }
 
-  let { selection, scope }: Props = $props();
+  let { selection, scope, active }: Props = $props();
 
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
   const SORTS: ObjectSort[] = ["name", "theme", "author", "colors", "quality"];
@@ -65,14 +68,7 @@
     queries: {} as Partial<Record<Listing, ObjectQuery>>,
   });
   const belongsHere = (candidate: Listing): boolean => RIDE_LISTINGS.includes(candidate) === inRides;
-  /** Another view can ask for one object, which then opens in the panel inside its own listing. */
-  const revealed = app.takeRevealed();
-  const startListing =
-    revealed !== null && belongsHere(revealed.listing)
-      ? revealed.listing
-      : belongsHere(remembered.listing)
-        ? remembered.listing
-        : DEFAULT_QUERY.listing;
+  const startListing = belongsHere(remembered.listing) ? remembered.listing : DEFAULT_QUERY.listing;
   const initialQuery: ObjectQuery = {
     ...DEFAULT_QUERY,
     ...remembered.queries[startListing],
@@ -83,11 +79,14 @@
   let facets = $state<RideFacets>(NO_FACETS);
   let search = $state(initialQuery.text);
   let focus = $state(0);
-  let shownKey = $state<string | null>(revealed?.key ?? null);
+  let shownKey = $state<string | null>(null);
   let filesOpen = $state(recall("files-panel", { open: false }).open);
   let flashes = $state<Record<string, Flash>>({});
   const objects = new PagedList<ObjectCard>((offset, limit) => api.objects(selection, query, offset, limit));
   let lastSignature = "";
+  let loadedRevision = -1;
+  /** An object asked for from another view, shown once its listing has loaded. */
+  let pendingShown: string | null = null;
   let focusedKey: string | undefined;
   let reloads = 0;
 
@@ -123,16 +122,35 @@
     remember("files-panel", { open: filesOpen });
   });
 
+  /** Opens an object another view asked for, switching to its listing first when needed. */
+  $effect(() => {
+    const request = app.revealed;
+    if (request === null || !active || !belongsHere(request.listing)) return;
+    untrack(() => {
+      app.revealed = null;
+      const loaded = lastSignature !== "";
+      if (loaded && query.listing === request.listing) {
+        shownKey = request.key;
+        return;
+      }
+      pendingShown = request.key;
+      if (query.listing !== request.listing) chooseListing(request.listing);
+    });
+  });
+
   $effect(() => {
     const signature = `${selection}|${JSON.stringify(query)}`;
-    void app.revision;
+    const revision = app.revision;
+    if (!active) return;
     const sameView = signature === lastSignature;
-    const firstLoad = lastSignature === "";
+    if (sameView && revision === loadedRevision) return;
     lastSignature = signature;
-    if (!sameView && !firstLoad) {
+    loadedRevision = revision;
+    if (!sameView) {
       focus = 0;
       focusedKey = undefined;
-      shownKey = null;
+      shownKey = pendingShown;
+      pendingShown = null;
     }
     const reload = ++reloads;
     // Reloading reads the list it replaces; untracked, so the new list does not start another reload.
@@ -202,7 +220,7 @@
 
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    const blocked = app.dialogOpen || event.ctrlKey || event.metaKey || event.altKey;
+    const blocked = !active || app.dialogOpen || event.ctrlKey || event.metaKey || event.altKey;
     if (TYPING_TARGETS.has(target.tagName) || blocked) return;
     const actions: Record<string, () => void> = {
       k: () => void decide(focus, "keep", false),
@@ -293,7 +311,7 @@
             </div>
           {/if}
         </div>
-        <div class="scroller">
+        <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each objects.items as card, index (card.key)}
               {#if grouped && card.ride_type !== objects.items[index - 1]?.ride_type}
@@ -324,6 +342,7 @@
     <ObjectPanel
       {selection}
       objectKey={panelKey}
+      {active}
       frame={inRides ? "red" : "grey"}
       filesOpen={filesOpen}
       onToggleFiles={() => (filesOpen = !filesOpen)}
