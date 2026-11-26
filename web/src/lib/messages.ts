@@ -197,6 +197,8 @@ export const text = {
   othersChanged: "Updated with changes from someone else",
   selectionRemoved: "Someone else deleted the selection you had open, so the first one is open now.",
   reconnecting: "Lost touch with the editor. Reconnecting…",
+  overLimits: (items: string[]) => `Over the park limit: ${items.join(" · ")}`,
+  limitItem: (type: string, kept: number, limit: number) => `${type} ${fmt(kept)} of ${fmt(limit)}`,
   options: "Options",
   optionsTitle: "Options",
   optionsHint: "These options are saved in this browser only. Other people keep their own.",

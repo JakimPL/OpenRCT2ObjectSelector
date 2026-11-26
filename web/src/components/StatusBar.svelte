@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from "../lib/app.svelte";
-  import { text } from "../lib/messages";
+  import { text, typeNames } from "../lib/messages";
   import Icon from "./Icon.svelte";
 
   let progress = $derived.by(() => {
@@ -11,6 +11,13 @@
       : { label: text.progressSets(summary.decided_sets, summary.sets), share: summary.decided_sets / Math.max(1, summary.sets) };
   });
 
+  /** Object types kept beyond what one park can hold; exports of this selection would stop there. */
+  let overLimit = $derived.by(() => {
+    const over = (app.summary?.types ?? []).filter((type) => type.kept > type.limit);
+    if (over.length === 0) return "";
+    return text.overLimits(over.map((type) => text.limitItem(typeNames[type.object_type], type.kept, type.limit)));
+  });
+
   type SaveState = "failed" | "saving" | "saved" | "idle";
 
   let saveState = $derived<SaveState>(app.failure ? "failed" : app.pending > 0 ? "saving" : app.lastSaved ? "saved" : "idle");
@@ -19,6 +26,9 @@
 <footer class="status scheme-green raised">
   <div class="meter"><div style:width="{Math.round(progress.share * 100)}%"></div></div>
   <span class="progress">{progress.label}</span>
+  <span class="limits" role="status" title={overLimit}>
+    {#if overLimit}<span class="over"><Icon name="warning" /> {overLimit}</span>{/if}
+  </span>
   <span class="note" role="status">
     {#if !app.live.connected}
       <span class="lost"><Icon name="warning" />{text.reconnecting}</span>
@@ -47,6 +57,7 @@
     gap: calc(4 * var(--pixel));
     padding: calc(2 * var(--pixel)) calc(4 * var(--pixel));
     min-width: 0;
+    white-space: nowrap;
   }
 
   .status .meter {
@@ -55,12 +66,29 @@
   }
 
   .progress,
-  .note {
+  .note,
+  .limits {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+
+  /* Takes the free middle of the bar, so the other slots stay put while a warning comes and goes. */
+  .limits {
+    flex: 1 1 0;
+  }
+
+  .over {
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: 100%;
+    vertical-align: middle;
+    padding: 0 calc(3 * var(--pixel));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--paper);
+    background: var(--reject);
   }
 
   .lost {
