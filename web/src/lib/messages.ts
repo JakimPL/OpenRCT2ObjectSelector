@@ -240,7 +240,7 @@ export const text = {
   selections: "Selections",
   selectionsTitle: "Selections",
   tabYours: "Your selections",
-  tabImport: "Import from a landscape",
+  tabImport: "Import from a park",
   tabCombine: "Combine",
   current: "Current",
   open: "Open",
@@ -253,7 +253,7 @@ export const text = {
   copyName: (name: string) => `${name} (copy)`,
   newEmpty: "New empty selection",
   name: "Name",
-  park: "Landscape or save",
+  park: "Landscape, scenario or saved game",
   parksHint: "Lists .park files from your landscape, save and scenario folders. Old .sv6 and .sc6 saves aren’t supported.",
   noParks: "No .park files found in your OpenRCT2 folders.",
   missingTitle: "Theme objects missing from the park",
@@ -262,6 +262,19 @@ export const text = {
     theme: ["Let the theme keep them", "Kept themes bring all their objects, including ones the park left out."],
     undecided: ["Leave them undecided", "Missing objects wait for your decision."],
   },
+  takeTitle: "Which objects to take",
+  takeOptions: {
+    loaded: ["Everything the park loads", "Includes objects that are loaded but appear nowhere in the park."],
+    in_use: ["Only what the park uses", "Objects on the map or used by a ride, plus the themes they belong to."],
+  },
+  passiveTitle: "Objects the player cannot build",
+  passiveOptions: {
+    undecided: ["Leave them undecided", "Scenery the park shows on its map but keeps out of the building menus."],
+    keep: ["Keep them too", "They are kept like every other object of the park."],
+  },
+  parkFacts: (inUse: number, passive: number, skipped: number) =>
+    `The park uses ${fmt(inUse)} of its objects, ${fmt(passive)} are passive, and ${fmt(skipped)} loaded but unused objects were left out.`,
+  ridesNotExact: "This park's ride list could not be read fully, so all its ride, station and music objects count as used.",
   importButton: "Import",
   importing: "Importing…",
   importReport: (themes: number, objects: number, inherited: number, missing: number) =>

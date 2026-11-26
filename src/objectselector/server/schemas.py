@@ -3,7 +3,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 from objectselector.browse.combining import Operation
-from objectselector.browse.importing import ImportReport, MissingMembers
+from objectselector.browse.importing import ImportReport, MissingMembers, PassiveObjects, Take
 from objectselector.browse.listings import Listing, ListingGroup
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
@@ -90,6 +90,8 @@ class ImportBody(Schema):
     name: str
     park: str
     missing_members: MissingMembers
+    take: Take
+    passive_objects: PassiveObjects
 
 
 class ImportResult(Schema):

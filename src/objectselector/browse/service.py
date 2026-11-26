@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from objectselector.browse.combining import Combination, Operation, combine
-from objectselector.browse.importing import ImportReport, MissingMembers, import_park
+from objectselector.browse.importing import ImportOptions, ImportReport, import_park
 from objectselector.browse.selection import selected_references
 from objectselector.browse.states import SelectionState, compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
@@ -98,12 +98,12 @@ class EditorService:
             for path in sorted(directory.glob(PARK_PATTERN))
         ]
 
-    def import_selection(self, *, name: str, park: str, missing: MissingMembers) -> tuple[Selection, ImportReport]:
-        """Creates a new selection that loads what the park loads."""
+    def import_selection(self, *, name: str, park: str, options: ImportOptions) -> tuple[Selection, ImportReport]:
+        """Creates a new selection from the objects of a landscape, scenario or saved game."""
         found = next((item for item in self.parks() if item.identifier == park), None)
         if found is None:
             raise UnknownParkError(park)
-        imported = import_park(self.view, found.path.read_bytes(), missing)
+        imported = import_park(self.view, found.path.read_bytes(), options)
         created = self.decisions.create_with(name, imported.themes, imported.objects)
         return created, imported.report
 

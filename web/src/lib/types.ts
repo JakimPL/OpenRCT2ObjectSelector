@@ -213,6 +213,14 @@ export interface ExportResult {
 }
 
 export type MissingMembers = "reject" | "theme" | "undecided";
+export type Take = "loaded" | "in_use";
+export type PassiveObjects = "undecided" | "keep";
+
+export interface ImportOptions {
+  missing_members: MissingMembers;
+  take: Take;
+  passive_objects: PassiveObjects;
+}
 export type Operation = "union" | "intersection" | "difference" | "symmetric_difference";
 
 export interface ParkItem {
@@ -227,6 +235,10 @@ export interface ImportReport {
   inherited_objects: number;
   missing_members: number;
   unknown: string[];
+  in_use: number;
+  passive: number;
+  skipped_unused: number;
+  rides_exact: boolean;
 }
 
 export interface ImportResult {

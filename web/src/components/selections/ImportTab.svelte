@@ -4,20 +4,25 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import type { ImportResult, MissingMembers, ParkItem } from "../../lib/types";
+  import type { ImportResult, MissingMembers, ParkItem, PassiveObjects, Take } from "../../lib/types";
+  import OptionGroup from "../OptionGroup.svelte";
 
   interface Props {
     onDone: () => void;
   }
 
   let { onDone }: Props = $props();
-  const OPTIONS: MissingMembers[] = ["reject", "theme", "undecided"];
+  const MISSING: MissingMembers[] = ["reject", "theme", "undecided"];
+  const TAKES: Take[] = ["loaded", "in_use"];
+  const PASSIVE: PassiveObjects[] = ["undecided", "keep"];
   const PARK_SUFFIX = /\.park$/i;
 
   let parks = $state<ParkItem[]>([]);
   let park = $state("");
   let name = $state("");
   let missing = $state<MissingMembers>("reject");
+  let take = $state<Take>("loaded");
+  let passive = $state<PassiveObjects>("undecided");
   let busy = $state(false);
   let result = $state<ImportResult | null>(null);
 
@@ -40,7 +45,7 @@
   async function importPark(): Promise<void> {
     busy = true;
     await app.save(async () => {
-      result = await api.importSelection(name.trim(), park, missing);
+      result = await api.importSelection(name.trim(), park, { missing_members: missing, take, passive_objects: passive });
       await app.reloadSelections();
       await app.choose(result.selection.identifier);
     });
@@ -66,23 +71,16 @@
     </label>
     <span class="faint">{text.parksHint}</span>
     <label class="field-label">{text.name}<input class="field" bind:value={name} /></label>
-    <fieldset class="group">
-      <legend>{text.missingTitle}</legend>
-      {#each OPTIONS as option (option)}
-        <label class="option" class:chosen={missing === option}>
-          <input type="radio" name="missing" value={option} bind:group={missing} />
-          <span>
-            <span>{text.missingOptions[option][0]}</span>
-            <span class="faint">{text.missingOptions[option][1]}</span>
-          </span>
-        </label>
-      {/each}
-    </fieldset>
+    <OptionGroup title={text.takeTitle} options={text.takeOptions} order={TAKES} value={take} onChange={(value) => (take = value)} />
+    <OptionGroup title={text.passiveTitle} options={text.passiveOptions} order={PASSIVE} value={passive} onChange={(value) => (passive = value)} />
+    <OptionGroup title={text.missingTitle} options={text.missingOptions} order={MISSING} value={missing} onChange={(value) => (missing = value)} />
     {#if result}
       {@const report = result.report}
       <p class="notice" role="status">
         {text.importReport(report.kept_themes, report.kept_objects, report.inherited_objects, report.missing_members)}
       </p>
+      <p class="notice" role="status">{text.parkFacts(report.in_use, report.passive, report.skipped_unused)}</p>
+      {#if !report.rides_exact}<p class="notice bad">{text.ridesNotExact}</p>{/if}
       {#if report.unknown.length}
         <p class="notice bad">{text.unknownObjects(report.unknown.length)} {report.unknown.join(", ")}</p>
       {/if}
@@ -95,37 +93,3 @@
     </div>
   {/if}
 </div>
-
-<style>
-  fieldset {
-    display: flex;
-    flex-direction: column;
-    gap: calc(2 * var(--pixel));
-  }
-
-  .option {
-    display: flex;
-    align-items: flex-start;
-    gap: calc(4 * var(--pixel));
-    padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
-    cursor: pointer;
-  }
-
-  .option:hover,
-  .option.chosen {
-    background: var(--shade-lighter);
-  }
-
-  .option.chosen {
-    box-shadow: inset 0 0 0 var(--pixel) var(--shade-mid-dark);
-  }
-
-  .option input {
-    margin-top: calc(1 * var(--pixel));
-  }
-
-  .option > span {
-    display: flex;
-    flex-direction: column;
-  }
-</style>

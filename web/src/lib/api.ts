@@ -3,7 +3,7 @@ import type {
   Decision,
   ExportResult,
   ImportResult,
-  MissingMembers,
+  ImportOptions,
   ObjectCard,
   ObjectDecisionResult,
   ObjectDetail,
@@ -61,10 +61,10 @@ export const api = {
     request<Selection>(`${base(selection)}/duplicate`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteSelection: (selection: number) => request<void>(base(selection), { method: "DELETE" }),
   parks: () => request<ParkItem[]>("/api/parks"),
-  importSelection: (name: string, park: string, missingMembers: MissingMembers) =>
+  importSelection: (name: string, park: string, options: ImportOptions) =>
     request<ImportResult>("/api/selections/import", {
       method: "POST",
-      body: JSON.stringify({ name, park, missing_members: missingMembers }),
+      body: JSON.stringify({ name, park, ...options }),
     }),
   combine: (first: number, second: number, operation: Operation, name: string, dryRun: boolean) =>
     request<CombineResult>("/api/selections/combine", {

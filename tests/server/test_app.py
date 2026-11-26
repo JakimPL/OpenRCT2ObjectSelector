@@ -141,7 +141,13 @@ class TestEditorScenario:
         assert client.post("/api/selections/1/export", json=body).status_code == 200
         parks = client.get("/api/parks").json()
         assert {"identifier": "landscape/Mine.park", "folder": "landscape", "name": "Mine.park"} in parks
-        request = {"name": "Imported", "park": "landscape/Mine.park", "missing_members": "reject"}
+        request = {
+            "name": "Imported",
+            "park": "landscape/Mine.park",
+            "missing_members": "reject",
+            "take": "loaded",
+            "passive_objects": "undecided",
+        }
         imported = client.post("/api/selections/import", json=request)
         assert imported.status_code == 201
         result = imported.json()

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from objectselector import messages
+from objectselector.browse.importing import ImportOptions
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
@@ -95,7 +96,8 @@ def selections_router(service: EditorService) -> APIRouter:
 
     @router.post("/import", status_code=201)
     def import_selection(body: ImportBody) -> ImportResult:
-        created, report = service.import_selection(name=body.name.strip(), park=body.park, missing=body.missing_members)
+        options = ImportOptions(take=body.take, passive=body.passive_objects, missing=body.missing_members)
+        created, report = service.import_selection(name=body.name.strip(), park=body.park, options=options)
         return ImportResult(selection=SelectionItem(identifier=created.identifier, name=created.name), report=report)
 
     @router.post("/combine")
