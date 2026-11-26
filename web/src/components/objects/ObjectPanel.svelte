@@ -8,7 +8,7 @@
   import Icon from "../Icon.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
-  import { cycle, decisionMessage, ringClass } from "./decisions";
+  import { cycle, decisionMessage, reversals, ringClass } from "./decisions";
 
   interface Props {
     selection: number;
@@ -63,9 +63,9 @@
     await app.save(async () => {
       const result = await api.decideObject(selection, key, decision, false);
       detail = key === detail?.key ? result.detail : detail;
-      app.notify(decisionMessage(name, decision, 1), async () => {
-        await api.restoreObjects(selection, result.previous);
-      });
+      app.notify(decisionMessage(name, decision, 1), () =>
+        api.restoreObjects(selection, reversals(result.previous, decision)),
+      );
     });
     app.changed();
   }

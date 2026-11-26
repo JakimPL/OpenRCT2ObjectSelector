@@ -6,7 +6,7 @@
   import GroupBox from "../GroupBox.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
-  import { cycle, decisionMessage, ringClass, themeMessage } from "../objects/decisions";
+  import { cycle, decisionMessage, reversals, ringClass, themeMessage } from "../objects/decisions";
 
   interface Props {
     selection: number;
@@ -31,9 +31,9 @@
     detail = { ...detail, theme: { ...theme, decision: next } };
     await app.save(async () => {
       const result = await api.decideTheme(selection, theme.key, next);
-      app.notify(themeMessage(theme.name, next), async () => {
-        await api.decideTheme(selection, theme.key, result.previous);
-      });
+      app.notify(themeMessage(theme.name, next), () =>
+        api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
+      );
     });
     app.changed();
   }
@@ -46,9 +46,9 @@
         const changed = { ...member, own: result.detail.own, state: result.detail.state, origin: result.detail.origin };
         detail = { ...detail, members: detail.members.map((item) => (item.key === member.key ? changed : item)) };
       }
-      app.notify(decisionMessage(member.name, next, 1), async () => {
-        await api.restoreObjects(selection, result.previous);
-      });
+      app.notify(decisionMessage(member.name, next, 1), () =>
+        api.restoreObjects(selection, reversals(result.previous, next)),
+      );
     });
     app.changed();
   }

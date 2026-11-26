@@ -20,7 +20,7 @@
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
   import Window from "../Window.svelte";
-  import { decisionMessage, flashOf, optimistic, type Flash } from "./decisions";
+  import { decisionMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
@@ -183,9 +183,9 @@
     const colors = allColors ? card.colors : 1;
     const saved = await app.save(async () => {
       const result = await api.decideObject(selection, card.key, decision, allColors);
-      app.notify(decisionMessage(card.name, decision, colors), async () => {
-        await api.restoreObjects(selection, result.previous);
-      });
+      app.notify(decisionMessage(card.name, decision, colors), () =>
+        api.restoreObjects(selection, reversals(result.previous, decision)),
+      );
     });
     if (!saved) objects.patch(card.key, card);
     app.changed();

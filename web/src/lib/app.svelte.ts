@@ -1,6 +1,8 @@
 import { api, ApiError } from "./api";
+import { CLIENT_ID } from "./client";
+import { LiveConnection } from "./live.svelte";
 import { text } from "./messages";
-import type { Selection, Summary } from "./types";
+import type { ChangeMessage, RestoreOutcome, Selection, Summary } from "./types";
 
 export type View = "themes" | "objects" | "rides";
 
@@ -11,9 +13,18 @@ function viewInAddress(): View | null {
   return VIEWS.find((view) => location.hash === `#${view}`) ?? null;
 }
 
+/** Puts back what a change replaced, as far as nobody has changed it again since. */
+export type Undo = () => Promise<RestoreOutcome>;
+
 export interface Toast {
   message: string;
-  undo: (() => Promise<void>) | null;
+  undo: Undo | null;
+}
+
+/** A quiet line in the status bar; a newer note replaces the older one. */
+export interface StatusNote {
+  message: string;
+  at: Date;
 }
 
 interface SaveFailure {
@@ -60,10 +71,16 @@ class AppState {
   lastSaved = $state<Date | null>(null);
   failure = $state<SaveFailure | null>(null);
   toast = $state<Toast | null>(null);
+  note = $state<StatusNote | null>(null);
+  readonly live = new LiveConnection({
+    onChange: (change) => this.heard(change),
+    onMissed: () => void this.catchUp(),
+  });
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   async start(): Promise<void> {
+    this.live.start();
     await this.guard(async () => {
       this.selections = await api.selections();
       const remembered = recall("selection", { identifier: -1 }).identifier;
@@ -104,6 +121,38 @@ class AppState {
     this.selections = await api.selections();
   }
 
+  /** Reloads the list of selections and moves away from the open one if someone deleted it. */
+  async syncSelections(): Promise<void> {
+    await this.reloadSelections();
+    const first = this.selections[0];
+    if (this.selection === null || first === undefined) return;
+    if (this.selections.some((item) => item.identifier === this.selection)) return;
+    this.tell(text.selectionRemoved);
+    await this.choose(first.identifier);
+  }
+
+  /** Brings what someone else saved onto this page; this page's own changes already show. */
+  heard(change: ChangeMessage): void {
+    if (change.origin === CLIENT_ID) return;
+    if (change.kind === "selections") {
+      void this.guard(() => this.syncSelections());
+      return;
+    }
+    if (change.selection !== this.selection) return;
+    this.tell(text.othersChanged);
+    this.changed();
+  }
+
+  /** Reloads everything after changes went by unheard. */
+  async catchUp(): Promise<void> {
+    await this.guard(() => this.syncSelections());
+    this.changed();
+  }
+
+  tell(message: string): void {
+    this.note = { message, at: new Date() };
+  }
+
   async createSelection(name: string): Promise<void> {
     await this.guard(async () => {
       const created = await api.createSelection(name);
@@ -137,7 +186,7 @@ class AppState {
     }
   }
 
-  notify(message: string, undo: (() => Promise<void>) | null): void {
+  notify(message: string, undo: Undo | null): void {
     clearTimeout(this.toastTimer);
     this.toast = { message, undo };
     this.toastTimer = setTimeout(() => (this.toast = null), TOAST_DURATION);
@@ -147,10 +196,13 @@ class AppState {
     const undo = this.toast?.undo;
     this.toast = null;
     if (!undo) return;
-    if (await this.save(undo)) {
-      this.notify(text.undone, null);
-      this.changed();
-    }
+    const saved = await this.save(async () => this.undone(await undo()));
+    if (saved) this.changed();
+  }
+
+  private undone(outcome: RestoreOutcome): void {
+    if (outcome.skipped.length > 0) this.tell(text.undoSkipped(outcome.skipped.length));
+    if (outcome.restored.length > 0) this.notify(text.undone, null);
   }
 
   async guard(action: () => Promise<void>): Promise<void> {

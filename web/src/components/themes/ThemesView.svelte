@@ -81,9 +81,9 @@
     flash(theme.key, flashOf(next));
     const saved = await app.save(async () => {
       const result = await api.decideTheme(selection, theme.key, next);
-      app.notify(themeMessage(theme.name, next), async () => {
-        await api.decideTheme(selection, theme.key, result.previous);
-      });
+      app.notify(themeMessage(theme.name, next), () =>
+        api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
+      );
     });
     if (!saved) themes.patch(theme.key, theme);
     app.changed();

@@ -10,6 +10,6 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    proxy: { "/api": BACKEND },
+    proxy: { "/api": { target: BACKEND, ws: true } },
   },
 });

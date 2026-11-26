@@ -19,6 +19,13 @@
 <footer class="status scheme-green raised">
   <div class="meter"><div style:width="{Math.round(progress.share * 100)}%"></div></div>
   <span class="progress">{progress.label}</span>
+  <span class="note" role="status">
+    {#if !app.live.connected}
+      <span class="lost"><Icon name="warning" />{text.reconnecting}</span>
+    {:else if app.note}
+      <span class="faint">{text.noteAt(app.note.message, app.note.at)}</span>
+    {/if}
+  </span>
   <span class="save" role="status">
     <span class="state" class:shown={saveState === "idle"} aria-hidden={saveState !== "idle"}>{text.autosave}</span>
     <span class="state" class:shown={saveState === "saving"} aria-hidden={saveState !== "saving"}><span class="spinner"></span>{text.saving}</span>
@@ -47,12 +54,22 @@
     min-width: 60px;
   }
 
-  .progress {
+  .progress,
+  .note {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .lost {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(3 * var(--pixel));
+    padding: 0 calc(3 * var(--pixel));
+    color: var(--paper);
+    background: var(--reject);
   }
 
   .save {

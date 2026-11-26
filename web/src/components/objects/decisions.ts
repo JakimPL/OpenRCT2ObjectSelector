@@ -1,5 +1,10 @@
 import { text } from "../../lib/messages";
-import type { Decision, ObjectCard, State, ThemeDecision } from "../../lib/types";
+import type { Decision, ObjectCard, Reversal, State, ThemeDecision } from "../../lib/types";
+
+/** How to undo a saved decision: put back each previous one while it is still the decision this page saved. */
+export function reversals(previous: Record<string, Decision | null>, saved: Decision | null): Record<string, Reversal> {
+  return Object.fromEntries(Object.entries(previous).map(([key, restore]) => [key, { restore, expected: saved }]));
+}
 
 export type Flash = "keep" | "reject" | "neutral";
 

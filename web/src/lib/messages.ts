@@ -189,6 +189,13 @@ export const text = {
   retry: "Retry",
   undo: "Undo",
   undone: "Undone.",
+  undoSkipped: (count: number) =>
+    `Left ${plural(count, "choice", "choices")} as ${count === 1 ? "it is" : "they are"}: someone else changed ${count === 1 ? "it" : "them"} after you.`,
+  othersChanged: "Updated with changes from someone else",
+  selectionRemoved: "Someone else deleted the selection you had open, so the first one is open now.",
+  reconnecting: "Lost touch with the editor. Reconnecting…",
+  noteAt: (message: string, time: Date) =>
+    `${message} · ${time.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
   dismiss: "Dismiss",
   withColors: (name: string, colors: number) => `“${name}” (${colors} colors)`,
   toastKept: (subject: string) => `Kept ${subject}.`,

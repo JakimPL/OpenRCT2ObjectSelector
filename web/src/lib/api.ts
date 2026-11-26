@@ -1,3 +1,4 @@
+import { CLIENT_HEADER, CLIENT_ID } from "./client";
 import type {
   CombineResult,
   Decision,
@@ -12,6 +13,8 @@ import type {
   Operation,
   Page,
   ParkItem,
+  RestoreOutcome,
+  Reversal,
   RideFacets,
   Selection,
   Summary,
@@ -35,10 +38,9 @@ function queryString(parameters: Record<string, QueryValue>): string {
 }
 
 async function request<Result>(path: string, init: RequestInit = {}): Promise<Result> {
-  const response = await fetch(path, {
-    ...init,
-    headers: init.body ? { "Content-Type": "application/json" } : undefined,
-  });
+  const headers: Record<string, string> = { [CLIENT_HEADER]: CLIENT_ID };
+  if (init.body) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const message =
@@ -84,10 +86,15 @@ export const api = {
   themes: (selection: number, query: ThemeQuery, offset: number, limit: number) =>
     request<Page<ThemeCard>>(`${base(selection)}/themes?${queryString({ ...query, offset, limit })}`),
   theme: (selection: number, key: string) => request<ThemeDetail>(`${base(selection)}/themes/${encodeKey(key)}`),
-  restoreObjects: (selection: number, decisions: Record<string, Decision | null>) =>
-    request<{ previous: Record<string, Decision | null> }>(`${base(selection)}/objects/decisions`, {
-      method: "PUT",
-      body: JSON.stringify({ decisions }),
+  restoreObjects: (selection: number, reversals: Record<string, Reversal>) =>
+    request<RestoreOutcome>(`${base(selection)}/objects/restore`, {
+      method: "POST",
+      body: JSON.stringify({ reversals }),
+    }),
+  restoreTheme: (selection: number, key: string, reversal: Reversal<ThemeDecision>) =>
+    request<RestoreOutcome>(`${base(selection)}/themes/${encodeKey(key)}/restore`, {
+      method: "POST",
+      body: JSON.stringify(reversal),
     }),
   decideTheme: (selection: number, key: string, decision: ThemeDecision | null) =>
     request<ThemeDecisionResult>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {

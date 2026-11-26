@@ -174,6 +174,36 @@ export interface ThemeDecisionResult {
   previous: ThemeDecision | null;
 }
 
+/** Puts back ``restore`` while the current decision is still ``expected``, the one this page saved. */
+export interface Reversal<Value extends Decision = Decision> {
+  restore: Value | null;
+  expected: Value | null;
+}
+
+export interface RestoreOutcome {
+  restored: string[];
+  skipped: string[];
+}
+
+export type ChangeKind = "objects" | "themes" | "selections";
+
+export interface ChangeMessage {
+  type: "change";
+  revision: number;
+  kind: ChangeKind;
+  selection: number;
+  keys: string[];
+  origin: string;
+}
+
+export interface HeartbeatMessage {
+  type: "heartbeat";
+  revision: number;
+  instance: string;
+}
+
+export type LiveMessage = ChangeMessage | HeartbeatMessage;
+
 export interface ThemeDetail {
   theme: ThemeCard;
   members: ObjectCard[];
