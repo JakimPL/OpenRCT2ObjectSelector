@@ -4,7 +4,19 @@ A tool for sorting through a large collection of OpenRCT2 objects. It finds dupl
 objects with problems. You keep or reject whole themes (scenery groups) or single objects in a web editor, then
 export a landscape that loads exactly what you kept.
 
-## Requirements
+## Download
+
+1. Install OpenRCT2 and set it up with RollerCoaster Tycoon 2, if you haven't already.
+2. Download the latest `ObjectSelector-…-windows.zip` from the
+   [Releases page](https://github.com/JakimPL/OpenRCT2ObjectSelector/releases).
+3. Unzip it anywhere and double-click `ObjectSelector.exe` in the `ObjectSelector` folder. The download includes
+   everything else it needs.
+
+Windows may say "Windows protected your PC", because the app isn't signed. Click **More info**, then **Run anyway**.
+
+## Running from source
+
+### Requirements
 
 * Windows with OpenRCT2 installed and set up with RollerCoaster Tycoon 2
 * Python 3.12 or newer
@@ -12,7 +24,7 @@ export a landscape that loads exactly what you kept.
 * [Node.js](https://nodejs.org/), to build the editor page
 * [just](https://just.systems/), to run the commands below
 
-## Installation
+### Installation
 
 ```bash
 just install
@@ -21,17 +33,12 @@ just web
 
 ## Usage
 
-1. Read your objects and group them. This takes a minute or two the first time and is quick afterwards:
+1. Double-click `ObjectSelector.exe`, or run `just start` from source. A black window opens and reads your objects.
+   The first time this takes a few minutes for a large collection; later starts are quick. Then the editor opens in
+   your browser at http://127.0.0.1:8737.
 
-   ```bash
-   just prepare
-   ```
-
-2. Start the editor and open the address it prints (normally http://127.0.0.1:8737):
-
-   ```bash
-   just serve
-   ```
+2. Keep the black window open while you work, and close it when you're done. Starting the selector again while it
+   runs opens the editor in your browser again.
 
 3. In **Themes**, keep or reject whole scenery groups. In **Objects**, decide single objects. Keyboard keys work on
    the outlined card: `K` keep, `A` keep all colors, `R` reject, `L` decide later, `F` follow its themes, `Z` undo,
@@ -93,8 +100,9 @@ they rely on stay exactly as they were. The dialog shows the full list of change
 
 ### Working together
 
-`just serve --expose` also lets other devices on your network open the editor, at the address it prints. The editor
-has no password, so use this only on a network you trust.
+Start the selector with `--expose` to let other devices on your network open the editor, at the address it prints:
+`just start --expose` from source, or `ObjectSelector.exe start --expose` in a command prompt opened in the app's
+folder. The editor has no password, so use this only on a network you trust.
 
 Everyone opens the address of that one running editor, and can work on the same selection at the same time:
 
@@ -105,7 +113,7 @@ Everyone opens the address of that one running editor, and can work on the same 
 * If the connection drops, the status bar says so, and the page reconnects and catches up on its own.
 * Options are saved per browser, so each person picks their own.
 
-`uv run objectselector paths` shows which folders the selector uses. Your selections are stored apart from the
+`ObjectSelector.exe paths` (or `uv run objectselector paths` from source) shows which folders the selector uses. Your selections are stored apart from the
 catalog, so indexing again never loses them.
 
 ## Development
@@ -116,4 +124,10 @@ just check
 just web-check
 ```
 
-`just test-integration` also reads the objects installed on this computer. Run `just` to see every command.
+`just test-integration` also reads the objects installed on this computer. `just prepare` and `just serve` run the two
+halves of `just start` on their own. Run `just` to see every command.
+
+### Releasing
+
+`just bundle` builds the Windows download into `dist`. Pushing a tag that matches the version in `pyproject.toml`,
+such as `v0.1.0`, builds it on GitHub and attaches the zip to a new release.

@@ -21,6 +21,10 @@ bundle: web
     $version = uv run python -c "from objectselector import __version__; print(__version__)"; Compress-Archive -Path dist/ObjectSelector -DestinationPath "dist/ObjectSelector-$version-windows.zip" -Force
 
 [group("app")]
+start *options:
+    uv run objectselector start {{ options }}
+
+[group("app")]
 prepare:
     uv run objectselector index
     uv run objectselector group
