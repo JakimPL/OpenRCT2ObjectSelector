@@ -65,6 +65,7 @@ class AppState {
   exportOpen = $state(false);
   selectionsOpen = $state(false);
   optionsOpen = $state(false);
+  aboutOpen = $state(false);
   pending = $state(0);
   lastSaved = $state<Date | null>(null);
   failure = $state<SaveFailure | null>(null);
@@ -86,7 +87,7 @@ class AppState {
 
   /** While a dialog is open, keyboard shortcuts belong to it. */
   get dialogOpen(): boolean {
-    return this.exportOpen || this.selectionsOpen || this.optionsOpen || this.removal !== null;
+    return this.exportOpen || this.selectionsOpen || this.optionsOpen || this.aboutOpen || this.removal !== null;
   }
 
   async start(): Promise<void> {

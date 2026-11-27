@@ -121,6 +121,10 @@ export const viewRoles: Record<ViewRole, string> = {
 
 export const text = {
   appName: "Object Selector",
+  aboutTitle: "About",
+  aboutOpen: "About Object Selector",
+  aboutName: "OpenRCT2 Object Selector",
+  aboutAuthor: "by Jakim",
   themes: "Themes",
   objects: "Objects",
   rides: "Rides",

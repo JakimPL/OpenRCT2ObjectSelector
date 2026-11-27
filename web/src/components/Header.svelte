@@ -10,7 +10,9 @@
 
 <header>
   <div class="block scheme-blue raised">
-    <span class="brand"><Icon name="logo" size={20} />{text.appName}</span>
+    <button type="button" class="brand" title={text.aboutOpen} onclick={() => (app.aboutOpen = true)}>
+      <Icon name="logo" size={20} />{text.appName}
+    </button>
     <nav class="segmented" aria-label={text.views}>
       <button type="button" aria-current={app.view === "themes" ? "page" : undefined} onclick={() => app.show("themes")}>{text.themes}</button>
       <button type="button" aria-current={app.view === "objects" ? "page" : undefined} onclick={() => app.show("objects")}>{text.objects}</button>
@@ -59,8 +61,19 @@
     display: flex;
     align-items: center;
     gap: calc(3 * var(--pixel));
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--attention);
     text-shadow: var(--text-outline);
+  }
+
+  .brand:hover {
+    filter: brightness(1.2);
+  }
+
+  .brand:active {
+    transform: translateY(var(--pixel));
   }
 
   .wide {

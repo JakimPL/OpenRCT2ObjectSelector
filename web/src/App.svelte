@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import AboutDialog from "./components/AboutDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
   import Header from "./components/Header.svelte";
   import OptionsDialog from "./components/OptionsDialog.svelte";
@@ -51,6 +52,9 @@
   {/if}
   {#if app.optionsOpen}
     <OptionsDialog />
+  {/if}
+  {#if app.aboutOpen}
+    <AboutDialog />
   {/if}
   {#if app.removal}
     <RemovalDialog pending={app.removal} />
