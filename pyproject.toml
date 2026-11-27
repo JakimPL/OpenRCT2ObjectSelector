@@ -26,6 +26,9 @@ Issues = "https://github.com/JakimPL/OpenRCT2ObjectSelector/issues"
 objectselector = "objectselector.cli.main:main"
 
 [dependency-groups]
+bundle = [
+    "pyinstaller==6.22.3",
+]
 dev = [
     "black==26.10.1",
     "httpx>=0.28.1",

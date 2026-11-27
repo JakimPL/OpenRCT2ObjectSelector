@@ -15,6 +15,11 @@ web:
 web-check:
     npm --prefix web run check
 
+[group("release")]
+bundle: web
+    uv run --group bundle pyinstaller packaging/objectselector.spec --noconfirm --clean
+    $version = uv run python -c "from objectselector import __version__; print(__version__)"; Compress-Archive -Path dist/ObjectSelector -DestinationPath "dist/ObjectSelector-$version-windows.zip" -Force
+
 [group("app")]
 prepare:
     uv run objectselector index
