@@ -58,6 +58,7 @@ INDEX_REPORT: Final = (
     "Catalog ready: {total} object files, {indexed} read now, {unchanged} unchanged, {removed} removed."
 )
 GROUP_HELP: Final = "Find duplicate files, color variants and look-alike objects in the catalog."
+GROUPING_CURRENT: Final = "Your objects are the same as last time, so their groups are ready."
 GROUP_REPORT: Final = """Grouped {objects} readable objects:
   {duplicate_groups} sets of copies hold {redundant_copies} extra files you can drop
   {variant_groups} sets of color variants hold {variant_members} extra recolors

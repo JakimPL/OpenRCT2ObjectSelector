@@ -96,7 +96,7 @@ def changed_sources(sources: list[ObjectSource], known: dict[str, FileStamp]) ->
 def store_results(store: CatalogStore, results: Iterable[IndexedObject], total: int) -> int:
     """Saves results in batches, so an interrupted run keeps everything indexed before the interruption."""
     saved = 0
-    progress = tqdm(results, total=total, unit="object")
+    progress = tqdm(results, total=total, unit="object", disable=total == 0)
     batch: list[IndexedObject] = []
     for result in progress:
         batch.append(result)

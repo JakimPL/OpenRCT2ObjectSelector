@@ -31,7 +31,7 @@ def run_command(command: Command, settings: Settings, arguments: Arguments) -> i
         case Command.EXPORT:
             return run_export(settings, arguments)
         case Command.GROUP:
-            return run_group_command(settings)
+            return run_group_command(settings, only_when_changed=False)
         case Command.SERVE:
             return run_serve_command(
                 settings, port=arguments.port, expose=arguments.expose, open_browser=arguments.open_browser

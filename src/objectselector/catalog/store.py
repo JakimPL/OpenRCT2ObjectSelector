@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -69,6 +70,13 @@ class CatalogStore:
         self.connection.execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (INDEX_VERSION_KEY, str(version))
         )
+
+    def contents_digest(self) -> str:
+        """Sums up the index version and every file's stamp, so equal digests mean an unchanged catalog."""
+        digest = hashlib.sha256(str(self.index_version()).encode())
+        for path, size, modified in self.connection.execute("SELECT path, size, modified FROM objects ORDER BY path"):
+            digest.update(f"\0{path}\0{size}\0{modified!r}".encode())
+        return digest.hexdigest()
 
     def save(
         self,

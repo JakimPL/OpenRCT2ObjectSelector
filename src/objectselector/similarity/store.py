@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS neighbors (
     distance INTEGER NOT NULL,
     PRIMARY KEY (path, neighbor)
 );
+CREATE TABLE IF NOT EXISTS grouping_source (
+    single INTEGER PRIMARY KEY CHECK (single = 1),
+    source TEXT NOT NULL
+);
 """
 
 
@@ -41,6 +45,15 @@ class SimilarityStore:
                 "INSERT INTO neighbors (path, neighbor, distance) VALUES (?, ?, ?)",
                 ((path, item.path, item.distance) for path, items in neighbors.items() for item in items),
             )
+
+    def grouped_source(self) -> str | None:
+        """The catalog state the stored groups were built from, or ``None`` before the first grouping."""
+        row = self.connection.execute("SELECT source FROM grouping_source").fetchone()
+        return str(row[0]) if row is not None else None
+
+    def set_grouped_source(self, source: str) -> None:
+        with self.connection:
+            self.connection.execute("INSERT OR REPLACE INTO grouping_source (single, source) VALUES (1, ?)", (source,))
 
     def groups(self) -> dict[str, ObjectGroups]:
         rows = self.connection.execute("SELECT path, duplicate, variant, family FROM groups")

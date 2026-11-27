@@ -30,9 +30,19 @@ def test_store_round_trips(settings: Settings) -> None:
     catalog.close()
 
 
+def test_grouped_source_round_trips(settings: Settings) -> None:
+    catalog = CatalogStore(settings.cache.catalog_file)
+    similarity = SimilarityStore(catalog.connection)
+    assert similarity.grouped_source() is None
+    similarity.set_grouped_source("first")
+    similarity.set_grouped_source("second")
+    assert similarity.grouped_source() == "second"
+    catalog.close()
+
+
 def test_group_command_reports(settings: Settings, capsys: pytest.CaptureFixture[str]) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     run_index(settings, catalog, workers=1)
     catalog.close()
-    assert run_group_command(settings) == 0
+    assert run_group_command(settings, only_when_changed=False) == 0
     assert "Grouped 3 readable objects" in capsys.readouterr().out

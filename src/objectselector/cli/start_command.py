@@ -29,6 +29,6 @@ def run_start_command(settings: Settings, *, workers: int, port: int, expose: bo
         webbrowser.open(url)
         return 0
     run_index_command(settings, workers=workers)
-    run_group_command(settings)
+    run_group_command(settings, only_when_changed=True)
     print(messages.START_CLOSE_HINT, flush=True)
     return run_serve_command(settings, port=port, expose=expose, open_browser=True)

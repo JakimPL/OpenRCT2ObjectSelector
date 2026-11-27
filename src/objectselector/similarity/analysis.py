@@ -1,5 +1,6 @@
 import logging
 from collections import Counter
+from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
@@ -7,6 +8,8 @@ from objectselector.catalog.store import CatalogStore
 from objectselector.similarity.grouping import ObjectGroups, build_groups
 from objectselector.similarity.neighbors import find_neighbors
 from objectselector.similarity.store import SimilarityStore
+
+GROUPING_VERSION: Final = 1
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +49,15 @@ def summarize(groups: dict[str, ObjectGroups], with_neighbors: int) -> GroupingS
         families=len(families),
         with_neighbors=with_neighbors,
     )
+
+
+def grouping_source(catalog: CatalogStore) -> str:
+    """Names the catalog state a grouping is built from. Raising ``GROUPING_VERSION`` makes every catalog regroup."""
+    return f"{GROUPING_VERSION}:{catalog.contents_digest()}"
+
+
+def grouping_current(catalog: CatalogStore, similarity: SimilarityStore) -> bool:
+    return similarity.grouped_source() == grouping_source(catalog)
 
 
 def run_grouping(catalog: CatalogStore, similarity: SimilarityStore) -> GroupingSummary:
