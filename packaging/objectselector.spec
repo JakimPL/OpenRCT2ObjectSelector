@@ -18,5 +18,13 @@ analysis = Analysis(
     excludes=["tkinter"],
 )
 pyz = PYZ(analysis.pure)
-exe = EXE(pyz, analysis.scripts, [], exclude_binaries=True, name=APP_NAME, console=True)
+exe = EXE(
+    pyz,
+    analysis.scripts,
+    [],
+    exclude_binaries=True,
+    name=APP_NAME,
+    console=True,
+    icon=str(Path(SPECPATH) / "icon.ico"),
+)
 COLLECT(exe, analysis.binaries, analysis.datas, name=APP_NAME)

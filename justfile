@@ -20,6 +20,10 @@ bundle: web
     uv run --group bundle pyinstaller packaging/objectselector.spec --noconfirm --clean
     $version = uv run python -c "from objectselector import __version__; print(__version__)"; Compress-Archive -Path dist/ObjectSelector -DestinationPath "dist/ObjectSelector-$version-windows.zip" -Force
 
+[group("release")]
+icon:
+    uv run python scripts/make_icon.py --ico packaging/icon.ico --png web/public/icon.png --png-size 32
+
 [group("app")]
 start *options:
     uv run objectselector start {{ options }}
