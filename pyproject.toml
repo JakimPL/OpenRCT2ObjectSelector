@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Group, review and select OpenRCT2 objects"
 readme = "README.md"
 requires-python = ">=3.12"
-authors = [{ name = "Jakim (Stage Magician)", email = "jakimpl@gmail.com" }]
+authors = [{ name = "Jakim", email = "jakimpl@gmail.com" }]
 dependencies = [
     "fastapi>=0.165.0",
     "fonttools>=4.69.1",
@@ -26,9 +26,7 @@ Issues = "https://github.com/JakimPL/OpenRCT2ObjectSelector/issues"
 objectselector = "objectselector.cli.main:main"
 
 [dependency-groups]
-bundle = [
-    "pyinstaller==6.22.3",
-]
+bundle = ["pyinstaller==6.22.3"]
 dev = [
     "black==26.10.1",
     "httpx>=0.28.1",
@@ -96,7 +94,9 @@ disable = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib -m 'not integration'"
-markers = ["integration: reads the real OpenRCT2 and RCT2 files installed on this computer"]
+markers = [
+    "integration: reads the real OpenRCT2 and RCT2 files installed on this computer",
+]
 
 [tool.coverage.run]
 source = ["objectselector"]
