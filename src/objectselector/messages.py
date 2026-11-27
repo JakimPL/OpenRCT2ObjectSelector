@@ -126,6 +126,11 @@ SERVE_HELP: Final = "Open the editor in your web browser."
 SERVE_PORT_HELP: Final = "The port the editor listens on."
 SERVE_READY: Final = "The editor is running at {url} – press Ctrl+C to stop it."
 SERVE_EXPOSE_HELP: Final = "Let other devices on your network open the editor."
+SERVE_OPEN_HELP: Final = "Open the editor in your default browser once it is running."
+START_HELP: Final = "Read your objects, group them and open the editor in your browser, all in one step."
+START_ALREADY_RUNNING: Final = "The editor is already running at {url}. Opening it in your browser."
+START_CLOSE_HINT: Final = "Keep this window open while you use the editor. Close it to stop the editor."
+PRESS_ENTER_TO_CLOSE: Final = "Press Enter to close this window."
 SERVE_EXPOSED: Final = """Other devices on your network can open it at {url}.
 The editor has no password: anyone who can reach that address can change your selections and write landscapes.
 Use this only on a network you trust."""

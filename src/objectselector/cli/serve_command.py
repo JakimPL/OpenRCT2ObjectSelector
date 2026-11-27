@@ -1,7 +1,9 @@
 import socket
+import webbrowser
 from typing import Final
 
 import uvicorn
+from fastapi import FastAPI
 
 from objectselector import messages
 from objectselector.catalog.store import CatalogStore
@@ -17,6 +19,11 @@ HOST: Final = "127.0.0.1"
 EVERY_ADDRESS: Final = "0.0.0.0"
 PROBE_ADDRESS: Final = ("192.0.2.1", 9)
 HEARTBEAT_SECONDS: Final = 5.0
+LOG_LEVEL: Final = "warning"
+
+
+def editor_url(port: int) -> str:
+    return f"http://{HOST}:{port}"
 
 
 def network_address() -> str:
@@ -34,7 +41,27 @@ def network_address() -> str:
         return address
 
 
-def run_serve_command(settings: Settings, *, port: int, expose: bool) -> int:
+class BrowserOpeningServer(uvicorn.Server):
+    """A server that opens the editor in the default browser as soon as it accepts connections."""
+
+    def __init__(self, config: uvicorn.Config, *, url: str) -> None:
+        super().__init__(config)
+        self.url = url
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:
+            webbrowser.open(self.url)
+
+
+def build_server(app: FastAPI, *, port: int, expose: bool, open_browser: bool) -> uvicorn.Server:
+    config = uvicorn.Config(app, host=EVERY_ADDRESS if expose else HOST, port=port, log_level=LOG_LEVEL)
+    if open_browser:
+        return BrowserOpeningServer(config, url=editor_url(port))
+    return uvicorn.Server(config)
+
+
+def run_serve_command(settings: Settings, *, port: int, expose: bool, open_browser: bool) -> int:
     """Runs the editor for this computer only, or for the whole local network when ``expose`` is set."""
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
@@ -42,10 +69,10 @@ def run_serve_command(settings: Settings, *, port: int, expose: bool) -> int:
     try:
         live = LiveHub(heartbeat_seconds=HEARTBEAT_SECONDS)
         app = create_app(open_context(settings, catalog, decisions, library, live), WEB_BUILD_DIRECTORY)
-        print(messages.SERVE_READY.format(url=f"http://{HOST}:{port}"), flush=True)
+        print(messages.SERVE_READY.format(url=editor_url(port)), flush=True)
         if expose:
             print(messages.SERVE_EXPOSED.format(url=f"http://{network_address()}:{port}"), flush=True)
-        uvicorn.run(app, host=EVERY_ADDRESS if expose else HOST, port=port, log_level="warning")
+        build_server(app, port=port, expose=expose, open_browser=open_browser).run()
     finally:
         library.close()
         decisions.close()

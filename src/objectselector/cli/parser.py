@@ -41,9 +41,17 @@ def build_parser() -> argparse.ArgumentParser:
     add_index_parser(subparsers.add_parser(Command.INDEX, help=messages.INDEX_HELP))
     subparsers.add_parser(Command.GROUP, help=messages.GROUP_HELP)
     serve = subparsers.add_parser(Command.SERVE, help=messages.SERVE_HELP)
-    serve.add_argument("--port", type=int, default=DEFAULT_PORT, help=messages.SERVE_PORT_HELP)
-    serve.add_argument("--expose", action="store_true", help=messages.SERVE_EXPOSE_HELP)
+    add_server_options(serve)
+    serve.add_argument("--open", dest="open_browser", action="store_true", help=messages.SERVE_OPEN_HELP)
+    start = subparsers.add_parser(Command.START, help=messages.START_HELP)
+    add_index_parser(start)
+    add_server_options(start)
     return parser
+
+
+def add_server_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=messages.SERVE_PORT_HELP)
+    parser.add_argument("--expose", action="store_true", help=messages.SERVE_EXPOSE_HELP)
 
 
 def add_index_parser(parser: argparse.ArgumentParser) -> None:

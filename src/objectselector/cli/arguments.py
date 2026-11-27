@@ -11,6 +11,7 @@ class Command(StrEnum):
     INDEX = "index"
     GROUP = "group"
     SERVE = "serve"
+    START = "start"
 
 
 class Arguments(argparse.Namespace):
@@ -30,6 +31,7 @@ class Arguments(argparse.Namespace):
     workers: int
     port: int
     expose: bool
+    open_browser: bool
 
 
 def settings_from(arguments: Arguments) -> Settings:

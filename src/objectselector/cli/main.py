@@ -10,26 +10,36 @@ from objectselector.cli.index_command import run_index_command
 from objectselector.cli.parser import build_parser
 from objectselector.cli.paths_command import run_paths
 from objectselector.cli.serve_command import run_serve_command
+from objectselector.cli.start_command import run_start_command
 from objectselector.errors import SelectorError
+from objectselector.settings.model import Settings
 
 LOG_FORMAT: Final = "%(message)s"
 
 
 def dispatch(arguments: Arguments) -> int:
-    match arguments.command:
-        case None:
-            build_parser().print_help()
-            return 0
+    if arguments.command is None:
+        build_parser().print_help()
+        return 0
+    return run_command(arguments.command, settings_from(arguments), arguments)
+
+
+def run_command(command: Command, settings: Settings, arguments: Arguments) -> int:
+    match command:
         case Command.PATHS:
-            return run_paths(settings_from(arguments))
+            return run_paths(settings)
         case Command.EXPORT:
-            return run_export(settings_from(arguments), arguments)
+            return run_export(settings, arguments)
         case Command.GROUP:
-            return run_group_command(settings_from(arguments))
+            return run_group_command(settings)
         case Command.SERVE:
-            return run_serve_command(settings_from(arguments), port=arguments.port, expose=arguments.expose)
+            return run_serve_command(
+                settings, port=arguments.port, expose=arguments.expose, open_browser=arguments.open_browser
+            )
+        case Command.START:
+            return run_start_command(settings, workers=arguments.workers, port=arguments.port, expose=arguments.expose)
         case Command.INDEX:
-            return run_index_command(settings_from(arguments), workers=arguments.workers)
+            return run_index_command(settings, workers=arguments.workers)
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
