@@ -13,7 +13,7 @@ if not (WEB_BUILD_DIRECTORY / "index.html").is_file():
 # The version comes from the package metadata, which PyInstaller leaves out unless asked.
 analysis = Analysis(
     [str(Path(SPECPATH) / "launcher.py")],
-    datas=collect_data_files("objectselector") + copy_metadata("objectselector"),
+    datas=collect_data_files("objectselector") + copy_metadata("openrct2objectselector"),
     hiddenimports=collect_submodules("uvicorn"),
     excludes=["tkinter"],
 )

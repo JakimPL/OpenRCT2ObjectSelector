@@ -1,6 +1,6 @@
 [project]
-name = "objectselector"
-version = "0.1.0"
+name = "openrct2objectselector"
+version = "0.1.1"
 description = "Group, review and select OpenRCT2 objects"
 readme = "README.md"
 requires-python = ">=3.12"
