@@ -4,6 +4,7 @@ from urllib.parse import quote
 from fastapi.testclient import TestClient
 
 from objectselector.catalog.store import CatalogStore
+from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.export.settings import ExportSettings
 from objectselector.library.store import LibraryStore
@@ -11,6 +12,7 @@ from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
 from objectselector.settings.model import Settings
+from objectselector.user_data import UserData
 
 THEME = "json:rct2.scenery_group.scgtrees"
 TREE = "dat:00000001|TREE1   |00000005"
@@ -262,11 +264,16 @@ def test_game_font_is_served_from_the_installation(
 
 
 def test_missing_web_build_explains_itself(
-    settings: Settings, live: LiveHub, library: LibraryStore, tmp_path: Path
+    settings: Settings, live: LiveHub, library: LibraryStore, custom_themes: CustomThemeStore, tmp_path: Path
 ) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
-    app = create_app(open_context(settings, catalog, decisions, library, live), tmp_path / "none")
+    app = create_app(
+        open_context(
+            settings, catalog, UserData(decisions=decisions, library=library, custom_themes=custom_themes), live
+        ),
+        tmp_path / "none",
+    )
     with TestClient(app) as test_client:
         assert "just web" in test_client.get("/").text
     decisions.close()

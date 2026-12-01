@@ -13,9 +13,11 @@ from objectselector.browse.queries import (
 )
 from objectselector.browse.states import compute_state
 from objectselector.browse.view import CatalogView
+from objectselector.custom_themes.keys import custom_key
 from objectselector.decisions.model import Decision
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode
+from tests.fixtures.views import VILLAGE_TOKEN
 
 CASTLE = "json:a.scenery_group.castle"
 GARDEN = "json:a.scenery_group.garden"
@@ -75,3 +77,15 @@ def test_theme_filters_and_sorts(view: CatalogView) -> None:
     assert find_themes(view, state, THEMES.model_copy(update={"text": "garden"})) == [GARDEN]
     assert find_themes(view, state, THEMES.model_copy(update={"source": SourceFilter.BUILT_IN})) == []
     assert find_themes(view, state, THEMES.model_copy(update={"source": SourceFilter.CUSTOM})) == [CASTLE, GARDEN]
+
+
+def test_themes_of_yours_are_found_by_source_and_name(village_view: CatalogView) -> None:
+    village = custom_key(VILLAGE_TOKEN)
+    state = compute_state(village_view, {}, {})
+    assert find_themes(village_view, state, THEMES) == [CASTLE, GARDEN, village]
+    assert find_themes(village_view, state, THEMES.model_copy(update={"source": SourceFilter.YOURS})) == [village]
+    assert find_themes(village_view, state, THEMES.model_copy(update={"source": SourceFilter.CUSTOM})) == [
+        CASTLE,
+        GARDEN,
+    ]
+    assert find_themes(village_view, state, THEMES.model_copy(update={"text": "VILL"})) == [village]

@@ -1,7 +1,7 @@
 from dataclasses import replace
 from pathlib import Path
 
-from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry, Theme, ThemeEntry
 from objectselector.library.model import Removal
 
 
@@ -49,6 +49,15 @@ def pruned_neighbors(neighbors_of: dict[str, list[str]], keys: set[str], heads: 
     return result
 
 
+def pruned_theme(theme: Theme, objects: dict[str, ObjectEntry], keys: set[str]) -> Theme:
+    members = [member for member in theme.members if member not in keys]
+    match theme:
+        case ThemeEntry(key=key):
+            return ThemeEntry(key=key, object=objects[key], members=members)
+        case CustomThemeEntry():
+            return replace(theme, members=members)
+
+
 def pruned(view: CatalogView, keys: set[str]) -> CatalogView:
     """A copy of the view without the objects in ``keys``.
 
@@ -57,13 +66,7 @@ def pruned(view: CatalogView, keys: set[str]) -> CatalogView:
     """
     heads = new_heads(view.sets, keys)
     objects = {key: pruned_entry(entry, keys, heads) for key, entry in view.objects.items() if key not in keys}
-    themes = {
-        key: ThemeEntry(
-            key=key, object=objects[key], members=[member for member in theme.members if member not in keys]
-        )
-        for key, theme in view.themes.items()
-        if key not in keys
-    }
+    themes = {key: pruned_theme(theme, objects, keys) for key, theme in view.themes.items() if key not in keys}
     return CatalogView(
         objects=objects,
         sets=pruned_sets(view.sets, keys, heads),

@@ -2,13 +2,15 @@ import hashlib
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
+from enum import StrEnum
 from functools import cached_property
 from typing import Final
 
 from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind, SourceKind
 from objectselector.catalog.store import CatalogStore
+from objectselector.custom_themes.keys import group_reference
 from objectselector.errors import UnknownObjectError
-from objectselector.objects.reference import LegacyReference, ObjectReference
+from objectselector.objects.reference import JsonReference, LegacyReference, ObjectReference
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import QualityReport
 from objectselector.similarity.grouping import ObjectGroups, preference
@@ -55,6 +57,20 @@ class ObjectEntry:
         return " ".join(parts).lower()
 
 
+class ThemeSource(StrEnum):
+    """Where a theme comes from: shipped with OpenRCT2, added to the object folder, or made in the editor."""
+
+    BUILT_IN = "built_in"
+    CUSTOM = "custom"
+    YOURS = "yours"
+
+
+THEME_SOURCES: Final[dict[SourceKind, ThemeSource]] = {
+    SourceKind.BUILT_IN: ThemeSource.BUILT_IN,
+    SourceKind.CUSTOM: ThemeSource.CUSTOM,
+}
+
+
 @dataclass
 class ThemeEntry:
     """A scenery group and the objects it shows in its tab."""
@@ -67,6 +83,54 @@ class ThemeEntry:
     def name(self) -> str:
         return self.object.name
 
+    @property
+    def source(self) -> ThemeSource:
+        return THEME_SOURCES[self.object.record.source]
+
+    @property
+    def reference(self) -> ObjectReference:
+        return self.object.reference
+
+    @property
+    def icon_path(self) -> str | None:
+        """The file whose first picture shows the theme, or ``None`` when it has no pictures."""
+        return self.object.path if self.object.record.image_count else None
+
+    @property
+    def search_text(self) -> str:
+        return self.object.search_text
+
+
+@dataclass(frozen=True)
+class CustomThemeEntry:
+    """A theme the user made, as the editor shows it: only members the catalog holds, sorted by name.
+
+    ``icon`` is the member whose picture stands for the theme; ``icon_path`` is that member's file.
+    """
+
+    key: str
+    token: str
+    name: str
+    members: list[str]
+    icon: str | None
+    icon_path: str | None
+
+    @property
+    def source(self) -> ThemeSource:
+        return ThemeSource.YOURS
+
+    @property
+    def reference(self) -> JsonReference:
+        """The scenery group a park loads for this theme once it is exported."""
+        return group_reference(self.token)
+
+    @property
+    def search_text(self) -> str:
+        return self.name.lower()
+
+
+type Theme = ThemeEntry | CustomThemeEntry
+
 
 @dataclass
 class CatalogView:
@@ -74,7 +138,7 @@ class CatalogView:
 
     objects: dict[str, ObjectEntry]
     sets: dict[str, list[str]]
-    themes: dict[str, ThemeEntry]
+    themes: dict[str, Theme]
     files: dict[str, str]
     broken: list[ObjectRecord]
     records: dict[str, ObjectRecord]
@@ -89,7 +153,7 @@ class CatalogView:
             raise UnknownObjectError(key)
         return entry
 
-    def theme(self, key: str) -> ThemeEntry:
+    def theme(self, key: str) -> Theme:
         """Raises:
         UnknownObjectError: the view holds no such theme.
         """
@@ -104,13 +168,19 @@ class CatalogView:
 
     @cached_property
     def aliases(self) -> dict[str, str]:
-        """Maps the park identity of every file, extra copies included, to the object it belongs to."""
+        """Maps the park identity of every file, extra copies included, to the object it belongs to.
+
+        The scenery group exported for a theme of yours maps to that theme.
+        """
         index: dict[str, str] = {}
         for entry in self.objects.values():
             for path in entry.files:
                 reference = self.records[path].reference
                 if reference is not None:
                     index[reference.key] = entry.key
+        for theme in self.themes.values():
+            if isinstance(theme, CustomThemeEntry):
+                index[theme.reference.key] = theme.key
         return index
 
     @cached_property
@@ -193,8 +263,8 @@ def head_first(head: str, members: list[str]) -> list[str]:
     return [head] + sorted(member for member in members if member != head)
 
 
-def link_themes(by_path: dict[str, ObjectEntry], members: dict[str, set[str]]) -> dict[str, ThemeEntry]:
-    themes: dict[str, ThemeEntry] = {}
+def link_themes(by_path: dict[str, ObjectEntry], members: dict[str, set[str]]) -> dict[str, Theme]:
+    themes: dict[str, Theme] = {}
     for theme_path, items in members.items():
         theme = by_path.get(theme_path)
         if theme is None:

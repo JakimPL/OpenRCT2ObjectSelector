@@ -7,13 +7,12 @@ from fastapi import FastAPI
 
 from objectselector import messages
 from objectselector.catalog.store import CatalogStore
-from objectselector.decisions.store import DecisionStore
-from objectselector.library.store import LibraryStore
 from objectselector.paths import WEB_BUILD_DIRECTORY
 from objectselector.server.app import create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
 from objectselector.settings.model import Settings
+from objectselector.user_data import UserData
 
 HOST: Final = "127.0.0.1"
 EVERY_ADDRESS: Final = "0.0.0.0"
@@ -64,17 +63,15 @@ def build_server(app: FastAPI, *, port: int, expose: bool, open_browser: bool) -
 def run_serve_command(settings: Settings, *, port: int, expose: bool, open_browser: bool) -> int:
     """Runs the editor for this computer only, or for the whole local network when ``expose`` is set."""
     catalog = CatalogStore(settings.cache.catalog_file)
-    decisions = DecisionStore(settings.data.selections_file)
-    library = LibraryStore(settings.data.library_file)
+    data = UserData.open(settings.data)
     try:
         live = LiveHub(heartbeat_seconds=HEARTBEAT_SECONDS)
-        app = create_app(open_context(settings, catalog, decisions, library, live), WEB_BUILD_DIRECTORY)
+        app = create_app(open_context(settings, catalog, data, live), WEB_BUILD_DIRECTORY)
         print(messages.SERVE_READY.format(url=editor_url(port)), flush=True)
         if expose:
             print(messages.SERVE_EXPOSED.format(url=f"http://{network_address()}:{port}"), flush=True)
         build_server(app, port=port, expose=expose, open_browser=open_browser).run()
     finally:
-        library.close()
-        decisions.close()
+        data.close()
         catalog.close()
     return 0

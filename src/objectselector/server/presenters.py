@@ -2,12 +2,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Final
 
-from objectselector.browse.listings import LISTING_RULES, RULES_BY_LISTING, listing_of
+from objectselector.browse.listings import LISTING_RULES, is_themeable, listing_of
 from objectselector.browse.queries import ride_type_name
 from objectselector.browse.rides import count_rides
 from objectselector.browse.selection import kept_counts, kept_in_other_themes
 from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry, file_id
+from objectselector.browse.view import CatalogView, ObjectEntry, Theme, ThemeEntry, file_id
 from objectselector.decisions.model import State
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.objects.rides import RideCategory
@@ -128,11 +128,6 @@ def part_matches(view: CatalogView, state: SelectionState, entry: ObjectEntry) -
     return matches
 
 
-def is_themeable(entry: ObjectEntry) -> bool:
-    listing = listing_of(entry.object_type, entry.record)
-    return listing is not None and RULES_BY_LISTING[listing].themeable
-
-
 def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectDetail:
     entry = view.objects[key]
     resolution = state.objects[key]
@@ -142,7 +137,7 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
         object_type=entry.object_type,
         authors=list(entry.record.authors),
         description=describe(entry.object_type, entry.record),
-        themeable=is_themeable(entry),
+        themeable=is_themeable(entry.object_type, entry.record),
         views=[
             ViewItem(url=view_url(entry.path, index), role=view.role, number=view.number)
             for index, view in enumerate(entry.record.views)
@@ -167,16 +162,25 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
     )
 
 
+def theme_removable(view: CatalogView, theme: Theme) -> bool:
+    """Whether the theme's scenery group file can be taken out of the library; themes of yours have no such file."""
+    match theme:
+        case ThemeEntry(key=key):
+            return view.removable(key)
+        case _:
+            return False
+
+
 def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
-    theme: ThemeEntry = view.themes[key]
+    theme = view.themes[key]
     summary = state.summarize_theme(key, theme.members)
     members = [view.objects[member] for member in theme.members]
     with_pictures = [member for member in members if member.record.image_count]
     return ThemeCard(
         key=key,
         name=theme.name,
-        icon=thumbnail_url(theme.object.path) if theme.object.record.image_count else None,
-        source=theme.object.record.source,
+        icon=thumbnail_url(theme.icon_path) if theme.icon_path is not None else None,
+        source=theme.source,
         members=len(members),
         type_counts=dict(Counter(member.object_type for member in members)),
         preview=[thumbnail_url(member.path) for member in with_pictures[:THEME_PREVIEW_SIZE]],
@@ -185,7 +189,7 @@ def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
         own_choices=summary.own_choices,
         shared_members=sum(1 for member in members if len(member.themes) > 1),
         members_with_issues=sum(1 for member in members if member.quality.issues),
-        removable=view.removable(key),
+        removable=theme_removable(view, theme),
         custom_members=sum(1 for member in theme.members if view.removable(member)),
     )
 

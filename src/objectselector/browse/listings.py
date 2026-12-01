@@ -84,3 +84,9 @@ def listing_of(object_type: ObjectType, record: ObjectRecord) -> Listing | None:
     if object_type == ObjectType.RIDE and is_shop(record):
         return Listing.SHOP
     return LISTINGS_BY_TYPE.get(object_type)
+
+
+def is_themeable(object_type: ObjectType, record: ObjectRecord) -> bool:
+    """Whether a theme can hold the object: the kinds the game's scenery window shows in its tabs."""
+    listing = listing_of(object_type, record)
+    return listing is not None and RULES_BY_LISTING[listing].themeable

@@ -86,6 +86,8 @@ UNKNOWN_OBJECT: Final = "The selector doesn't know the object or theme “{key}�
 DEFAULT_SELECTION_NAME: Final = "My park"
 UNKNOWN_CUSTOM_THEME: Final = "That theme of yours no longer exists. It may have been deleted in another window."
 CUSTOM_THEME_EXISTS: Final = "You already have a theme called “{name}”."
+NOT_THEMEABLE: Final = "Only scenery can join a theme. These can’t: {names}."
+ICON_NOT_MEMBER: Final = "“{name}” isn’t in this theme, so it can’t be its picture."
 
 OBJECT_TYPE_NAMES: Final[dict[str, str]] = {
     "ride": "Ride or stall",

@@ -7,6 +7,7 @@ from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers, PassiveObjects, Take
 from objectselector.browse.listings import Listing, ListingGroup
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
+from objectselector.browse.view import ThemeSource
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
 from objectselector.decisions.model import Decision, Origin, Reversal, State
 from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
@@ -220,7 +221,7 @@ class ThemeCard(Schema):
     key: str
     name: str
     icon: str | None
-    source: SourceKind
+    source: ThemeSource
     members: int
     type_counts: dict[ObjectType, int]
     preview: list[str]

@@ -1,5 +1,7 @@
 from objectselector.browse.view import CatalogView
+from objectselector.custom_themes.keys import custom_key
 from objectselector.library.pruning import pruned
+from tests.fixtures.views import VILLAGE_TOKEN
 
 CASTLE = "json:a.scenery_group.castle"
 GARDEN = "json:a.scenery_group.garden"
@@ -44,3 +46,10 @@ class TestPruningScenario:
         result = pruned(view, {RED, BLUE})
         assert RED not in result.sets and BLUE not in result.sets
         assert result.neighbors_of == {}
+
+
+def test_removed_members_leave_themes_of_yours(village_view: CatalogView) -> None:
+    village = custom_key(VILLAGE_TOKEN)
+    result = pruned(village_view, {TOWER})
+    assert result.themes[village].members == [RED]
+    assert result.objects[RED].themes == [CASTLE, village]

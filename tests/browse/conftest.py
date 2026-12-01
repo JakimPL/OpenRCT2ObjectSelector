@@ -6,9 +6,11 @@ import pytest
 from objectselector.browse.changes import Change
 from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView
+from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.library.store import LibraryStore
 from objectselector.paths import OpenRCT2Layout
+from objectselector.user_data import UserData
 
 EDITOR = "editor-one"
 
@@ -30,12 +32,17 @@ def listener() -> RecordingListener:
 
 @pytest.fixture
 def service(
-    view: CatalogView, listener: RecordingListener, library: LibraryStore, tmp_path: Path
+    view: CatalogView,
+    listener: RecordingListener,
+    library: LibraryStore,
+    custom_themes: CustomThemeStore,
+    tmp_path: Path,
 ) -> Iterator[EditorService]:
     """The editor over ``view``, with an empty selections file and OpenRCT2 folders holding no parks."""
     decisions = DecisionStore(tmp_path / "selections.sqlite")
     openrct2 = OpenRCT2Layout(user_directory=tmp_path / "user", install_directory=tmp_path / "install")
-    yield EditorService(view, decisions, openrct2, listener, library)
+    data = UserData(decisions=decisions, library=library, custom_themes=custom_themes)
+    yield EditorService(view, data, openrct2, listener)
     decisions.close()
 
 

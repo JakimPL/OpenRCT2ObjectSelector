@@ -180,7 +180,8 @@ def exports_router(service: EditorService) -> APIRouter:
             kept_passive=body.kept_passive,
         )
         if body.dry_run:
-            exists = service.parks.destination(service.parks.find(body.park), body.name).exists()
+            parks = service.exports.parks
+            exists = parks.destination(parks.find(body.park), body.name).exists()
             outcome = exports.preview(selection, park=body.park, name=body.name, options=options)
         else:
             exists = True
@@ -314,7 +315,7 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
     def list_parks() -> list[ParkItem]:
         return [
             ParkItem(identifier=park.identifier, folder=park.folder, name=park.path.name)
-            for park in service.parks.listing()
+            for park in service.exports.parks.listing()
         ]
 
     @router.get("/rides")

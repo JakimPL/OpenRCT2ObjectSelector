@@ -91,6 +91,16 @@ class CustomThemeExistsError(SelectorError):
         super().__init__(messages.CUSTOM_THEME_EXISTS.format(name=name))
 
 
+class NotThemeableError(SelectorError):
+    def __init__(self, names: list[str]) -> None:
+        super().__init__(messages.NOT_THEMEABLE.format(names=", ".join(names)))
+
+
+class IconNotMemberError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.ICON_NOT_MEMBER.format(name=name))
+
+
 class UnknownObjectError(SelectorError):
     def __init__(self, key: str) -> None:
         super().__init__(messages.UNKNOWN_OBJECT.format(key=key))

@@ -6,9 +6,8 @@ from pydantic import BaseModel, ConfigDict
 
 from objectselector.browse.listings import Listing, listing_of
 from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.browse.view import CatalogView, ObjectEntry, Theme, ThemeSource
 from objectselector.catalog.details.model import RideDetails
-from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, State
 from objectselector.objects.rides import RideCategory, ride_type_by_identifier
 from objectselector.objects.types import ObjectType
@@ -33,6 +32,14 @@ class SourceFilter(StrEnum):
     ALL = "all"
     BUILT_IN = "built_in"
     CUSTOM = "custom"
+    YOURS = "yours"
+
+
+SOURCE_FILTERS: Final[dict[SourceFilter, ThemeSource]] = {
+    SourceFilter.BUILT_IN: ThemeSource.BUILT_IN,
+    SourceFilter.CUSTOM: ThemeSource.CUSTOM,
+    SourceFilter.YOURS: ThemeSource.YOURS,
+}
 
 
 class ObjectSort(StrEnum):
@@ -182,7 +189,7 @@ def find_objects(view: CatalogView, state: SelectionState, query: ObjectQuery) -
     return [entry.key for entry in found]
 
 
-def theme_status_matches(state: SelectionState, theme: ThemeEntry, status: StatusFilter) -> bool:
+def theme_status_matches(state: SelectionState, theme: Theme, status: StatusFilter) -> bool:
     summary = state.summarize_theme(theme.key, theme.members)
     match status:
         case StatusFilter.ALL:
@@ -197,13 +204,10 @@ def theme_status_matches(state: SelectionState, theme: ThemeEntry, status: Statu
             return summary.partly_kept
 
 
-def theme_matches(view: CatalogView, state: SelectionState, theme: ThemeEntry, query: ThemeQuery) -> bool:
-    record = theme.object.record
-    if query.source == SourceFilter.BUILT_IN and record.source != SourceKind.BUILT_IN:
+def theme_matches(view: CatalogView, state: SelectionState, theme: Theme, query: ThemeQuery) -> bool:
+    if query.source != SourceFilter.ALL and theme.source != SOURCE_FILTERS[query.source]:
         return False
-    if query.source == SourceFilter.CUSTOM and record.source != SourceKind.CUSTOM:
-        return False
-    if query.text and query.text.lower() not in theme.object.search_text:
+    if query.text and query.text.lower() not in theme.search_text:
         return False
     if query.contains is not None and not any(
         view.objects[member].object_type == query.contains for member in theme.members

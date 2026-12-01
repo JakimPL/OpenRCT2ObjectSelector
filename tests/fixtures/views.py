@@ -1,11 +1,14 @@
 import pytest
 
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.custom_themes.linking import with_custom_themes
+from objectselector.custom_themes.model import CustomTheme
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import IssueCode, QualityReport
 from tests.fixtures.records import json_record, legacy_record
 
 CLEAN = QualityReport(issues=(), metrics=None)
+VILLAGE_TOKEN = "0123456789abcdef0123456789abcdef"
 
 
 def entry(path: str, identifier: str, object_type: ObjectType, *, set_key: str, themes: list[str]) -> ObjectEntry:
@@ -77,3 +80,20 @@ def view() -> CatalogView:
         records={item.path: item.record for item in objects.values()}
         | {"copy/blue.parkobj": json_record("copy/blue.parkobj", "a.scenery_wall.blue", ObjectType.WALL)},
     )
+
+
+@pytest.fixture
+def village() -> CustomTheme:
+    """A theme of yours holding the tower and the red wall, plus an object the catalog doesn't have."""
+    return CustomTheme(
+        token=VILLAGE_TOKEN,
+        name="Village",
+        icon=None,
+        members=("json:a.scenery_small.tower", "json:gone.scenery_small.hut", "json:a.scenery_wall.red"),
+    )
+
+
+@pytest.fixture
+def village_view(view: CatalogView, village: CustomTheme) -> CatalogView:
+    """``view`` with the ``village`` theme of yours linked in."""
+    return with_custom_themes(view, [village])

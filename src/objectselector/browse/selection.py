@@ -19,7 +19,7 @@ def selected_references(view: CatalogView, state: SelectionState) -> list[Object
         if entry.object_type != ObjectType.SCENERY_GROUP and state.objects[key].state == State.KEEP
     ]
     references += [
-        view.themes[key].object.reference
+        view.themes[key].reference
         for key, decision in state.themes.items()
         if decision == Decision.KEEP and key in view.themes
     ]

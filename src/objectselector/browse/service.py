@@ -1,4 +1,6 @@
-from objectselector.browse.changes import LIBRARY_SELECTION, Change, ChangeKind, ChangeListener
+from collections.abc import Callable
+
+from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind, ChangeListener
 from objectselector.browse.combining import Combination, Operation, combine
 from objectselector.browse.exporting import ParkExports
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
@@ -7,40 +9,35 @@ from objectselector.browse.removing import LibraryRemovals
 from objectselector.browse.snapshot import Snapshot
 from objectselector.browse.state_cache import StateCache
 from objectselector.browse.states import compute_state
-from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.browse.theme_builder import ThemeBuilder
+from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, Selection
-from objectselector.decisions.store import DecisionStore
 from objectselector.errors import NotRemovableError
 from objectselector.library.model import Removal, RemovalScope
 from objectselector.library.pruning import pruned
-from objectselector.library.store import LibraryStore
 from objectselector.paths import OpenRCT2Layout
+from objectselector.user_data import UserData
 
 
 class EditorService:
-    """What the editor can ask and do: read the catalog, record decisions and export parks through ``exports``.
+    """What the editor can ask and do: read the catalog, record decisions, export parks through ``exports`` and
+    build themes of yours through ``themes``.
 
     Resolved states are cached per selection, as snapshots paired with the view they came from, and dropped
     whenever a decision in that selection changes. Every write is reported to the listener once it is saved,
-    naming the editor page that made it. Removing objects from the library replaces ``view`` with a copy that
-    leaves them out, so a request that reads both the view and a state takes them from one snapshot.
+    naming the editor page that made it. Removing objects from the library, and every change to a theme of yours,
+    replaces ``view`` with a new copy, so a request that reads both the view and a state takes them from one
+    snapshot.
     """
 
-    def __init__(
-        self,
-        view: CatalogView,
-        decisions: DecisionStore,
-        openrct2: OpenRCT2Layout,
-        listener: ChangeListener,
-        library: LibraryStore,
-    ) -> None:
+    def __init__(self, view: CatalogView, data: UserData, openrct2: OpenRCT2Layout, listener: ChangeListener) -> None:
         self.view = view
-        self.decisions = decisions
-        self.parks = ParkFiles(openrct2)
-        self.removals = LibraryRemovals(openrct2, library)
+        self.decisions = data.decisions
+        self.removals = LibraryRemovals(openrct2, data.library)
         self.listener = listener
         self.states = StateCache()
-        self.exports = ParkExports(self.parks, decisions, listener, self.snapshot)
+        self.exports = ParkExports(ParkFiles(openrct2), data.decisions, listener, self.snapshot)
+        self.themes = ThemeBuilder(data.custom_themes, data.decisions, self, listener)
 
     def snapshot(self, selection: int) -> Snapshot:
         """The resolved state of a selection, as the editor shows it, with the view it was resolved from.
@@ -83,9 +80,6 @@ class EditorService:
     def object(self, key: str) -> ObjectEntry:
         return self.view.object(key)
 
-    def theme(self, key: str) -> ThemeEntry:
-        return self.view.theme(key)
-
     def decide_objects(
         self, selection: int, changes: dict[str, Decision | None], *, origin: str
     ) -> dict[str, Decision | None]:
@@ -100,7 +94,7 @@ class EditorService:
 
     def decide_theme(self, selection: int, key: str, decision: Decision | None, *, origin: str) -> Decision | None:
         """Changes only the theme's own decision; objects with their own choice keep it. Returns the previous one."""
-        self.theme(key)
+        self.view.theme(key)
         with self.states.lock:
             previous = self.decisions.set_theme(selection, key, decision)
             self.states.drop(selection)
@@ -120,7 +114,7 @@ class EditorService:
 
     def restore_theme(self, selection: int, key: str, reversal: Reversal, *, origin: str) -> RestoreOutcome:
         """Undoes a theme decision unless someone changed it again since."""
-        self.theme(key)
+        self.view.theme(key)
         with self.states.lock:
             outcome = self.decisions.restore_theme(selection, key, reversal)
             self.states.drop(selection)
@@ -132,7 +126,7 @@ class EditorService:
         self, *, name: str, park: str, options: ImportOptions, origin: str
     ) -> tuple[Selection, ImportReport]:
         """Creates a new selection from the objects of a landscape, scenario or saved game."""
-        imported = import_park(self.view, self.parks.find(park).path.read_bytes(), options)
+        imported = import_park(self.view, self.exports.parks.find(park).path.read_bytes(), options)
         created = self.decisions.create_with(name, imported.themes, imported.objects)
         self.announce(ChangeKind.SELECTIONS, created.identifier, (), origin=origin)
         return created, imported.report
@@ -186,8 +180,18 @@ class EditorService:
         with self.removals.lock:
             entries = self.removal_plan(key, scope)
             removals = self.removals.take_out(self.view, entries)
-            with self.states.lock:
-                self.view = pruned(self.view, {entry.key for entry in entries})
-                self.states.clear()
-        self.announce(ChangeKind.LIBRARY, LIBRARY_SELECTION, tuple(entry.key for entry in entries), origin=origin)
+            keys = {entry.key for entry in entries}
+            self.reshape(lambda: None, lambda view: self.themes.linked(pruned(view, keys)))
+        self.announce(ChangeKind.LIBRARY, ALL_SELECTIONS, tuple(entry.key for entry in entries), origin=origin)
         return removals
+
+    def reshape[Result](self, write: Callable[[], Result], change: Callable[[CatalogView], CatalogView]) -> Result:
+        """Saves a change that reshapes the catalog and swaps in the reshaped view, as one step for every reader.
+
+        Cached states belong to the old view, so they are all dropped.
+        """
+        with self.states.lock:
+            result = write()
+            self.view = change(self.view)
+            self.states.clear()
+        return result

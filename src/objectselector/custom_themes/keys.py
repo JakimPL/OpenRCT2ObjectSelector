@@ -2,9 +2,13 @@ import re
 import uuid
 from typing import Final
 
+from objectselector.objects.reference import JsonReference
+from objectselector.objects.types import ObjectType
+
 CUSTOM_PREFIX: Final = "custom:"
 GROUP_IDENTIFIER_PREFIX: Final = "objectselector.scenery_group."
 TOKEN_PATTERN: Final = re.compile(r"[0-9a-f]{32}")
+GROUP_VERSION: Final = "1.0.0"
 
 
 def new_token() -> str:
@@ -30,6 +34,13 @@ def token_of(key: str) -> str | None:
 def group_identifier(token: str) -> str:
     """The identifier of the scenery group exported for the theme; it stays the same when the theme is renamed."""
     return f"{GROUP_IDENTIFIER_PREFIX}{token}"
+
+
+def group_reference(token: str) -> JsonReference:
+    """How a park refers to the scenery group exported for the theme."""
+    return JsonReference(
+        object_type=ObjectType.SCENERY_GROUP, identifier=group_identifier(token), version=GROUP_VERSION
+    )
 
 
 def token_of_identifier(identifier: str) -> str | None:

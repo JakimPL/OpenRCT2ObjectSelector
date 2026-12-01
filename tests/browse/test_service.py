@@ -1,12 +1,20 @@
 import pytest
 
-from objectselector.browse.changes import Change, ChangeKind
+from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.catalog.record import SourceKind
-from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
-from objectselector.errors import NotRemovableError, UnknownObjectError, UnknownSelectionError
+from objectselector.custom_themes.model import MembershipReversal
+from objectselector.decisions.model import Decision, Origin, Resolution, RestoreOutcome, Reversal, State
+from objectselector.errors import (
+    IconNotMemberError,
+    NotRemovableError,
+    NotThemeableError,
+    UnknownCustomThemeError,
+    UnknownObjectError,
+    UnknownSelectionError,
+)
 from objectselector.library.model import Removal, RemovalScope
 from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
@@ -15,6 +23,7 @@ CASTLE = "json:a.scenery_group.castle"
 RED = "json:a.scenery_wall.red"
 BLUE = "json:a.scenery_wall.blue"
 TOWER = "json:a.scenery_small.tower"
+RIDE = "json:a.ride.coaster"
 OTHER = "editor-two"
 
 
@@ -164,3 +173,78 @@ class TestSnapshotScenario:
         combination = service.combination(selection, selection, Operation.UNION)
         preview = service.combination_snapshot(combination)
         assert set(preview.state.objects) == set(preview.view.objects)
+
+
+class TestCustomThemeScenario:
+    """Builds a theme of yours, keeps it in two selections, undoes a change and deletes it."""
+
+    def test_a_kept_theme_of_yours_keeps_its_members(self, service: EditorService, selection: int) -> None:
+        key = service.themes.create("Village", origin=ME).key
+        assert service.snapshot(selection).state.objects[TOWER].state == State.UNDECIDED
+        service.themes.change(key, {TOWER: True}, origin=ME)
+        service.decide_theme(selection, key, Decision.KEEP, origin=ME)
+        state = service.snapshot(selection).state
+        assert state.objects[TOWER] == Resolution(state=State.KEEP, origin=Origin.THEME)
+        assert state.objects[RED].state == State.UNDECIDED
+
+    def test_changes_are_reported_to_every_selection(
+        self, service: EditorService, listener: RecordingListener, selection: int
+    ) -> None:
+        key = service.themes.create("Village", origin=ME).key
+        service.themes.change(key, {TOWER: True}, origin=OTHER)
+        service.themes.rename(key, "Mountain village", origin=ME)
+        service.themes.set_icon(key, TOWER, origin=ME)
+        assert listener.changes == [
+            Change(kind=ChangeKind.CUSTOM_THEMES, selection=ALL_SELECTIONS, keys=(key,), origin=origin)
+            for origin in (ME, OTHER, ME, ME)
+        ]
+        assert service.view.theme(key).name == "Mountain village"
+
+    def test_undo_keeps_what_changed_again_since(self, service: EditorService, listener: RecordingListener) -> None:
+        key = service.themes.create("Village", origin=ME).key
+        previous = service.themes.change(key, {TOWER: True, RED: True}, origin=ME)
+        assert previous == {TOWER: False, RED: False}
+        service.themes.change(key, {RED: False}, origin=OTHER)
+        listener.changes.clear()
+        reversals = {member: MembershipReversal(restore=was, expected=True) for member, was in previous.items()}
+        outcome = service.themes.restore(key, reversals, origin=ME)
+        assert outcome == RestoreOutcome(restored=(TOWER,), skipped=(RED,))
+        assert service.view.theme(key).members == []
+        assert len(listener.changes) == 1
+
+    def test_deleting_clears_every_selection(self, service: EditorService, selection: int) -> None:
+        other = service.create("City", origin=ME).identifier
+        key = service.themes.create("Village", origin=ME).key
+        service.themes.change(key, {TOWER: True}, origin=ME)
+        for chosen in (selection, other):
+            service.decide_theme(chosen, key, Decision.KEEP, origin=ME)
+        service.themes.delete(key, origin=ME)
+        for chosen in (selection, other):
+            assert service.decisions.theme_decisions(chosen) == {}
+            assert service.snapshot(chosen).state.objects[TOWER].state == State.UNDECIDED
+        with pytest.raises(UnknownObjectError):
+            service.view.theme(key)
+        with pytest.raises(UnknownCustomThemeError):
+            service.themes.delete(key, origin=ME)
+
+    def test_only_scenery_joins_and_refusals_change_nothing(
+        self, service: EditorService, listener: RecordingListener
+    ) -> None:
+        key = service.themes.create("Village", origin=ME).key
+        listener.changes.clear()
+        with pytest.raises(NotThemeableError, match="a.ride.coaster"):
+            service.themes.change(key, {TOWER: True, RIDE: True}, origin=ME)
+        with pytest.raises(UnknownObjectError):
+            service.themes.change(key, {"json:missing": True}, origin=ME)
+        with pytest.raises(IconNotMemberError):
+            service.themes.set_icon(key, TOWER, origin=ME)
+        assert service.view.theme(key).members == []
+        assert listener.changes == []
+
+    @pytest.mark.usefixtures("files_stay")
+    def test_removed_objects_leave_themes_of_yours(self, service: EditorService) -> None:
+        key = service.themes.create("Village", origin=ME).key
+        service.themes.change(key, {TOWER: True, RED: True}, origin=ME)
+        service.remove_from_library(TOWER, RemovalScope.OBJECT, origin=ME)
+        assert service.view.theme(key).members == [RED]
+        assert service.themes.store.theme(key).members == (TOWER, RED)
