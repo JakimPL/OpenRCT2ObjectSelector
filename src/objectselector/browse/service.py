@@ -11,6 +11,7 @@ from objectselector.browse.state_cache import StateCache
 from objectselector.browse.states import compute_state
 from objectselector.browse.theme_builder import ThemeBuilder
 from objectselector.browse.view import CatalogView, ObjectEntry
+from objectselector.custom_themes.installation import IconPictures, TabInstaller
 from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, Selection
 from objectselector.errors import NotRemovableError
 from objectselector.library.model import Removal, RemovalScope
@@ -30,13 +31,21 @@ class EditorService:
     snapshot.
     """
 
-    def __init__(self, view: CatalogView, data: UserData, openrct2: OpenRCT2Layout, listener: ChangeListener) -> None:
+    def __init__(
+        self,
+        view: CatalogView,
+        data: UserData,
+        openrct2: OpenRCT2Layout,
+        listener: ChangeListener,
+        pictures: IconPictures,
+    ) -> None:
         self.view = view
         self.decisions = data.decisions
         self.removals = LibraryRemovals(openrct2, data.library)
         self.listener = listener
         self.states = StateCache()
-        self.exports = ParkExports(ParkFiles(openrct2), data.decisions, listener, self.snapshot)
+        tabs = TabInstaller(openrct2.theme_tab_directory, pictures)
+        self.exports = ParkExports(ParkFiles(openrct2), data.decisions, listener, self.snapshot, tabs)
         self.themes = ThemeBuilder(data.custom_themes, data.decisions, self, listener)
 
     def snapshot(self, selection: int) -> Snapshot:

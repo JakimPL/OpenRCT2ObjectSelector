@@ -1,9 +1,10 @@
 import pytest
 
-from objectselector.browse.injecting import wanted
+from objectselector.browse.injecting import SCENERY_GROUP_RESEARCH, catalog_identity, wanted, wishes
 from objectselector.browse.states import compute_state
 from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.catalog.record import ObjectPart, ObjectRecord, PartKind, SourceKind
+from objectselector.custom_themes.keys import custom_key, group_reference
 from objectselector.decisions.model import Decision
 from objectselector.export.injection import (
     InjectionOptions,
@@ -13,12 +14,13 @@ from objectselector.export.injection import (
     ParkState,
     UnusedUndecided,
     UsedUndecided,
+    Wish,
     plan_injection,
 )
 from objectselector.formats.park.objects_chunk import ObjectList
 from objectselector.objects.types import ObjectType
 from tests.fixtures.records import json_record, legacy_record
-from tests.fixtures.views import CLEAN
+from tests.fixtures.views import CLEAN, VILLAGE_TOKEN
 
 TIME_TWISTER_PATH = 0x25
 CUSTOM_PATH = 0x05
@@ -130,3 +132,38 @@ class TestOldPathScenario:
             "rct2tt.footpath_railings.circuitboard",
         ]
         assert ObjectType.FOOTPATH not in plan.object_list.lists
+
+
+class TestThemesOfYoursScenario:
+    """A kept theme of yours goes into a park as its exported scenery group, which the park then knows again."""
+
+    def test_the_theme_has_a_wish_of_its_own(self, village_view: CatalogView) -> None:
+        village = custom_key(VILLAGE_TOKEN)
+        assert wishes(village_view, compute_state(village_view, {}, {}))[village] == Wish.UNDECIDED
+        kept = compute_state(village_view, {}, {village: Decision.KEEP})
+        assert wishes(village_view, kept)[village] == Wish.KEEP
+
+    def test_a_kept_theme_adds_its_group_with_a_research_entry(self, village_view: CatalogView) -> None:
+        village = custom_key(VILLAGE_TOKEN)
+        state = compute_state(village_view, {}, {village: Decision.KEEP})
+        additions = {addition.identity: addition for addition in wanted(village_view, state).additions}
+        group = additions[village]
+        assert (group.object_type, group.reference, group.research) == (
+            ObjectType.SCENERY_GROUP,
+            group_reference(VILLAGE_TOKEN),
+            SCENERY_GROUP_RESEARCH,
+        )
+        assert "json:a.scenery_small.tower" in additions
+        plan = plan_injection(EMPTY_PARK, wanted(village_view, state), OPTIONS)
+        assert "Village" in plan.report.of(Outcome.ADDED)
+
+    def test_an_undecided_theme_adds_nothing(self, village_view: CatalogView) -> None:
+        state = compute_state(village_view, {}, {})
+        assert custom_key(VILLAGE_TOKEN) not in {
+            addition.identity for addition in wanted(village_view, state).additions
+        }
+
+    def test_a_park_loading_the_group_knows_the_theme(self, village_view: CatalogView) -> None:
+        identify = catalog_identity(village_view)
+        identified = identify(ObjectType.SCENERY_GROUP, group_reference(VILLAGE_TOKEN))
+        assert (identified.identity, identified.name) == (custom_key(VILLAGE_TOKEN), "Village")

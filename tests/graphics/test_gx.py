@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from objectselector.errors import CorruptChunkError
-from objectselector.graphics.gx import ElementFlag, read_gx, read_split_archive
+from objectselector.graphics.gx import ElementFlag, read_gx, read_split_archive, write_gx
+from objectselector.graphics.sprite import Sprite
 from tests.builders import ELEMENT, RLE_FLAGS, encode_rle_rows, image_table
 
 
@@ -48,3 +49,16 @@ def test_split_archive_uses_separate_headers() -> None:
     archive = read_split_archive(headers, bytes([5, 6]))
     assert len(archive) == 2
     assert int(archive.sprite(1).pixels[0, 0]) == 6
+
+
+def test_written_tables_read_back() -> None:
+    sprites = (
+        Sprite(pixels=np.array([[0, 5, 6], [7, 0, 8]], dtype=np.uint8), x_offset=-3, y_offset=4),
+        Sprite(pixels=np.full((4, 2), 9, dtype=np.uint8), x_offset=0, y_offset=0),
+    )
+    archive = read_gx(write_gx(sprites))
+    assert len(archive) == 2
+    for index, sprite in enumerate(sprites):
+        read = archive.sprite(index)
+        assert np.array_equal(read.pixels, sprite.pixels)
+        assert (read.x_offset, read.y_offset) == (sprite.x_offset, sprite.y_offset)

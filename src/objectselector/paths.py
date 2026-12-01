@@ -32,6 +32,11 @@ class OpenRCT2Layout(BaseModel):
         return self.user_directory / "object"
 
     @property
+    def theme_tab_directory(self) -> Path:
+        """Where the scenery groups of themes of yours are installed, so the game shows them as tabs."""
+        return self.object_directory / "objectselector"
+
+    @property
     def landscape_directory(self) -> Path:
         return self.user_directory / "landscape"
 

@@ -21,10 +21,11 @@ def open_context(settings: Settings, catalog: CatalogStore, data: UserData, live
     view = with_custom_themes(
         pruned(loaded, still_removed(data.library.removals()) & loaded.objects.keys()), data.custom_themes.themes()
     )
-    service = EditorService(view, data, settings.openrct2, live)
+    images = ImageProvider(catalog, view.files)
+    service = EditorService(view, data, settings.openrct2, live, images)
     return AppContext(
         service=service,
-        images=ImageProvider(catalog, view.files),
+        images=images,
         fonts=FontProvider(settings.openrct2.fonts_file),
         live=live,
     )

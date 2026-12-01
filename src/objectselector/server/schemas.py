@@ -391,6 +391,7 @@ class ExportResult(Schema):
     already_present: int
     skipped: int
     rides_exact: bool
+    tabs: list[str]
 
 
 class ErrorBody(Schema):

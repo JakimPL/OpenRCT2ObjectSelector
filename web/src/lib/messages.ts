@@ -428,6 +428,8 @@ export const text = {
   startedTheme: (theme: string, subject: string) => `Started “${theme}” with ${subject}.`,
   iconChosen: (name: string) => `“${name}” is now the tab icon.`,
   themeSaved: (name: string) => `“${name}” is saved. Ctrl+click an object to go on.`,
+  tabsWritten: (names: string[]) => `Installed the theme tabs of ${names.map((name) => `“${name}”`).join(", ")}. Restart OpenRCT2 if it is running, so it finds them.`,
+  tabsPending: (names: string[]) => `Will install the theme tabs of ${names.map((name) => `“${name}”`).join(", ")}.`,
   newThemesTitle: "New themes you make",
   newThemesOptions: {
     undecided: ["Start undecided", "Nothing changes in your selections until you keep or reject the theme."],

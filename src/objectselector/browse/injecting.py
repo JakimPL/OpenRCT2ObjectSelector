@@ -1,7 +1,7 @@
 from typing import Final
 
 from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView, ObjectEntry
+from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry
 from objectselector.catalog.details.model import RideDetails
 from objectselector.catalog.record import SourceKind
 from objectselector.decisions.model import Decision, State
@@ -29,12 +29,15 @@ RESEARCH_CATEGORIES: Final[dict[RideCategory, ResearchCategory]] = {
 }
 UNKNOWN_PREFIX: Final = "unknown:"
 PATH_PART_TYPES: Final = frozenset({ObjectType.FOOTPATH_SURFACE, ObjectType.FOOTPATH_RAILINGS})
+SCENERY_GROUP_RESEARCH: Final = ResearchFacts(
+    kind=ResearchKind.SCENERY_GROUP, base_ride_type=0, category=ResearchCategory.SCENERY_GROUP
+)
 
 
 def research_facts(entry: ObjectEntry) -> ResearchFacts | None:
     """What a research entry needs for a ride or theme; rides of an unknown type get none."""
     if entry.object_type == ObjectType.SCENERY_GROUP:
-        return ResearchFacts(kind=ResearchKind.SCENERY_GROUP, base_ride_type=0, category=ResearchCategory.SCENERY_GROUP)
+        return SCENERY_GROUP_RESEARCH
     details = entry.record.details
     if not isinstance(details, RideDetails) or not details.ride_types or details.category is None:
         return None
@@ -44,15 +47,34 @@ def research_facts(entry: ObjectEntry) -> ResearchFacts | None:
     return ResearchFacts(kind=ResearchKind.RIDE, base_ride_type=number, category=RESEARCH_CATEGORIES[details.category])
 
 
+def theme_wish(state: SelectionState, key: str) -> Wish:
+    decision = state.themes.get(key)
+    return THEME_WISHES[decision] if decision is not None else Wish.UNDECIDED
+
+
+def custom_themes(view: CatalogView) -> list[CustomThemeEntry]:
+    return [theme for theme in view.themes.values() if isinstance(theme, CustomThemeEntry)]
+
+
+def kept_custom_themes(view: CatalogView, state: SelectionState) -> list[CustomThemeEntry]:
+    """The themes of yours the selection keeps that have objects to show, each exported as a scenery group."""
+    return [theme for theme in custom_themes(view) if theme.members and theme_wish(state, theme.key) == Wish.KEEP]
+
+
 def wishes(view: CatalogView, state: SelectionState) -> dict[str, Wish]:
-    """One wish per catalog object: its resolved state, or for a scenery group the decision on its theme."""
+    """One wish per catalog object and per theme of yours.
+
+    An object follows its resolved state; a scenery group, and the group exported for a theme of yours, follows the
+    decision on its theme.
+    """
     result: dict[str, Wish] = {}
     for key, entry in view.objects.items():
         if entry.object_type == ObjectType.SCENERY_GROUP:
-            decision = state.themes.get(key)
-            result[key] = THEME_WISHES[decision] if decision is not None else Wish.UNDECIDED
+            result[key] = theme_wish(state, key)
         else:
             result[key] = STATE_WISHES[state.objects[key].state]
+    for theme in custom_themes(view):
+        result[theme.key] = theme_wish(state, theme.key)
     return result
 
 
@@ -78,7 +100,7 @@ def kept_keys(view: CatalogView, all_wishes: dict[str, Wish]) -> list[str]:
     """
     keys: dict[str, None] = {}
     for key, wish in all_wishes.items():
-        if wish != Wish.KEEP:
+        if wish != Wish.KEEP or key not in view.objects:
             continue
         keys[key] = None
         if split_by_openrct2(view.objects[key].reference):
@@ -96,20 +118,38 @@ def addition(entry: ObjectEntry) -> Addition:
     )
 
 
+def theme_addition(theme: CustomThemeEntry) -> Addition:
+    return Addition(
+        object_type=ObjectType.SCENERY_GROUP,
+        identity=theme.key,
+        name=theme.name,
+        reference=theme.reference,
+        research=SCENERY_GROUP_RESEARCH,
+    )
+
+
 def wanted(view: CatalogView, state: SelectionState) -> Wanted:
-    """Describes a selection to the injection rules, with the file each kept object would be loaded from."""
+    """Describes a selection to the injection rules, with the file each kept object would be loaded from.
+
+    A kept theme of yours adds the scenery group exported for it, so the park shows it as a tab.
+    """
     all_wishes = wishes(view, state)
     additions = tuple(addition(view.objects[key]) for key in kept_keys(view, all_wishes))
-    return Wanted(wishes=all_wishes, additions=additions)
+    themes = tuple(theme_addition(theme) for theme in kept_custom_themes(view, state))
+    return Wanted(wishes=all_wishes, additions=additions + themes)
 
 
 def catalog_identity(view: CatalogView) -> Identify:
-    """Knows a park's objects by their catalog identity, so a DAT file and its JSON conversion are one object."""
+    """Knows a park's objects by their catalog identity, so a DAT file and its JSON conversion are one object.
+
+    The scenery group exported for a theme of yours is known as that theme.
+    """
 
     def identify(object_type: ObjectType, reference: ObjectReference) -> Identified:
         key = view.resolve(reference, object_type)
         if key is None:
             return Identified(identity=f"{UNKNOWN_PREFIX}{reference.key}", name=file_name(reference))
-        return Identified(identity=key, name=view.objects[key].name)
+        entry = view.objects.get(key)
+        return Identified(identity=key, name=entry.name if entry is not None else view.themes[key].name)
 
     return identify

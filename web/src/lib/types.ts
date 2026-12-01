@@ -325,6 +325,8 @@ export interface ExportResult {
   already_present: number;
   skipped: number;
   rides_exact: boolean;
+  /** Themes of yours whose game tab the export writes, or wrote. */
+  tabs: string[];
 }
 
 export type MissingMembers = "reject" | "theme" | "undecided";

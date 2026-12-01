@@ -332,3 +332,33 @@ class TestCustomThemeApi:
         assert client.get(f"/api/selections/1/themes/{unknown}").status_code == 404
         built_in = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()["theme"]
         assert built_in["editable"] is False
+
+    def test_a_kept_theme_of_yours_becomes_a_game_tab(self, client: TestClient, settings: Settings) -> None:
+        theme = client.post("/api/custom-themes", json={"name": "Village"}).json()
+        key = path_key(theme["key"])
+        client.post(f"/api/custom-themes/{key}/members/add", json={"keys": [TREE, FENCE], "all_colors": False})
+        client.put(f"/api/selections/1/themes/{key}/decision", json={"decision": "keep"})
+        body = EXPORT | {"name": "Village park"}
+        preview = client.post("/api/selections/1/export", json=body | {"dry_run": True}).json()
+        assert preview["tabs"] == ["Village"]
+        assert "Village" in preview["outcomes"]["added"]
+        result = client.post("/api/selections/1/export", json=body).json()
+        assert result["tabs"] == ["Village"]
+        tab = (
+            settings.openrct2.theme_tab_directory
+            / f"objectselector.scenery_group.{theme['key'][len('custom:'):]}.parkobj"
+        )
+        assert tab.is_file()
+        again = client.post("/api/selections/1/export", json=body | {"name": "Village park 2"}).json()
+        assert again["tabs"] == []
+        request = {
+            "name": "Imported",
+            "park": "landscape/Village park.park",
+            "missing_members": "reject",
+            "take": "loaded",
+            "passive_objects": "undecided",
+        }
+        imported = client.post("/api/selections/import", json=request).json()
+        selection = imported["selection"]["identifier"]
+        card = client.get(f"/api/selections/{selection}/themes/{key}").json()["theme"]
+        assert card["decision"] == "keep"

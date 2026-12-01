@@ -11,6 +11,7 @@ from objectselector.graphics.palette import IndexArray
 from objectselector.graphics.sprite import Sprite, empty_sprite
 
 ELEMENT_LAYOUT: Final = struct.Struct("<IhhhhHH")
+TABLE_HEADER: Final = struct.Struct("<II")
 ROW_OFFSET: Final = struct.Struct("<H")
 RUN_LENGTH_MASK: Final = 0x7F
 LAST_RUN_FLAG: Final = 0x80
@@ -165,3 +166,26 @@ def decode_rle_row(row: IndexArray, data: bytes, position: int) -> None:
         position += 2 + length
         if header & LAST_RUN_FLAG:
             return
+
+
+def write_gx(sprites: tuple[Sprite, ...]) -> bytes:
+    """Writes sprites as an uncompressed image table, the form ``$LGX:`` image references load.
+
+    Each sprite keeps its offsets and is flagged as having transparency, so index 0 stays see-through.
+    """
+    headers: list[bytes] = []
+    data = bytearray()
+    for sprite in sprites:
+        headers.append(
+            ELEMENT_LAYOUT.pack(
+                len(data),
+                sprite.width,
+                sprite.height,
+                sprite.x_offset,
+                sprite.y_offset,
+                ElementFlag.HAS_TRANSPARENCY,
+                0,
+            )
+        )
+        data += sprite.pixels.astype(np.uint8).tobytes()
+    return TABLE_HEADER.pack(len(sprites), len(data)) + b"".join(headers) + bytes(data)
