@@ -1,9 +1,9 @@
-import sqlite3
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Final
 
+from objectselector.database import open_database
 from objectselector.library.model import Removal, RemovedFile
 from objectselector.objects.types import ObjectType
 
@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS removed_files (
     PRIMARY KEY (removal, path)
 );
 """
-BUSY_TIMEOUT_SECONDS: Final = 10.0
 
 
 class LibraryStore:
@@ -34,12 +33,8 @@ class LibraryStore:
     """
 
     def __init__(self, database: Path) -> None:
-        database.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
-        self.connection = sqlite3.connect(database, timeout=BUSY_TIMEOUT_SECONDS, check_same_thread=False)
-        self.connection.execute("PRAGMA foreign_keys = ON")
-        self.connection.execute("PRAGMA journal_mode = WAL")
-        self.connection.executescript(SCHEMA)
+        self.connection = open_database(database, SCHEMA)
 
     def close(self) -> None:
         with self.lock:

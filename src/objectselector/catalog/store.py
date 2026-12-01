@@ -1,11 +1,11 @@
 import hashlib
-import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Final
 
 from objectselector.catalog.record import FileStamp, ObjectRecord
+from objectselector.database import open_database
 from objectselector.quality.report import QualityReport
 from objectselector.similarity.fingerprints import Fingerprint
 
@@ -44,11 +44,7 @@ class CatalogStore:
     """The SQLite file that keeps object records, their preview sprites and thumbnails between runs."""
 
     def __init__(self, database: Path) -> None:
-        database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(database, check_same_thread=False)
-        self.connection.execute("PRAGMA foreign_keys = ON")
-        self.connection.execute("PRAGMA journal_mode = WAL")
-        self.connection.executescript(SCHEMA)
+        self.connection = open_database(database, SCHEMA)
 
     def close(self) -> None:
         self.connection.close()

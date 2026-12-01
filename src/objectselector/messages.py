@@ -84,6 +84,8 @@ SELECTION_EXISTS: Final = "A selection called “{name}” already exists."
 INVALID_THEME_DECISION: Final = "A theme can only be kept or rejected, not “{decision}”."
 UNKNOWN_OBJECT: Final = "The selector doesn't know the object or theme “{key}”. Try indexing again."
 DEFAULT_SELECTION_NAME: Final = "My park"
+UNKNOWN_CUSTOM_THEME: Final = "That theme of yours no longer exists. It may have been deleted in another window."
+CUSTOM_THEME_EXISTS: Final = "You already have a theme called “{name}”."
 
 OBJECT_TYPE_NAMES: Final[dict[str, str]] = {
     "ride": "Ride or stall",

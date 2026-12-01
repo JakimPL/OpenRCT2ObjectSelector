@@ -80,6 +80,17 @@ class InvalidThemeDecisionError(SelectorError):
         super().__init__(messages.INVALID_THEME_DECISION.format(decision=decision))
 
 
+class UnknownCustomThemeError(SelectorError):
+    def __init__(self, key: str) -> None:
+        super().__init__(messages.UNKNOWN_CUSTOM_THEME)
+        self.key = key
+
+
+class CustomThemeExistsError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.CUSTOM_THEME_EXISTS.format(name=name))
+
+
 class UnknownObjectError(SelectorError):
     def __init__(self, key: str) -> None:
         super().__init__(messages.UNKNOWN_OBJECT.format(key=key))

@@ -5,6 +5,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Concatenate, Final
 
+from objectselector.database import open_database
 from objectselector.decisions.model import THEME_DECISIONS, Decision, RestoreOutcome, Reversal, Selection
 from objectselector.errors import InvalidThemeDecisionError, SelectionExistsError, UnknownSelectionError
 from objectselector.export.settings import ExportSettings
@@ -33,7 +34,6 @@ CREATE TABLE IF NOT EXISTS export_settings (
 """
 OBJECT_TABLE: Final = "object_decisions"
 THEME_TABLE: Final = "theme_decisions"
-BUSY_TIMEOUT_SECONDS: Final = 10.0
 
 
 def one_at_a_time[**Parameters, Result](
@@ -60,12 +60,8 @@ class DecisionStore:
     """
 
     def __init__(self, database: Path) -> None:
-        database.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.connection = sqlite3.connect(database, timeout=BUSY_TIMEOUT_SECONDS, check_same_thread=False)
-        self.connection.execute("PRAGMA foreign_keys = ON")
-        self.connection.execute("PRAGMA journal_mode = WAL")
-        self.connection.executescript(SCHEMA)
+        self.connection = open_database(database, SCHEMA)
 
     @one_at_a_time
     def close(self) -> None:

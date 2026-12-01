@@ -11,6 +11,7 @@ pytest_plugins = (
     "tests.fixtures.views",
 )
 
+from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.export.injection import KeptPassive, NewRides, UnusedUndecided, UsedUndecided
 from objectselector.export.settings import ExportSettings
 from objectselector.formats.dat.descriptor import LegacyDescriptor
@@ -85,5 +86,13 @@ def export_settings() -> ExportSettings:
 def library(tmp_path: Path) -> Iterator[LibraryStore]:
     """An empty record of objects taken out of the library."""
     store = LibraryStore(tmp_path / "data" / "library.sqlite")
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def custom_themes(tmp_path: Path) -> Iterator[CustomThemeStore]:
+    """An empty store of the themes the user made."""
+    store = CustomThemeStore(tmp_path / "data" / "custom_themes.sqlite")
     yield store
     store.close()
