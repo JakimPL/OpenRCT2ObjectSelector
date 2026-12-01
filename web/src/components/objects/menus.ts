@@ -81,6 +81,15 @@ export function themeBuildingEntries(
   return entries;
 }
 
+/** Editing and deleting a theme of yours; deleting asks first. */
+export function yourThemeEntries(edit: () => void, remove: () => void): MenuEntry[] {
+  return [
+    null,
+    { label: text.editObjects, checked: null, run: edit },
+    { label: text.deleteThemeMenu, checked: null, run: remove },
+  ];
+}
+
 /** A context menu open at the pointer; ``trigger`` gets the focus back once it closes. */
 export interface OpenMenu {
   label: string;

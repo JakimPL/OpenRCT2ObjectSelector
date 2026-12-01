@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
   import { tray } from "../../lib/theme-tray.svelte";
   import type { ThemeMember } from "../../lib/types";
@@ -65,6 +66,7 @@
           <span class="decide">
             <button type="button" class="button keep" class:on={decision === "keep"} aria-pressed={decision === "keep"} onclick={() => void tray.decide(selection, "keep")}>{text.keepTheme}</button>
             <button type="button" class="button reject" class:on={decision === "reject"} aria-pressed={decision === "reject"} onclick={() => void tray.decide(selection, "reject")}>{text.reject}</button>
+            <button type="button" class="button" onclick={() => (app.themeDeletion = { key: theme.key, name: theme.name })}>{text.deleteTheme}</button>
           </span>
         </div>
         <div class="row">

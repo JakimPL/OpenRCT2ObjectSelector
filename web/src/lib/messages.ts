@@ -404,6 +404,8 @@ export const text = {
   editObjects: "Edit objects",
   renameTheme: "Rename the theme",
   deleteTheme: "Delete…",
+  deleteThemeMenu: "Delete theme…",
+  deleteThemeTitle: "Delete theme?",
   deleteThemeConfirm: (name: string) => `“${name}” will be removed from every selection. Its objects stay in your library.`,
   themeDeleted: (name: string) => `Deleted “${name}”.`,
   addTo: (name: string) => `Add to ${name}`,

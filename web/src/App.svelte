@@ -9,6 +9,7 @@
   import StatusBar from "./components/StatusBar.svelte";
   import Toast from "./components/Toast.svelte";
   import SelectionsDialog from "./components/selections/SelectionsDialog.svelte";
+  import DeleteThemeDialog from "./components/themes/DeleteThemeDialog.svelte";
   import ObjectsView from "./components/objects/ObjectsView.svelte";
   import ThemesView from "./components/themes/ThemesView.svelte";
   import { app } from "./lib/app.svelte";
@@ -58,6 +59,9 @@
   {/if}
   {#if app.removal}
     <RemovalDialog pending={app.removal} />
+  {/if}
+  {#if app.themeDeletion}
+    <DeleteThemeDialog pending={app.themeDeletion} />
   {/if}
 </div>
 

@@ -31,7 +31,17 @@ import type {
   ThemeQuery,
 } from "./types";
 
-export class ApiError extends Error {}
+/** A request the server refused; ``status`` is the HTTP status, 404 for something that no longer exists. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export const NOT_FOUND = 404;
 
 type QueryValue = string | number | boolean | null;
 
@@ -51,7 +61,7 @@ async function request<Result>(path: string, init: RequestInit = {}): Promise<Re
     const body: unknown = await response.json().catch(() => null);
     const message =
       body !== null && typeof body === "object" && "message" in body ? String(body.message) : response.statusText;
-    throw new ApiError(message);
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as Result;
   return (await response.json()) as Result;

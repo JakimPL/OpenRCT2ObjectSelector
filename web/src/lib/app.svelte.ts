@@ -43,6 +43,12 @@ export interface PendingRemoval {
   plan: RemovalResult;
 }
 
+/** A theme of yours waiting for the person to confirm deleting it. */
+export interface PendingThemeDeletion {
+  key: string;
+  name: string;
+}
+
 interface SaveFailure {
   message: string;
   retry: () => Promise<void>;
@@ -76,7 +82,8 @@ class AppState {
   visited = $state<View[]>([this.view]);
   revealed = $state<Reveal | null>(null);
   removal = $state<PendingRemoval | null>(null);
-  /** Objects taken out of the library since the page opened; panels showing one of them close. */
+  themeDeletion = $state<PendingThemeDeletion | null>(null);
+  /** Objects taken out of the library and themes deleted since the page opened; panels showing one close. */
   removed = $state<ReadonlySet<string>>(new Set());
   readonly live = new LiveConnection({
     onChange: (change) => this.heard(change),
@@ -87,7 +94,14 @@ class AppState {
 
   /** While a dialog is open, keyboard shortcuts belong to it. */
   get dialogOpen(): boolean {
-    return this.exportOpen || this.selectionsOpen || this.optionsOpen || this.aboutOpen || this.removal !== null;
+    return (
+      this.exportOpen ||
+      this.selectionsOpen ||
+      this.optionsOpen ||
+      this.aboutOpen ||
+      this.removal !== null ||
+      this.themeDeletion !== null
+    );
   }
 
   async start(): Promise<void> {
@@ -196,7 +210,7 @@ class AppState {
     this.changed();
   }
 
-  private forget(keys: string[]): void {
+  forget(keys: string[]): void {
     this.removed = new Set([...this.removed, ...keys]);
   }
 

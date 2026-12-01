@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api } from "../../lib/api";
+  import { api, ApiError, NOT_FOUND } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { sourceLabels, text } from "../../lib/messages";
   import { tray } from "../../lib/theme-tray.svelte";
@@ -19,21 +19,20 @@
     active: boolean;
     /** Opens a theme of yours on the Objects view, to add or remove its objects. */
     onEdit: (key: string) => void;
-    onDeleted: () => void;
     onAdopted: (key: string) => void;
+    /** The theme is gone, deleted here or elsewhere, so the panel has nothing to show. */
+    onMissing: () => void;
   }
 
-  let { selection, themeKey, active, onEdit, onDeleted, onAdopted }: Props = $props();
+  let { selection, themeKey, active, onEdit, onAdopted, onMissing }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
   let loaded = "";
   let menu = $state<OpenMenu | null>(null);
   let renaming = $state(false);
-  let confirmingDelete = $state(false);
 
   $effect(() => {
     void themeKey;
     renaming = false;
-    confirmingDelete = false;
   });
 
   async function rename(name: string): Promise<void> {
@@ -47,19 +46,18 @@
     if (adopted !== null) onAdopted(adopted);
   }
 
-  async function remove(): Promise<void> {
-    confirmingDelete = false;
-    await tray.remove(themeKey);
-    onDeleted();
-  }
-
   $effect(() => {
     const key = themeKey;
     const signature = `${selection}|${key}|${app.revision}`;
     if (!active || signature === loaded || app.removed.has(key)) return;
     loaded = signature;
     void app.guard(async () => {
-      detail = await api.theme(selection, key);
+      try {
+        detail = await api.theme(selection, key);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== NOT_FOUND) throw error;
+        onMissing();
+      }
     });
   });
 
@@ -119,7 +117,7 @@
     if (detail === null) return;
     const theme = detail.theme;
     const decisions = themeDecisionEntries(theme, (decision) => void decideTheme(decision));
-    menu = menuAt(event, theme.name, [...decisions, ...themeRemovalEntries(theme)]);
+    menu = menuAt(event, theme.name, [...decisions, ...(theme.editable ? [] : themeRemovalEntries(theme))]);
   }
 
   function closeMenu(): void {
@@ -151,16 +149,7 @@
           <div class="edit-row">
             <button type="button" class="button" onclick={() => onEdit(theme.key)}>{text.editObjects}</button>
             <button type="button" class="button" onclick={() => (renaming = true)}>{text.rename}</button>
-            <button type="button" class="button" onclick={() => (confirmingDelete = true)}>{text.deleteTheme}</button>
-          </div>
-        {/if}
-        {#if confirmingDelete}
-          <div class="confirm scheme-red raised" role="alertdialog" aria-label={text.deleteTheme}>
-            <span>{text.deleteThemeConfirm(theme.name)}</span>
-            <div class="edit-row">
-              <button type="button" class="button reject on" onclick={() => void remove()}>{text.yesDelete}</button>
-              <button type="button" class="button" onclick={() => (confirmingDelete = false)}>{text.keepIt}</button>
-            </div>
+            <button type="button" class="button" onclick={() => (app.themeDeletion = { key: theme.key, name: theme.name })}>{text.deleteTheme}</button>
           </div>
         {/if}
         <GroupBox title={text.tabInGame}>
@@ -225,15 +214,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: calc(2 * var(--pixel));
-  }
-
-  .confirm {
-    display: flex;
-    flex-direction: column;
-    gap: calc(3 * var(--pixel));
-    padding: calc(4 * var(--pixel));
-    color: var(--shade-bright);
-    background: var(--shade-mid-dark);
   }
 
   .tab-row {

@@ -15,7 +15,7 @@
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
   import { flashOf, themeMessage, type Flash } from "../objects/decisions";
-  import { menuAt, themeDecisionEntries, themeRemovalEntries, type OpenMenu } from "../objects/menus";
+  import { menuAt, themeDecisionEntries, themeRemovalEntries, yourThemeEntries, type OpenMenu } from "../objects/menus";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
 
@@ -105,7 +105,13 @@
 
   function openMenu(event: MouseEvent, theme: ThemeCard): void {
     const decisions = themeDecisionEntries(theme, (decision) => void decide(theme, decision));
-    menu = menuAt(event, theme.name, [...decisions, ...themeRemovalEntries(theme)]);
+    const yours = theme.editable
+      ? yourThemeEntries(
+          () => edit(theme.key),
+          () => (app.themeDeletion = { key: theme.key, name: theme.name }),
+        )
+      : themeRemovalEntries(theme);
+    menu = menuAt(event, theme.name, [...decisions, ...yours]);
   }
 
   function closeMenu(): void {
@@ -218,7 +224,7 @@
   </Window>
 
   {#if openKey !== null}
-    <ThemePanel {selection} themeKey={openKey} {active} onEdit={edit} onDeleted={() => (openKey = null)} onAdopted={(key) => (openKey = key)} />
+    <ThemePanel {selection} themeKey={openKey} {active} onEdit={edit} onAdopted={(key) => (openKey = key)} onMissing={() => (openKey = null)} />
   {:else}
     <Window title={text.themes} frame="grey" page="yellow" size="side">
       <p class="panel">{text.pickTheme}</p>

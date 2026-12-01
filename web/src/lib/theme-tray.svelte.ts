@@ -189,6 +189,7 @@ class ThemeTray {
     const name = this.themes.find((item) => item.key === key)?.name ?? "";
     await app.save(async () => {
       await api.deleteCustomTheme(key);
+      app.forget([key]);
       this.themes = this.themes.filter((item) => item.key !== key);
       if (this.openKey === key) this.openKey = null;
       if (this.lastKey === key) this.lastKey = null;
