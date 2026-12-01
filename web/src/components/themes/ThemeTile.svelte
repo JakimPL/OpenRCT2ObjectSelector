@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { text, typeNames } from "../../lib/messages";
+  import { sourceLabels, text, typeNames } from "../../lib/messages";
   import type { ThemeDecision, ObjectType, ThemeCard } from "../../lib/types";
   import Sprite from "../Sprite.svelte";
   import type { Flash } from "../objects/decisions";
@@ -11,9 +11,11 @@
     onOpen: () => void;
     onDecide: (decision: ThemeDecision) => void;
     onMenu: (event: MouseEvent) => void;
+    /** Opens a theme of yours on the Objects view, to add or remove its objects. */
+    onEdit: () => void;
   }
 
-  let { theme, open, flash, onOpen, onDecide, onMenu }: Props = $props();
+  let { theme, open, flash, onOpen, onDecide, onMenu, onEdit }: Props = $props();
 
   let contents = $derived(
     Object.entries(theme.type_counts)
@@ -47,7 +49,7 @@
     </span>
   </button>
   <div class="badges">
-    <span class="badge" class:colors={theme.source === "built_in"}>{theme.source === "built_in" ? text.builtIn : text.custom}</span>
+    <span class="badge" class:colors={theme.source === "built_in"} class:yours={theme.source === "yours"}>{sourceLabels[theme.source]}</span>
     {#if theme.shared_members > 0}<span class="badge">{text.sharedMembers(theme.shared_members)}</span>{/if}
     {#if theme.members_with_issues > 0}<span class="badge issue">{text.withProblems(theme.members_with_issues)}</span>{/if}
     {#if theme.kept_members > 0 && theme.decision !== "keep"}
@@ -57,6 +59,9 @@
   <div class="actions">
     <button type="button" class="button keep" class:on={theme.decision === "keep"} aria-pressed={theme.decision === "keep"} onclick={() => onDecide("keep")}>{text.keepTheme}</button>
     <button type="button" class="button reject" class:on={theme.decision === "reject"} aria-pressed={theme.decision === "reject"} onclick={() => onDecide("reject")}>{text.reject}</button>
+    {#if theme.editable}
+      <button type="button" class="button edit" onclick={onEdit}>{text.editObjects}</button>
+    {/if}
   </div>
 </article>
 
@@ -151,5 +156,9 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: calc(2 * var(--pixel));
+  }
+
+  .edit {
+    grid-column: 1 / -1;
   }
 </style>

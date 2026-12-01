@@ -9,13 +9,26 @@
     index: number;
     focused: boolean;
     flash: Flash | null;
+    /** Whether a theme of yours is being built here, so members get a purple border. */
+    building: boolean;
+    member: boolean;
+    /** Whether a Ctrl+click held right now would add or remove this card. */
+    candidate: boolean;
     onFocus: () => void;
+    /** A Ctrl+click on the picture, which adds or removes the card from the theme being built. */
+    onPick: (event: MouseEvent) => void;
+    onHover: (inside: boolean) => void;
     onKeep: () => void;
     onReject: () => void;
     onMenu: (event: MouseEvent) => void;
   }
 
-  let { card, index, focused, flash, onFocus, onKeep, onReject, onMenu }: Props = $props();
+  let { card, index, focused, flash, building, member, candidate, onFocus, onPick, onHover, onKeep, onReject, onMenu }: Props = $props();
+
+  function click(event: MouseEvent): void {
+    if (event.ctrlKey || event.metaKey) onPick(event);
+    else onFocus();
+  }
   let fromTheme = $derived(card.origin === "theme" && card.state !== "undecided");
 </script>
 
@@ -24,9 +37,13 @@
   class="tile {ringClass(card)} {flash ? `flash-${flash}` : ''}"
   class:focused
   class:dimmed={card.state === "reject" && !focused}
+  class:member={building && member}
+  class:candidate
   oncontextmenu={onMenu}
+  onpointerenter={() => onHover(true)}
+  onpointerleave={() => onHover(false)}
 >
-  <button type="button" class="bed picture" aria-label={card.name} onclick={onFocus}>
+  <button type="button" class="bed picture" aria-label={card.name} onclick={click}>
     <Sprite source={card.thumbnail} width={156} height={116} maximumScale={2} />
   </button>
   <span class="name">{card.name}</span>
@@ -45,6 +62,7 @@
 
 <style>
   article {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: calc(3 * var(--pixel));
@@ -58,6 +76,45 @@
       var(--bevel-raised),
       0 0 0 var(--pixel) var(--ink),
       0 0 0 calc(3 * var(--pixel)) var(--attention);
+  }
+
+  /* The theme border sits outside the tile, so it combines with the decision ring drawn inside it. */
+  article::after {
+    content: "";
+    position: absolute;
+    inset: calc(-3 * var(--pixel));
+    border: calc(2 * var(--pixel)) solid transparent;
+    pointer-events: none;
+  }
+
+  article.member::after {
+    border-color: var(--member);
+    box-shadow:
+      0 0 0 1px var(--ink),
+      inset 0 0 0 1px var(--ink);
+  }
+
+  /* A focused member keeps both marks in the focus band: ink, then the theme's purple, then the focus yellow. */
+  article.member.focused {
+    box-shadow:
+      var(--bevel-raised),
+      0 0 0 var(--pixel) var(--ink),
+      0 0 0 calc(2 * var(--pixel)) var(--member),
+      0 0 0 calc(3 * var(--pixel)) var(--attention);
+  }
+
+  article.member.focused::after {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  article.candidate::after {
+    border: calc(2 * var(--pixel)) dashed var(--member);
+    box-shadow: none;
+  }
+
+  article.member.candidate::after {
+    border-color: var(--member) transparent;
   }
 
   article.dimmed .picture {

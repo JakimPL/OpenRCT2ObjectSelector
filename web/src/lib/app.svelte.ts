@@ -156,6 +156,11 @@ class AppState {
       void this.guard(() => this.syncSelections());
       return;
     }
+    if (change.kind === "custom_themes") {
+      if (options.current.othersChanges) this.tell(text.othersChanged);
+      this.changed();
+      return;
+    }
     if (change.kind === "library") {
       this.forget(change.keys);
       if (options.current.othersChanges) this.tell(text.othersRemoved(change.keys.length));

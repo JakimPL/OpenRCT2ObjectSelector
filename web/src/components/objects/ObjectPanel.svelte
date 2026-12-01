@@ -2,6 +2,7 @@
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { partNames, text, typeNames } from "../../lib/messages";
+  import { tray } from "../../lib/theme-tray.svelte";
   import type { Scheme } from "../../lib/schemes";
   import type { Decision, ObjectCard, ObjectDetail } from "../../lib/types";
   import GroupBox from "../GroupBox.svelte";
@@ -23,10 +24,12 @@
     onToggleFiles: () => void;
     onShow: (key: string) => void;
     onDecideFocused: (decision: Decision | null, allColors: boolean) => void;
+    /** Adds the outlined card to the theme being built, or takes it out, as T does. */
+    onPickFocused: () => void;
     onNext: () => void;
   }
 
-  let { selection, objectKey, active, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onNext }: Props = $props();
+  let { selection, objectKey, active, frame, filesOpen, focusedCard, onToggleFiles, onShow, onDecideFocused, onPickFocused, onNext }: Props = $props();
   let detail = $state<ObjectDetail | null>(null);
   let loaded = "";
   let menu = $state<OpenMenu | null>(null);
@@ -83,6 +86,11 @@
     else if (detail) void setOwn(detail.key, detail.name, decision);
   }
 
+  function pickFocused(): void {
+    if (focusedCard) onPickFocused();
+    else if (detail) void tray.pick(selection, { key: detail.key, name: detail.name, allColors: false });
+  }
+
   function cycleColor(color: ObjectCard): void {
     void setOwn(color.key, color.name, cycle(color.own));
   }
@@ -108,6 +116,11 @@
         </button>
         <button type="button" class="button" onclick={onNext}>{text.next}<kbd>▶</kbd></button>
       </div>
+      {#if tray.theme !== null && detail.themeable}
+        <button type="button" class="button theme-pick" onclick={pickFocused}>
+          <span><span class="badge yours">{text.yours}</span> {tray.members.has(detail.key) ? text.removeFrom(tray.theme.name) : text.addTo(tray.theme.name)}</span><kbd>T</kbd>
+        </button>
+      {/if}
       <span class="faint">{detail.themeable ? text.keysHint : text.keysHintPlain}</span>
 
       <GroupBox title={text.decision}>
@@ -225,6 +238,11 @@
   }
 
   .actions .button {
+    justify-content: space-between;
+    padding-inline: calc(4 * var(--pixel));
+  }
+
+  .theme-pick {
     justify-content: space-between;
     padding-inline: calc(4 * var(--pixel));
   }

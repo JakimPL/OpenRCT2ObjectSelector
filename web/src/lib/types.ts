@@ -42,7 +42,9 @@ export type IssueCode =
   | "unknown_ride_type";
 export type StatusFilter = "all" | "undecided" | "kept" | "rejected" | "partly";
 export type ThemeFilter = "all" | "with_theme" | "without_theme";
-export type SourceFilter = "all" | "built_in" | "custom";
+export type SourceFilter = "all" | "built_in" | "custom" | "yours";
+/** Where a theme comes from: shipped with OpenRCT2, added to the object folder, or made by you. */
+export type ThemeSource = "built_in" | "custom" | "yours";
 export type ObjectSort = "name" | "theme" | "author" | "colors" | "quality" | "ride_type";
 export type ThemeSort = "name" | "size";
 
@@ -87,6 +89,7 @@ export interface FileItem {
 export interface ThemeLink {
   key: string;
   name: string;
+  source: ThemeSource;
   decision: ThemeDecision | null;
 }
 
@@ -156,7 +159,7 @@ export interface ThemeCard {
   key: string;
   name: string;
   icon: string | null;
-  source: "custom" | "built_in";
+  source: ThemeSource;
   members: number;
   type_counts: Partial<Record<ObjectType, number>>;
   preview: string[];
@@ -169,6 +172,30 @@ export interface ThemeCard {
   removable: boolean;
   /** How many of its objects the user added, and so could leave the library with it. */
   custom_members: number;
+  /** Whether the user made this theme, so its name and objects can change. */
+  editable: boolean;
+}
+
+/** A theme of yours, shared by every selection; ``members`` lists the objects the catalog holds. */
+export interface CustomThemeItem {
+  key: string;
+  name: string;
+  /** The member whose picture stands for the theme, or ``null`` before it has members. */
+  icon: string | null;
+  icon_url: string | null;
+  members: string[];
+}
+
+/** The changed theme, and who was a member before, so the change can be undone. */
+export interface MembershipResult {
+  theme: CustomThemeItem;
+  previous: Record<string, boolean>;
+}
+
+/** Puts an object back in or out of a theme while it is still where the undone change left it. */
+export interface MembershipReversal {
+  restore: boolean;
+  expected: boolean;
 }
 
 export interface ObjectDecisionResult {
@@ -192,7 +219,7 @@ export interface RestoreOutcome {
   skipped: string[];
 }
 
-export type ChangeKind = "objects" | "themes" | "selections" | "export_settings" | "library";
+export type ChangeKind = "objects" | "themes" | "selections" | "export_settings" | "library" | "custom_themes";
 
 /** What one removal takes out of the library: one object, its color set, or a theme with its custom objects. */
 export type RemovalScope = "object" | "color_set" | "theme_and_objects";

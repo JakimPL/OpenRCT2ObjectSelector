@@ -1,6 +1,6 @@
 import { app } from "../../lib/app.svelte";
 import { text } from "../../lib/messages";
-import type { Decision, RemovalScope, ThemeCard, ThemeDecision } from "../../lib/types";
+import type { CustomThemeItem, Decision, RemovalScope, ThemeCard, ThemeDecision } from "../../lib/types";
 import type { MenuEntry } from "../ContextMenu.svelte";
 
 export interface DecisionChoice {
@@ -64,6 +64,21 @@ export function themeRemovalEntries(theme: ThemeCard): MenuEntry[] {
     });
   }
   return entries.length > 0 ? [null, ...entries] : [];
+}
+
+/** Adding to or removing from the theme being built, and starting a new theme with the object. */
+export function themeBuildingEntries(
+  theme: CustomThemeItem | null,
+  member: boolean,
+  pick: () => void,
+  start: () => void,
+): MenuEntry[] {
+  const entries: MenuEntry[] = [null];
+  if (theme !== null) {
+    entries.push({ label: member ? text.removeFrom(theme.name) : text.addTo(theme.name), checked: null, run: pick });
+  }
+  entries.push({ label: text.newThemeWith, checked: null, run: start });
+  return entries;
 }
 
 /** A context menu open at the pointer; ``trigger`` gets the focus back once it closes. */

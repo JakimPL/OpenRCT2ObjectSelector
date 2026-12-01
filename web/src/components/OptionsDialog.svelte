@@ -3,9 +3,11 @@
 
   import { app } from "../lib/app.svelte";
   import { text } from "../lib/messages";
-  import { options, type Options } from "../lib/options.svelte";
+  import { options, type NewThemes } from "../lib/options.svelte";
+  import OptionGroup from "./OptionGroup.svelte";
 
-  const CHOICES: { name: keyof Options; label: string; hint: string }[] = [
+  const NEW_THEMES: NewThemes[] = ["undecided", "keep"];
+  const CHOICES: { name: "undoNotices" | "othersChanges"; label: string; hint: string }[] = [
     { name: "undoNotices", label: text.undoNoticesLabel, hint: text.undoNoticesHint },
     { name: "othersChanges", label: text.othersChangesLabel, hint: text.othersChangesHint },
   ];
@@ -41,6 +43,13 @@
         </label>
       {/each}
     </fieldset>
+    <OptionGroup
+      title={text.newThemesTitle}
+      options={text.newThemesOptions}
+      order={NEW_THEMES}
+      value={options.current.newThemes}
+      onChange={(value) => options.set("newThemes", value)}
+    />
     <span class="faint">{text.optionsHint}</span>
     <div class="end">
       <button type="button" class="button primary" onclick={close}>{text.done}</button>

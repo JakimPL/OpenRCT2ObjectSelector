@@ -6,6 +6,7 @@
   import { recall, remember } from "../../lib/storage";
   import { issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
+  import { tray, type Pick } from "../../lib/theme-tray.svelte";
   import type {
     Decision,
     IssueCode,
@@ -24,11 +25,12 @@
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
   import { decisionMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
-  import { decisionEntries, menuAt, removalEntries, type OpenMenu } from "./menus";
+  import { decisionEntries, menuAt, removalEntries, themeBuildingEntries, type OpenMenu } from "./menus";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
   import RideFilters from "./RideFilters.svelte";
+  import ThemeTray from "../themes/ThemeTray.svelte";
 
   interface Props {
     selection: number;
@@ -92,6 +94,11 @@
   let pendingShown: string | null = null;
   let focusedKey: string | undefined;
   let reloads = 0;
+  /** The card under the pointer and the modifier keys held, for the preview of what a Ctrl+click would change. */
+  let hovered = $state<number | null>(null);
+  let held = $state({ ctrl: false, shift: false });
+  /** The card Ctrl+clicked last, where a Ctrl+Shift+click run starts. */
+  let anchorKey = $state<string | null>(null);
 
   let listings = $derived((app.summary?.listings ?? []).filter((item) => (item.group === "rides") === inRides));
   let listing = $derived(listings.find((item) => item.listing === query.listing) ?? null);
@@ -102,6 +109,23 @@
   const frame = inRides ? "red" : "purple";
   let sorts = $derived(isRides ? RIDE_SORTS : listing?.themeable ? SORTS : PLAIN_SORTS);
   let grouped = $derived(isRides && query.group_by_ride_type);
+  /** Whether this listing holds objects a theme of yours can take, so Ctrl+click and T build one. */
+  let building = $derived(!isRides && (listing?.themeable ?? false));
+  let anchorIndex = $derived(anchorKey === null ? -1 : objects.items.findIndex((item) => item.key === anchorKey));
+  let candidates = $derived.by((): ReadonlySet<string> => {
+    const pointed = hovered === null ? undefined : objects.items[hovered];
+    if (!building || !held.ctrl || hovered === null || pointed === undefined) return new Set();
+    if (!held.shift || anchorIndex < 0) return new Set([pointed.key]);
+    return new Set(runFrom(anchorIndex, hovered).filter((card) => !tray.members.has(card.key)).map((card) => card.key));
+  });
+
+  /** Keeps the tray in step with saved changes, from this page or another. */
+  $effect(() => {
+    void app.revision;
+    const shownSelection = selection;
+    if (!active || isRides) return;
+    untrack(() => void app.guard(() => tray.load(shownSelection)));
+  });
 
   $effect(() => {
     const value = search;
@@ -193,8 +217,62 @@
     const decisions = decisionEntries(card.own, listing?.themeable ?? false, (decision) =>
       void decide(index, decision, decision !== "keep" && query.by_set),
     );
+    const theming = building
+      ? themeBuildingEntries(
+          tray.theme,
+          tray.members.has(card.key),
+          () => void tray.pick(selection, asPick(card)),
+          () => void tray.start(selection, [asPick(card)]),
+        )
+      : [];
     const scope = query.by_set ? "color_set" : "object";
-    menu = menuAt(event, card.name, [...decisions, ...removalEntries(card.key, card.removable, scope)]);
+    menu = menuAt(event, card.name, [...decisions, ...theming, ...removalEntries(card.key, card.removable, scope)]);
+  }
+
+  /** What a card adds to a theme: the whole color set when the grid shows one card per set. */
+  function asPick(card: ObjectCard): Pick {
+    return { key: card.key, name: card.name, allColors: query.by_set };
+  }
+
+  function runFrom(start: number, end: number): ObjectCard[] {
+    return objects.items.slice(Math.min(start, end), Math.max(start, end) + 1);
+  }
+
+  /** Ctrl+click adds or removes a card; with Shift it adds every card from the last Ctrl+clicked one. */
+  function pickCard(event: MouseEvent, index: number): void {
+    const card = objects.items[index];
+    if (card === undefined) return;
+    if (!building) {
+      setFocus(index);
+      shownKey = null;
+      return;
+    }
+    event.preventDefault();
+    if (event.shiftKey && anchorIndex >= 0) void tray.addRun(selection, runFrom(anchorIndex, index).map(asPick));
+    else void tray.pick(selection, asPick(card));
+    anchorKey = card.key;
+  }
+
+  /** Outlines an object in the grid, or shows it in the panel when the grid doesn't hold it. */
+  function showObject(key: string): void {
+    const index = objects.items.findIndex((item) => item.key === key);
+    if (index < 0) {
+      shownKey = key;
+      return;
+    }
+    setFocus(index);
+    shownKey = null;
+    document.getElementById(`card-${index}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function pickFocused(): void {
+    if (!building || focused === null) return;
+    void tray.pick(selection, asPick(focused));
+    move(1);
+  }
+
+  function track(event: KeyboardEvent | MouseEvent): void {
+    held = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
   }
 
   function closeMenu(): void {
@@ -241,6 +319,7 @@
   }
 
   function onKey(event: KeyboardEvent): void {
+    track(event);
     const target = event.target as HTMLElement;
     const blocked = !active || app.dialogOpen || event.ctrlKey || event.metaKey || event.altKey;
     if (TYPING_TARGETS.has(target.tagName) || blocked) return;
@@ -251,6 +330,10 @@
       l: () => void decide(focus, "undecided", query.by_set),
       f: () => void decide(focus, null, query.by_set),
       z: () => void app.undoLast(),
+      t: pickFocused,
+      Escape: () => {
+        if (!isRides && menu === null && tray.theme !== null) tray.close();
+      },
       ArrowRight: () => move(1),
       ArrowLeft: () => move(-1),
     };
@@ -262,9 +345,10 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onkeyup={track} onblur={() => (held = { ctrl: false, shift: false })} />
 
 <div class="layout">
+  <div class="column">
   <Window title={(inRides ? text.ridesWindow : text.objectsWindow)(listingNames[query.listing])} {frame} page={inRides ? "red" : "grey"} size="fill">
     <div class="content">
       <aside class="sidebar" aria-label={text.objectTypes}>
@@ -344,9 +428,17 @@
                 {index}
                 focused={index === focus && shownKey === null}
                 flash={flashes[card.key] ?? null}
+                {building}
+                member={tray.theme !== null && tray.members.has(card.key)}
+                candidate={candidates.has(card.key)}
                 onFocus={() => {
                   setFocus(index);
                   shownKey = null;
+                }}
+                onPick={(event) => pickCard(event, index)}
+                onHover={(inside) => {
+                  if (inside) hovered = index;
+                  else if (hovered === index) hovered = null;
                 }}
                 onKeep={() => decide(index, card.own === "keep" ? null : "keep", false)}
                 onReject={() => decide(index, card.own === "reject" ? null : "reject", query.by_set)}
@@ -360,6 +452,10 @@
       </main>
     </div>
   </Window>
+  {#if !isRides}
+    <ThemeTray {selection} onShow={showObject} />
+  {/if}
+  </div>
 
   {#if panelKey !== null}
     <ObjectPanel
@@ -371,6 +467,7 @@
       onToggleFiles={() => (filesOpen = !filesOpen)}
       onShow={(key) => (shownKey = key)}
       onDecideFocused={(decision, allColors) => decide(focus, decision, allColors)}
+      onPickFocused={pickFocused}
       onNext={() => move(1)}
       focusedCard={shownKey === null}
     />
@@ -392,6 +489,15 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    gap: calc(3 * var(--pixel));
+  }
+
+  .column {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     gap: calc(3 * var(--pixel));
   }
 

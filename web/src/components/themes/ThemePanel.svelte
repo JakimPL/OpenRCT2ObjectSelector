@@ -1,12 +1,14 @@
 <script lang="ts">
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
-  import { text } from "../../lib/messages";
+  import { sourceLabels, text } from "../../lib/messages";
+  import { tray } from "../../lib/theme-tray.svelte";
   import type { Decision, ThemeDecision, ThemeDetail, ThemeMember } from "../../lib/types";
   import ContextMenu from "../ContextMenu.svelte";
   import GroupBox from "../GroupBox.svelte";
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
+  import NameEditor from "./NameEditor.svelte";
   import { cycle, decisionMessage, reversals, ringClass, themeMessage } from "../objects/decisions";
   import { decisionEntries, menuAt, removalEntries, themeDecisionEntries, themeRemovalEntries, type OpenMenu } from "../objects/menus";
 
@@ -15,12 +17,34 @@
     themeKey: string;
     /** Whether the theme view is on screen; a hidden panel catches up when shown. */
     active: boolean;
+    /** Opens a theme of yours on the Objects view, to add or remove its objects. */
+    onEdit: (key: string) => void;
+    onDeleted: () => void;
   }
 
-  let { selection, themeKey, active }: Props = $props();
+  let { selection, themeKey, active, onEdit, onDeleted }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
   let loaded = "";
   let menu = $state<OpenMenu | null>(null);
+  let renaming = $state(false);
+  let confirmingDelete = $state(false);
+
+  $effect(() => {
+    void themeKey;
+    renaming = false;
+    confirmingDelete = false;
+  });
+
+  async function rename(name: string): Promise<void> {
+    renaming = false;
+    await tray.rename(selection, themeKey, name);
+  }
+
+  async function remove(): Promise<void> {
+    confirmingDelete = false;
+    await tray.remove(themeKey);
+    onDeleted();
+  }
 
   $effect(() => {
     const key = themeKey;
@@ -67,7 +91,21 @@
     if (listing !== undefined) {
       entries.push(null, { label: text.showDetails, checked: null, run: () => app.reveal(member.key, listing) });
     }
+    if (detail?.theme.editable) {
+      const theme = detail.theme;
+      entries.push(
+        null,
+        { label: text.useAsIcon, checked: null, run: () => void tray.setIcon(selection, theme.key, member.key, member.name) },
+        { label: text.removeFromTheme, checked: null, run: () => void removeMember(member) },
+      );
+    }
     menu = menuAt(event, member.name, [...entries, ...removalEntries(member.key, member.removable, "object")]);
+  }
+
+  async function removeMember(member: ThemeMember): Promise<void> {
+    tray.open(themeKey);
+    await tray.load(selection);
+    await tray.pick(selection, { key: member.key, name: member.name, allColors: false });
   }
 
   function openThemeMenu(event: MouseEvent): void {
@@ -91,8 +129,34 @@
       {@const theme = detail.theme}
       <div class="title" role="group" aria-label={theme.name} oncontextmenu={openThemeMenu}>
         <span class="bed icon"><Sprite source={theme.icon} width={46} height={46} maximumScale={1} /></span>
-        <span>{theme.source === "built_in" ? text.builtIn : text.custom} · {text.themeObjects(theme.members)}</span>
+        <span>{sourceLabels[theme.source]} · {text.themeObjects(theme.members)}</span>
       </div>
+      {#if theme.editable}
+        {#if renaming}
+          <NameEditor value={theme.name} label={text.themeName} onSave={(name) => void rename(name)} onCancel={() => (renaming = false)} />
+        {:else}
+          <div class="edit-row">
+            <button type="button" class="button" onclick={() => onEdit(theme.key)}>{text.editObjects}</button>
+            <button type="button" class="button" onclick={() => (renaming = true)}>{text.rename}</button>
+            <button type="button" class="button" onclick={() => (confirmingDelete = true)}>{text.deleteTheme}</button>
+          </div>
+        {/if}
+        {#if confirmingDelete}
+          <div class="confirm scheme-red raised" role="alertdialog" aria-label={text.deleteTheme}>
+            <span>{text.deleteThemeConfirm(theme.name)}</span>
+            <div class="edit-row">
+              <button type="button" class="button reject on" onclick={() => void remove()}>{text.yesDelete}</button>
+              <button type="button" class="button" onclick={() => (confirmingDelete = false)}>{text.keepIt}</button>
+            </div>
+          </div>
+        {/if}
+        <GroupBox title={text.tabInGame}>
+          <div class="tab-row">
+            <span class="bed tab"><Sprite source={theme.icon} width={52} height={44} maximumScale={1} /></span>
+            <span class="faint">{text.tabIconHint}</span>
+          </div>
+        </GroupBox>
+      {/if}
       <div class="decide">
         <div class="buttons">
           <button type="button" class="button keep" class:on={theme.decision === "keep"} aria-pressed={theme.decision === "keep"} onclick={() => decideTheme("keep")}>{text.keepTheme}</button>
@@ -141,6 +205,33 @@
   .icon {
     width: 56px;
     height: 56px;
+    flex: none;
+  }
+
+  .edit-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(2 * var(--pixel));
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: calc(3 * var(--pixel));
+    padding: calc(4 * var(--pixel));
+    color: var(--shade-bright);
+    background: var(--shade-mid-dark);
+  }
+
+  .tab-row {
+    display: flex;
+    align-items: center;
+    gap: calc(5 * var(--pixel));
+  }
+
+  .tab {
+    width: 62px;
+    height: 54px;
     flex: none;
   }
 

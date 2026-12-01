@@ -536,6 +536,10 @@ button.bed:hover {
   color: var(--green-10);
 }
 
+.badge.yours {
+  color: var(--member);
+}
+
 .empty {
   padding: calc(20 * var(--pixel)) calc(10 * var(--pixel));
   color: var(--ink);

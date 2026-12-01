@@ -6,6 +6,7 @@
   import { recall, remember } from "../../lib/storage";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
+  import { tray } from "../../lib/theme-tray.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
   import { keepScroll } from "../../lib/scroll";
   import { visible } from "../../lib/visible";
@@ -26,7 +27,7 @@
 
   let { selection, active }: Props = $props();
 
-  const SOURCES: SourceFilter[] = ["all", "built_in", "custom"];
+  const SOURCES: SourceFilter[] = ["all", "built_in", "custom", "yours"];
   const STATUSES: StatusFilter[] = ["all", "undecided", "kept", "partly", "rejected"];
   const CONTENTS: ObjectType[] = ["scenery_small", "scenery_large", "scenery_wall", "footpath_item", "footpath_banner"];
   const SORTS: ThemeSort[] = ["name", "size"];
@@ -117,6 +118,17 @@
     if (openKey !== null && app.removed.has(openKey)) openKey = null;
   });
 
+  /** Opens a theme of yours in the tray on the Objects view, where its objects are picked. */
+  function edit(key: string): void {
+    tray.open(key);
+    app.show("objects");
+  }
+
+  async function startTheme(): Promise<void> {
+    await tray.start(selection, []);
+    app.show("objects");
+  }
+
   function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
     if (!active || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.dialogOpen) return;
@@ -173,6 +185,7 @@
             <input type="search" placeholder={text.searchThemes} bind:value={search} />
           </label>
           <span>{text.themeCount(themes.total)}</span>
+          <button type="button" class="button" onclick={() => void startTheme()}>{text.newTheme}</button>
           <label class="sort">
             {text.sort}
             <select class="field" value={query.sort} onchange={(event) => (query = { ...query, sort: event.currentTarget.value as ThemeSort })}>
@@ -185,7 +198,7 @@
         <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each themes.items as theme (theme.key)}
-              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} />
+              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} onEdit={() => edit(theme.key)} />
             {/each}
           </div>
           {#if !themes.loading && themes.items.length === 0}
@@ -200,7 +213,7 @@
   </Window>
 
   {#if openKey !== null}
-    <ThemePanel {selection} themeKey={openKey} {active} />
+    <ThemePanel {selection} themeKey={openKey} {active} onEdit={edit} onDeleted={() => (openKey = null)} />
   {:else}
     <Window title={text.themes} frame="grey" page="yellow" size="side">
       <p class="panel">{text.pickTheme}</p>

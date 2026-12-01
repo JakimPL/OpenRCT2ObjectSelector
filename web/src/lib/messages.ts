@@ -1,3 +1,4 @@
+import type { NewThemes } from "./options.svelte";
 import type { IssueCode, Listing, ListingGroup, ObjectType, Outcome, RideCategory, PartKind, SourceFilter, StatusFilter, ViewRole } from "./types";
 
 export const typeNames: Record<ObjectType, string> = {
@@ -101,6 +102,7 @@ export const sourceLabels: Record<SourceFilter, string> = {
   all: "All",
   built_in: "Built in",
   custom: "Custom",
+  yours: "Yours",
 };
 
 export const partNames: Record<PartKind, string> = {
@@ -392,6 +394,45 @@ export const text = {
   cancel: "Cancel",
   exporting: "Exporting…",
   noTemplates: "No parks found. Save a landscape in OpenRCT2 first.",
+  yours: "Yours",
+  newTheme: "New theme",
+  newThemeName: (number: number) => (number === 1 ? "New theme" : `New theme ${number}`),
+  themeName: "Theme name",
+  yourTheme: (name: string) => `Your theme: ${name}`,
+  yourThemeFolded: (name: string, count: number) => `Your theme: ${name} - ${plural(count, "object", "objects")}`,
+  objectCount: (count: number) => plural(count, "object", "objects"),
+  editObjects: "Edit objects",
+  renameTheme: "Rename the theme",
+  deleteTheme: "Delete…",
+  deleteThemeConfirm: (name: string) => `“${name}” will be removed from every selection. Its objects stay in your library.`,
+  themeDeleted: (name: string) => `Deleted “${name}”.`,
+  addTo: (name: string) => `Add to ${name}`,
+  removeFrom: (name: string) => `Remove from ${name}`,
+  newThemeWith: "New theme with this object",
+  useAsIcon: "Use as tab icon",
+  removeFromTheme: "Remove from theme",
+  showInGrid: "Show this object",
+  tabIcon: "Tab icon",
+  tabInGame: "Tab in the game",
+  tabIconHint: "Right-click an object below and choose “Use as tab icon”.",
+  collapseTray: "Make the tray smaller",
+  expandTray: "Show the theme’s objects",
+  closeTray: "Close the tray. Your theme is saved.",
+  trayMembers: "Objects in this theme",
+  trayEmpty: "Ctrl+click objects to add them to this theme.",
+  trayHints: ["Ctrl+click adds or removes", "Ctrl+Shift+click adds a run", "T adds the outlined object", "Z undoes", "Esc closes"],
+  trayNudge: "Keep this theme to bring it and its objects into your park.",
+  addedTo: (subject: string, theme: string) => `Added ${subject} to “${theme}”.`,
+  removedFrom: (subject: string, theme: string) => `Removed ${subject} from “${theme}”.`,
+  addedRun: (count: number, theme: string) => `Added ${plural(count, "object", "objects")} to “${theme}”.`,
+  startedTheme: (theme: string, subject: string) => `Started “${theme}” with ${subject}.`,
+  iconChosen: (name: string) => `“${name}” is now the tab icon.`,
+  themeSaved: (name: string) => `“${name}” is saved. Ctrl+click an object to go on.`,
+  newThemesTitle: "New themes you make",
+  newThemesOptions: {
+    undecided: ["Start undecided", "Nothing changes in your selections until you keep or reject the theme."],
+    keep: ["Keep in the current selection", "Objects you add are kept, unless you decided them yourself."],
+  } as Record<NewThemes, readonly [string, string]>,
   defaultParkName: "My park",
   errorPrefix: "Something went wrong:",
 };

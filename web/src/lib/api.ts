@@ -1,12 +1,15 @@
 import { CLIENT_HEADER, CLIENT_ID } from "./client";
 import type {
   CombineResult,
+  CustomThemeItem,
   Decision,
   ExportRequest,
   ExportResult,
   ExportSettings,
   ImportResult,
   ImportOptions,
+  MembershipResult,
+  MembershipReversal,
   ObjectCard,
   ObjectDecisionResult,
   ObjectDetail,
@@ -56,6 +59,7 @@ async function request<Result>(path: string, init: RequestInit = {}): Promise<Re
 
 const encodeKey = (key: string): string => encodeURIComponent(key);
 const base = (selection: number): string => `/api/selections/${selection}`;
+const yours = (key: string): string => `/api/custom-themes/${encodeKey(key)}`;
 
 export const api = {
   selections: () => request<Selection[]>("/api/selections"),
@@ -115,4 +119,24 @@ export const api = {
     request<void>(`${base(selection)}/export/settings`, { method: "PUT", body: JSON.stringify(settings) }),
   exportPark: (selection: number, body: ExportRequest) =>
     request<ExportResult>(`${base(selection)}/export`, { method: "POST", body: JSON.stringify(body) }),
+  customThemes: () => request<CustomThemeItem[]>("/api/custom-themes"),
+  createCustomTheme: (name: string) =>
+    request<CustomThemeItem>("/api/custom-themes", { method: "POST", body: JSON.stringify({ name }) }),
+  renameCustomTheme: (key: string, name: string) =>
+    request<CustomThemeItem>(yours(key), { method: "PATCH", body: JSON.stringify({ name }) }),
+  deleteCustomTheme: (key: string) => request<void>(yours(key), { method: "DELETE" }),
+  addMembers: (key: string, keys: string[], allColors: boolean) =>
+    request<MembershipResult>(`${yours(key)}/members/add`, {
+      method: "POST",
+      body: JSON.stringify({ keys, all_colors: allColors }),
+    }),
+  removeMembers: (key: string, keys: string[], allColors: boolean) =>
+    request<MembershipResult>(`${yours(key)}/members/remove`, {
+      method: "POST",
+      body: JSON.stringify({ keys, all_colors: allColors }),
+    }),
+  restoreMembers: (key: string, reversals: Record<string, MembershipReversal>) =>
+    request<RestoreOutcome>(`${yours(key)}/members/restore`, { method: "POST", body: JSON.stringify({ reversals }) }),
+  setThemeIcon: (key: string, icon: string | null) =>
+    request<CustomThemeItem>(`${yours(key)}/icon`, { method: "PUT", body: JSON.stringify({ icon }) }),
 };
