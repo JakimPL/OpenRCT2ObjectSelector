@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from objectselector.catalog.record import LoadStatus, ObjectRecord
+from objectselector.formats.parkobj.entries import LegacyEntry, NamedEntry, parse_group_entry
 from objectselector.objects.reference import JsonReference
 from objectselector.objects.types import ObjectType
 from objectselector.similarity.grouping import ObjectGroups
@@ -21,9 +22,13 @@ class IdentifierIndex:
             if isinstance(record.reference, JsonReference):
                 self.by_identifier[record.reference.identifier.lower()].add(head)
 
-    def resolve(self, name: str) -> set[str]:
-        """A group lists DAT members by their eight-character name and JSON members by identifier."""
-        return self.by_legacy.get(name.upper()) or self.by_identifier.get(name.lower()) or set()
+    def resolve(self, entry: str) -> set[str]:
+        """A DAT group lists members by their eight-character name, a JSON group by identifier or ``$DAT:`` form."""
+        match parse_group_entry(entry):
+            case LegacyEntry(name=name):
+                return self.by_legacy.get(name.upper(), set())
+            case NamedEntry(name=name):
+                return self.by_legacy.get(name.upper()) or self.by_identifier.get(name.lower()) or set()
 
 
 def theme_members(records: dict[str, ObjectRecord], groups: dict[str, ObjectGroups]) -> dict[str, set[str]]:

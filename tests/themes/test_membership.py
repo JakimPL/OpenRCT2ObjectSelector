@@ -31,3 +31,17 @@ def test_groups_hold_the_objects_they_list() -> None:
     records = {item.path: item for item in items}
     members = theme_members(records, groups_for(records, {"copy/TREE1.DAT": "TREE1.DAT"}))
     assert members == {"GROUP.DAT": {"TREE1.DAT", "bench.parkobj"}, "EMPTY.DAT": set()}
+
+
+def test_json_groups_list_dat_objects_in_dat_form() -> None:
+    group = json_record("group.parkobj", "a.scenery_group.mixed", ObjectType.SCENERY_GROUP).model_copy(
+        update={"group_members": ("$DAT:00000001|TREE1   ", "$DAT:00000001|BENCH   ", "a.b.bench")}
+    )
+    items = [
+        group,
+        legacy_record("TREE1.DAT", "TREE1", object_type_code=SMALL_SCENERY_CODE),
+        json_record("bench.parkobj", "a.b.bench", ObjectType.SMALL_SCENERY),
+    ]
+    records = {item.path: item for item in items}
+    members = theme_members(records, groups_for(records, {}))
+    assert members == {"group.parkobj": {"TREE1.DAT", "bench.parkobj"}}
