@@ -53,6 +53,20 @@ class TestSelectionScenario:
         again = store.create("Park").identifier
         assert store.object_decisions(again) == {}
 
+    def test_theme_decisions_move_or_go_in_every_selection(self, store: DecisionStore) -> None:
+        park = store.create("Park").identifier
+        city = store.create("City").identifier
+        store.set_theme(park, "json:group", Decision.KEEP)
+        store.set_theme(city, "json:group", Decision.REJECT)
+        store.set_theme(city, "custom:theme", Decision.KEEP)
+        store.set_theme(city, "json:other", Decision.KEEP)
+        store.move_theme_decisions("json:group", "custom:theme")
+        assert store.theme_decisions(park) == {"custom:theme": Decision.KEEP}
+        assert store.theme_decisions(city) == {"custom:theme": Decision.REJECT, "json:other": Decision.KEEP}
+        store.move_theme_decisions("custom:theme", None)
+        assert store.theme_decisions(park) == {}
+        assert store.theme_decisions(city) == {"json:other": Decision.KEEP}
+
     def test_writing_to_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):
             store.set_theme(42, "theme", Decision.KEEP)

@@ -110,23 +110,23 @@ class DecisionStore:
             self.connection.execute("DELETE FROM selections WHERE identifier = ?", (identifier,))
 
     @one_at_a_time
-    def decisions(self, table: str, selection: int) -> dict[str, Decision]:
+    def _decisions(self, table: str, selection: int) -> dict[str, Decision]:
         rows = self.connection.execute(f"SELECT key, decision FROM {table} WHERE selection = ?", (selection,))
         return {key: Decision(decision) for key, decision in rows}
 
     @one_at_a_time
     def object_decisions(self, selection: int) -> dict[str, Decision]:
-        return self.decisions(OBJECT_TABLE, selection)
+        return self._decisions(OBJECT_TABLE, selection)
 
     @one_at_a_time
     def theme_decisions(self, selection: int) -> dict[str, Decision]:
-        return self.decisions(THEME_TABLE, selection)
+        return self._decisions(THEME_TABLE, selection)
 
     @one_at_a_time
-    def apply(self, table: str, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
+    def _apply(self, table: str, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
         """Sets or clears (``None``) decisions in one transaction and returns what they were before, for undo."""
         self.selection(selection)
-        current = self.decisions(table, selection)
+        current = self._decisions(table, selection)
         previous = {key: current.get(key) for key in changes}
         with self.connection:
             for key, decision in changes.items():
@@ -173,6 +173,23 @@ class DecisionStore:
         return created
 
     @one_at_a_time
+    def move_theme_decisions(self, old: str, new: str | None) -> None:
+        """Moves every selection's decision on theme ``old`` to theme ``new``, or drops them for ``None``.
+
+        Runs as one transaction; a selection's own decision on ``new`` gives way to the moved one.
+        """
+        with self.connection:
+            if new is not None:
+                self.connection.execute(
+                    f"DELETE FROM {THEME_TABLE} WHERE key = ? AND selection IN "
+                    f"(SELECT selection FROM {THEME_TABLE} WHERE key = ?)",
+                    (new, old),
+                )
+                self.connection.execute(f"UPDATE {THEME_TABLE} SET key = ? WHERE key = ?", (new, old))
+            else:
+                self.connection.execute(f"DELETE FROM {THEME_TABLE} WHERE key = ?", (old,))
+
+    @one_at_a_time
     def export_settings(self, selection: int) -> ExportSettings | None:
         """How the selection was last set up for export, or ``None`` before its first setup."""
         self.selection(selection)
@@ -192,29 +209,29 @@ class DecisionStore:
 
     @one_at_a_time
     def set_objects(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
-        return self.apply(OBJECT_TABLE, selection, changes)
+        return self._apply(OBJECT_TABLE, selection, changes)
 
     @one_at_a_time
     def set_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
         if decision is not None and decision not in THEME_DECISIONS:
             raise InvalidThemeDecisionError(decision)
-        return self.apply(THEME_TABLE, selection, {key: decision})[key]
+        return self._apply(THEME_TABLE, selection, {key: decision})[key]
 
     @one_at_a_time
-    def restore(self, table: str, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
+    def _restore(self, table: str, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
         """Puts back earlier decisions as an undo does, keeping every decision that changed again since."""
-        current = self.decisions(table, selection)
+        current = self._decisions(table, selection)
         restored = tuple(key for key, reversal in reversals.items() if current.get(key) == reversal.expected)
         skipped = tuple(key for key in reversals if key not in restored)
-        self.apply(table, selection, {key: reversals[key].restore for key in restored})
+        self._apply(table, selection, {key: reversals[key].restore for key in restored})
         return RestoreOutcome(restored=restored, skipped=skipped)
 
     @one_at_a_time
     def restore_objects(self, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
-        return self.restore(OBJECT_TABLE, selection, reversals)
+        return self._restore(OBJECT_TABLE, selection, reversals)
 
     @one_at_a_time
     def restore_theme(self, selection: int, key: str, reversal: Reversal) -> RestoreOutcome:
         if reversal.restore is not None and reversal.restore not in THEME_DECISIONS:
             raise InvalidThemeDecisionError(reversal.restore)
-        return self.restore(THEME_TABLE, selection, {key: reversal})
+        return self._restore(THEME_TABLE, selection, {key: reversal})

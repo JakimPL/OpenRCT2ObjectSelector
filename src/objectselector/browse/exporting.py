@@ -26,8 +26,8 @@ class ParkExports:
     """Works a selection into a copy of a park, and remembers how each selection was set up for export.
 
     ``snapshot`` resolves a selection the way the editor shows it, so an export writes exactly what the editor shows.
-    The kept themes of yours are installed as scenery groups through ``tabs`` before the park is written, so the park
-    never refers to a group the game can't find.
+    The kept themes of yours are installed as scenery groups through ``tabs`` before the park is written, so every
+    group the park lists is in place when the game opens it.
     """
 
     def __init__(

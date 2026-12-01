@@ -17,9 +17,9 @@ PICTURE_HEIGHT: Final = 24
 
 @dataclass(frozen=True)
 class TabShades:
-    """Shades of the window's colour a scenery tab is drawn in, counted from the start of the remap range.
+    """Shades of the window's color a scenery tab is drawn in, counted from the start of the remap range.
 
-    The game repaints this range in each window's colour, so the tab matches the scenery window it sits in.
+    The game repaints this range in each window's color, so the tab matches the scenery window it sits in.
     """
 
     edge: int
@@ -68,7 +68,7 @@ def trimmed(pixels: IndexArray) -> IndexArray:
 
 
 def fit_inside(picture: IndexArray, *, width: int, height: int) -> IndexArray:
-    """Shrinks a picture by keeping every n-th pixel until it fits; this adds no colours the palette lacks."""
+    """Shrinks a picture by keeping every n-th pixel until it fits; every color it keeps is one the picture had."""
     if picture.size == 0:
         return picture
     step = max(1, math.ceil(picture.shape[0] / height), math.ceil(picture.shape[1] / width))
@@ -76,9 +76,9 @@ def fit_inside(picture: IndexArray, *, width: int, height: int) -> IndexArray:
 
 
 def tab_images(picture: Sprite | None) -> tuple[Sprite, Sprite]:
-    """The normal and the selected tab, with ``picture`` centred inside each.
+    """The normal and the selected tab, with ``picture`` centered inside each.
 
-    ``picture`` must hold no pixels in the remap range, or those pixels would take the window's colour too.
+    ``picture`` must hold no pixels in the remap range, or those pixels would take the window's color too.
     """
     content = fit_inside(trimmed(picture.pixels), width=PICTURE_WIDTH, height=PICTURE_HEIGHT) if picture else None
     images: list[Sprite] = []

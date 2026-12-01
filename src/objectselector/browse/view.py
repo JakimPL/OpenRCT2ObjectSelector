@@ -172,6 +172,26 @@ class CatalogView:
         return theme
 
     @cached_property
+    def custom_themes(self) -> list[CustomThemeEntry]:
+        """The themes of yours, by name."""
+        found = [theme for theme in self.themes.values() if isinstance(theme, CustomThemeEntry)]
+        return sorted(found, key=lambda theme: theme.name.lower())
+
+    def color_set(self, key: str) -> list[str]:
+        """Every color of the object's set, the object itself included.
+
+        Raises:
+            UnknownObjectError: the view holds no such object.
+        """
+        return self.sets[self.object(key).set_key]
+
+    def widened(self, keys: list[str], *, all_colors: bool) -> list[str]:
+        """The objects ``keys`` name, each with its whole color set when ``all_colors`` is set."""
+        if not all_colors:
+            return keys
+        return list(dict.fromkeys(member for key in keys for member in self.color_set(key)))
+
+    @cached_property
     def files(self) -> dict[str, str]:
         """Finds every object file, extra copies included, by the short name image addresses use."""
         return {file_id(path): path for path in self.records}
@@ -192,9 +212,8 @@ class CatalogView:
                 reference = self.records[path].reference
                 if reference is not None:
                     index[reference.key] = entry.key
-        for theme in self.themes.values():
-            if isinstance(theme, CustomThemeEntry):
-                index[theme.reference.key] = theme.key
+        for theme in self.custom_themes:
+            index[theme.reference.key] = theme.key
         return index
 
     @cached_property

@@ -28,7 +28,7 @@ def picture(height: int, width: int) -> Sprite:
     return Sprite(pixels=pixels, x_offset=-5, y_offset=-9)
 
 
-def test_frames_take_the_window_colour_and_cut_their_top_corners() -> None:
+def test_frames_take_the_window_color_and_cut_their_top_corners() -> None:
     for shades in (NORMAL_TAB, SELECTED_TAB):
         frame = tab_frame(shades)
         assert frame.shape == (TAB_HEIGHT, TAB_WIDTH)
@@ -55,7 +55,7 @@ def test_large_pictures_shrink_by_whole_steps() -> None:
     assert set(np.unique(fitted).tolist()) == {PICTURE_COLOR}
 
 
-def test_the_picture_sits_centred_in_both_tabs() -> None:
+def test_the_picture_sits_centered_in_both_tabs() -> None:
     normal, selected = tab_images(picture(4, 6))
     for tab in (normal, selected):
         rows, columns = np.nonzero(tab.pixels == PICTURE_COLOR)

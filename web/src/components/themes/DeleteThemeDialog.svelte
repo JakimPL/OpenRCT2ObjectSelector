@@ -26,7 +26,7 @@
 
   async function remove(): Promise<void> {
     busy = true;
-    await tray.remove(pending.key);
+    await tray.deleteTheme(pending.key);
     busy = false;
     dialog.close();
   }

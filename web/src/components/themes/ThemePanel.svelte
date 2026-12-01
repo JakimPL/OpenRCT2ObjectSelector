@@ -9,7 +9,8 @@
   import Sprite from "../Sprite.svelte";
   import Window from "../Window.svelte";
   import NameEditor from "./NameEditor.svelte";
-  import { cycle, decisionMessage, reversals, ringClass, themeMessage } from "../objects/decisions";
+  import { cycle, decisionMessage, reversals, ringClass } from "../objects/decisions";
+  import { saveThemeDecision, toggledDecision } from "../../lib/theme-decisions";
   import { decisionEntries, menuAt, removalEntries, themeDecisionEntries, themeRemovalEntries, type OpenMenu } from "../objects/menus";
 
   interface Props {
@@ -37,12 +38,12 @@
 
   async function rename(name: string): Promise<void> {
     renaming = false;
-    await tray.rename(selection, themeKey, name);
+    await tray.rename(themeKey, name);
   }
 
   async function adopt(): Promise<void> {
     if (detail === null) return;
-    const adopted = await tray.adopt(selection, themeKey, detail.theme.name);
+    const adopted = await tray.adopt(themeKey);
     if (adopted !== null) onAdopted(adopted);
   }
 
@@ -64,15 +65,9 @@
   async function decideTheme(decision: ThemeDecision): Promise<void> {
     if (detail === null) return;
     const theme = detail.theme;
-    const next = theme.decision === decision ? null : decision;
+    const next = toggledDecision(theme.decision, decision);
     detail = { ...detail, theme: { ...theme, decision: next } };
-    await app.save(async () => {
-      const result = await api.decideTheme(selection, theme.key, next);
-      app.notify(themeMessage(theme.name, next), () =>
-        api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
-      );
-    });
-    app.changed();
+    await saveThemeDecision(selection, theme, next);
   }
 
   async function decideMember(member: ThemeMember, next: Decision | null): Promise<void> {
@@ -100,7 +95,7 @@
       const theme = detail.theme;
       entries.push(
         null,
-        { label: text.useAsIcon, checked: null, run: () => void tray.setIcon(selection, theme.key, member.key, member.name) },
+        { label: text.useAsIcon, checked: null, run: () => void tray.setIcon(theme.key, member.key, member.name) },
         { label: text.removeFromTheme, checked: null, run: () => void removeMember(member) },
       );
     }
@@ -108,9 +103,7 @@
   }
 
   async function removeMember(member: ThemeMember): Promise<void> {
-    tray.open(themeKey);
-    await tray.load(selection);
-    await tray.pick(selection, { key: member.key, name: member.name, allColors: false });
+    await tray.removeMembers(themeKey, [{ key: member.key, name: member.name, allColors: false }]);
   }
 
   function openThemeMenu(event: MouseEvent): void {
@@ -149,7 +142,7 @@
           <div class="edit-row">
             <button type="button" class="button" onclick={() => onEdit(theme.key)}>{text.editObjects}</button>
             <button type="button" class="button" onclick={() => (renaming = true)}>{text.rename}</button>
-            <button type="button" class="button" onclick={() => (app.themeDeletion = { key: theme.key, name: theme.name })}>{text.deleteTheme}</button>
+            <button type="button" class="button" onclick={() => app.askThemeDeletion(theme.key, theme.name)}>{text.deleteTheme}</button>
           </div>
         {/if}
         <GroupBox title={text.tabInGame}>

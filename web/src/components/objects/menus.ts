@@ -70,12 +70,13 @@ export function themeRemovalEntries(theme: ThemeCard): MenuEntry[] {
 export function themeBuildingEntries(
   theme: CustomThemeItem | null,
   member: boolean,
-  pick: () => void,
+  change: (member: boolean) => void,
   start: () => void,
 ): MenuEntry[] {
   const entries: MenuEntry[] = [null];
   if (theme !== null) {
-    entries.push({ label: member ? text.removeFrom(theme.name) : text.addTo(theme.name), checked: null, run: pick });
+    const label = member ? text.removeFrom(theme.name) : text.addTo(theme.name);
+    entries.push({ label, checked: null, run: () => change(member) });
   }
   entries.push({ label: text.newThemeWith, checked: null, run: start });
   return entries;

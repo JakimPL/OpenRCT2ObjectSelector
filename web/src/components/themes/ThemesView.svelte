@@ -14,7 +14,8 @@
   import Icon from "../Icon.svelte";
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
-  import { flashOf, themeMessage, type Flash } from "../objects/decisions";
+  import { flashOf, type Flash } from "../objects/decisions";
+  import { saveThemeDecision, toggledDecision } from "../../lib/theme-decisions";
   import { menuAt, themeDecisionEntries, themeRemovalEntries, yourThemeEntries, type OpenMenu } from "../objects/menus";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
@@ -90,17 +91,10 @@
 
   /** Shows a theme decision at once, then saves it; clicking the active choice clears it. */
   async function decide(theme: ThemeCard, decision: ThemeDecision): Promise<void> {
-    const next = theme.decision === decision ? null : decision;
+    const next = toggledDecision(theme.decision, decision);
     themes.patch(theme.key, { decision: next });
     flash(theme.key, flashOf(next));
-    const saved = await app.save(async () => {
-      const result = await api.decideTheme(selection, theme.key, next);
-      app.notify(themeMessage(theme.name, next), () =>
-        api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
-      );
-    });
-    if (!saved) themes.patch(theme.key, theme);
-    app.changed();
+    if (!(await saveThemeDecision(selection, theme, next))) themes.patch(theme.key, theme);
   }
 
   function openMenu(event: MouseEvent, theme: ThemeCard): void {
@@ -108,7 +102,7 @@
     const yours = theme.editable
       ? yourThemeEntries(
           () => edit(theme.key),
-          () => (app.themeDeletion = { key: theme.key, name: theme.name }),
+          () => app.askThemeDeletion(theme.key, theme.name),
         )
       : themeRemovalEntries(theme);
     menu = menuAt(event, theme.name, [...decisions, ...yours]);
@@ -131,7 +125,7 @@
   }
 
   async function adopt(theme: ThemeCard): Promise<void> {
-    const adopted = await tray.adopt(selection, theme.key, theme.name);
+    const adopted = await tray.adopt(theme.key);
     if (adopted !== null) openKey = adopted;
   }
 

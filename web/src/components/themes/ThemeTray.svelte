@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from "../../lib/app.svelte";
   import { text } from "../../lib/messages";
-  import { tray } from "../../lib/theme-tray.svelte";
+  import { tray, type Pick } from "../../lib/theme-tray.svelte";
   import type { ThemeMember } from "../../lib/types";
   import ContextMenu from "../ContextMenu.svelte";
   import Sprite from "../Sprite.svelte";
@@ -26,14 +26,18 @@
     theme === null ? "" : tray.expanded ? text.yourTheme(theme.name) : text.yourThemeFolded(theme.name, theme.members.length),
   );
 
+  function asPick(member: ThemeMember): Pick {
+    return { key: member.key, name: member.name, allColors: false };
+  }
+
   function openMemberMenu(event: MouseEvent, member: ThemeMember): void {
     const key = theme?.key;
     if (key === undefined) return;
     menu = menuAt(event, member.name, [
-      { label: text.useAsIcon, checked: theme?.icon === member.key, run: () => void tray.setIcon(selection, key, member.key, member.name) },
+      { label: text.useAsIcon, checked: theme?.icon === member.key, run: () => void tray.setIcon(key, member.key, member.name) },
       { label: text.showInGrid, checked: null, run: () => onShow(member.key) },
       null,
-      { label: text.removeFromTheme, checked: null, run: () => void tray.pick(selection, { key: member.key, name: member.name, allColors: false }) },
+      { label: text.removeFromTheme, checked: null, run: () => void tray.removeMembers(key, [asPick(member)]) },
     ]);
   }
 
@@ -57,7 +61,7 @@
       <div class="window-page scheme-green page">
         <div class="head">
           {#if tray.naming}
-            <NameEditor value={theme.name} label={text.themeName} onSave={(name) => void tray.rename(selection, theme.key, name)} onCancel={() => (tray.naming = false)} />
+            <NameEditor value={theme.name} label={text.themeName} onSave={(name) => void tray.rename(theme.key, name)} onCancel={() => (tray.naming = false)} />
           {:else}
             <span class="name">{theme.name}</span>
             <button type="button" class="button" aria-label={text.renameTheme} title={text.renameTheme} onclick={() => (tray.naming = true)}>✎</button>
@@ -66,7 +70,7 @@
           <span class="decide">
             <button type="button" class="button keep" class:on={decision === "keep"} aria-pressed={decision === "keep"} onclick={() => void tray.decide(selection, "keep")}>{text.keepTheme}</button>
             <button type="button" class="button reject" class:on={decision === "reject"} aria-pressed={decision === "reject"} onclick={() => void tray.decide(selection, "reject")}>{text.reject}</button>
-            <button type="button" class="button" onclick={() => (app.themeDeletion = { key: theme.key, name: theme.name })}>{text.deleteTheme}</button>
+            <button type="button" class="button" onclick={() => app.askThemeDeletion(theme.key, theme.name)}>{text.deleteTheme}</button>
           </span>
         </div>
         <div class="row">
@@ -80,7 +84,7 @@
                 <button type="button" class="bed picture" title={member.name} aria-label={member.name} onclick={() => onShow(member.key)} oncontextmenu={(event) => openMemberMenu(event, member)}>
                   <Sprite source={member.thumbnail} width={64} height={64} maximumScale={1} />
                 </button>
-                <button type="button" class="button remove" aria-label={text.removeFrom(theme.name)} title={text.removeFromTheme} onclick={() => void tray.pick(selection, { key: member.key, name: member.name, allColors: false })}>✕</button>
+                <button type="button" class="button remove" aria-label={text.removeFrom(theme.name)} title={text.removeFromTheme} onclick={() => void tray.removeMembers(theme.key, [asPick(member)])}>✕</button>
               </div>
             {:else}
               <span class="faint empty-strip">{text.trayEmpty}</span>

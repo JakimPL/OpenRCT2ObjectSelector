@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS custom_theme_members (
 
 
 class CustomThemeStore:
-    """The themes the user made, kept with the user's own work so a catalog rebuild never touches them.
+    """The themes the user made, kept with the user's own work, apart from the rebuildable catalog.
 
     Members are stored by object key, the identity a park file uses, so they survive re-indexing and moved files.
     The web server calls the store from several threads at once, so every method takes the store's lock.

@@ -87,8 +87,14 @@
   }
 
   function pickFocused(): void {
-    if (focusedCard) onPickFocused();
-    else if (detail) void tray.pick(selection, { key: detail.key, name: detail.name, allColors: false });
+    if (focusedCard) {
+      onPickFocused();
+      return;
+    }
+    const theme = tray.theme;
+    if (detail === null || theme === null) return;
+    const pick = { key: detail.key, name: detail.name, allColors: false };
+    void (tray.members.has(detail.key) ? tray.removeMembers(theme.key, [pick]) : tray.addMembers(theme.key, [pick]));
   }
 
   function cycleColor(color: ObjectCard): void {

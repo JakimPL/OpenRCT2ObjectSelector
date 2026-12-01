@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 pytest_plugins = (
@@ -17,11 +18,13 @@ from objectselector.export.settings import ExportSettings
 from objectselector.formats.dat.descriptor import LegacyDescriptor
 from objectselector.formats.park.container import Chunk, ChunkId, ParkContainer
 from objectselector.formats.park.objects_chunk import ObjectList, write_object_list
+from objectselector.graphics.sprite import Sprite
 from objectselector.library.store import LibraryStore
 from objectselector.objects.reference import JsonReference, LegacyReference
 from objectselector.objects.types import ObjectType
 
 GAME_DIRECTORY = Path("D:/Games/RCT2")
+PICTURE = Sprite(pixels=np.array([[0, 10, 0], [10, 20, 10]], dtype=np.uint8), x_offset=0, y_offset=0)
 
 
 @pytest.fixture
@@ -96,3 +99,15 @@ def custom_themes(tmp_path: Path) -> Iterator[CustomThemeStore]:
     store = CustomThemeStore(tmp_path / "data" / "custom_themes.sqlite")
     yield store
     store.close()
+
+
+class FixedPictures:
+    """Gives every object file the same small picture, in place of decoding images from the catalog."""
+
+    def picture(self, path: str) -> Sprite | None:
+        return PICTURE
+
+
+@pytest.fixture
+def pictures() -> FixedPictures:
+    return FixedPictures()

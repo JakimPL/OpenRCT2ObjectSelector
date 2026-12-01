@@ -1,5 +1,5 @@
 import { text } from "../../lib/messages";
-import type { Decision, ObjectCard, Reversal, State, ThemeDecision } from "../../lib/types";
+import type { Decision, ObjectCard, Reversal, State } from "../../lib/types";
 
 /** How to undo a saved decision: put back each previous one while it is still the decision this page saved. */
 export function reversals(previous: Record<string, Decision | null>, saved: Decision | null): Record<string, Reversal> {
@@ -36,12 +36,6 @@ export function optimistic(decision: Decision | null): Partial<ObjectCard> {
 
 export function flashOf(decision: Decision | null): Flash {
   return decision === "keep" || decision === "reject" ? decision : "neutral";
-}
-
-export function themeMessage(name: string, decision: ThemeDecision | null): string {
-  if (decision === "keep") return text.toastThemeKept(name);
-  if (decision === "reject") return text.toastThemeRejected(name);
-  return text.toastThemeCleared(name);
 }
 
 export function decisionMessage(name: string, decision: Decision | null, colors: number): string {

@@ -173,7 +173,7 @@ class EditorService:
             case RemovalScope.OBJECT:
                 candidates = [key]
             case RemovalScope.COLOR_SET:
-                candidates = view.sets[entry.set_key]
+                candidates = view.color_set(key)
             case RemovalScope.THEME_AND_OBJECTS:
                 candidates = [key, *view.theme(key).members]
         removable = [view.objects[candidate] for candidate in candidates if view.removable(candidate)]

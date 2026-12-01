@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Protocol
+from typing import Final, Protocol
 
 from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind, ChangeListener
 from objectselector.browse.listings import is_themeable
@@ -12,6 +12,8 @@ from objectselector.decisions.model import RestoreOutcome
 from objectselector.decisions.store import DecisionStore
 from objectselector.errors import IconNotMemberError, NotAdoptableError, NotThemeableError
 from objectselector.formats.parkobj.entries import group_entry
+
+FIRST_NAME_NUMBER: Final = 2
 
 
 class ViewOwner(Protocol):
@@ -69,8 +71,7 @@ class ThemeBuilder:
 
         def forget() -> None:
             self.store.delete(key)
-            for selection in self.decisions.selections():
-                self.decisions.set_theme(selection.identifier, key, None)
+            self.decisions.move_theme_decisions(key, None)
 
         self.saved(forget)
         self.announce(key, origin=origin)
@@ -86,13 +87,17 @@ class ThemeBuilder:
         if refused:
             raise NotThemeableError(refused)
 
-    def change(self, key: str, changes: dict[str, bool], *, origin: str) -> dict[str, bool]:
-        """Adds (``True``) or removes (``False``) objects; returns who was a member before, for undo.
+    def change(self, key: str, members: list[str], *, wanted: bool, all_colors: bool, origin: str) -> dict[str, bool]:
+        """Adds (``wanted``) or removes objects, each with its whole color set when ``all_colors`` is set.
+
+        Returns who was a member before, for undo.
 
         Raises:
             NotThemeableError: an added object is of a kind no theme can hold; nothing changes.
         """
-        self.check_themeable([member for member, wanted in changes.items() if wanted])
+        changes = dict.fromkeys(self.owner.view.widened(members, all_colors=all_colors), wanted)
+        if wanted:
+            self.check_themeable(list(changes))
         previous = self.saved(lambda: self.store.change_members(key, changes))
         self.announce(key, origin=origin)
         return previous
@@ -124,7 +129,8 @@ class ThemeBuilder:
         """Turns a scenery group exported by the selector, such as one shared by someone else, into a theme of yours.
 
         The theme keeps the group's token, name, objects and tab picture, so the group stands in for it from now on.
-        Each selection's decision on the group moves to the theme.
+        A name one of your themes already has gets a number. Each selection's decision on the group moves to the
+        theme.
 
         Raises:
             NotAdoptableError: the group wasn't made with the selector.
@@ -137,20 +143,28 @@ class ThemeBuilder:
         icon = next(
             (member for member in group.members if group_entry(view.objects[member].reference) == exported.icon), None
         )
-        theme = CustomTheme(token=exported.token, name=group.name, icon=icon, members=tuple(group.members))
 
         def take_over() -> CustomTheme:
-            created = self.store.create(theme)
-            for selection in self.decisions.selections():
-                decision = self.decisions.theme_decisions(selection.identifier).get(key)
-                if decision is not None:
-                    self.decisions.set_theme(selection.identifier, custom_key(exported.token), decision)
-                    self.decisions.set_theme(selection.identifier, key, None)
+            name = self.free_name(group.name)
+            created = self.store.create(
+                CustomTheme(token=exported.token, name=name, icon=icon, members=tuple(group.members))
+            )
+            self.decisions.move_theme_decisions(key, custom_key(exported.token))
             return created
 
         adopted = self.saved(take_over)
         self.announce(adopted.key, origin=origin)
         return adopted
+
+    def free_name(self, name: str) -> str:
+        """``name``, or ``name`` with the lowest number that no theme of yours uses yet, ignoring case."""
+        taken = {theme.name.lower() for theme in self.store.themes()}
+        number = FIRST_NAME_NUMBER
+        candidate = name
+        while candidate.lower() in taken:
+            candidate = f"{name} {number}"
+            number += 1
+        return candidate
 
     def name_of(self, key: str) -> str:
         entry = self.owner.view.objects.get(key)

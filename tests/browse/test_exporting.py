@@ -1,7 +1,20 @@
 from objectselector.browse.changes import Change, ChangeKind
 from objectselector.browse.service import EditorService
+from objectselector.decisions.model import Decision
+from objectselector.export.injection import (
+    InjectionOptions,
+    KeptPassive,
+    NewRides,
+    Outcome,
+    UnusedUndecided,
+    UsedUndecided,
+)
 from objectselector.export.settings import ExportSettings
+from objectselector.formats.park.container import ParkContainer, write_park
+from objectselector.paths import OpenRCT2Layout
 from tests.browse.conftest import EDITOR, RecordingListener
+
+TOWER = "json:a.scenery_small.tower"
 
 
 class TestExportSettingsScenario:
@@ -23,3 +36,37 @@ class TestExportSettingsScenario:
         service.exports.save_settings(selection, export_settings, origin=EDITOR)
         copy = service.duplicate(selection, "Copy", origin=EDITOR).identifier
         assert service.exports.settings(copy) == export_settings
+
+
+class TestThemeTabScenario:
+    """A kept theme of yours is installed as a game tab before the park is written, and only when it changed."""
+
+    def test_the_tab_is_previewed_then_installed_once(
+        self,
+        service: EditorService,
+        selection: int,
+        openrct2: OpenRCT2Layout,
+        container: ParkContainer,
+        export_settings: ExportSettings,
+    ) -> None:
+        openrct2.landscape_directory.mkdir(parents=True)
+        (openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
+        key = service.themes.create("Village", origin=EDITOR).key
+        service.themes.change(key, [TOWER], wanted=True, all_colors=False, origin=EDITOR)
+        service.decide_theme(selection, key, Decision.KEEP, origin=EDITOR)
+        options = InjectionOptions(
+            new_rides=NewRides.AVAILABLE,
+            unused_undecided=UnusedUndecided.KEEP,
+            used_undecided=UsedUndecided.LEAVE,
+            kept_passive=KeptPassive.LEAVE,
+        )
+        park = "landscape/Empty.park"
+        preview = service.exports.preview(selection, park=park, name="Village", options=options)
+        assert preview.tabs == ["Village"]
+        assert not openrct2.theme_tab_directory.exists()
+        exported = service.exports.export(selection, park=park, name="Village", options=options, overwrite=False)
+        assert exported.tabs == ["Village"]
+        assert "Village" in exported.injection.report.of(Outcome.ADDED)
+        assert len(list(openrct2.theme_tab_directory.glob("*.parkobj"))) == 1
+        again = service.exports.export(selection, park=park, name="Village 2", options=options, overwrite=False)
+        assert again.tabs == []

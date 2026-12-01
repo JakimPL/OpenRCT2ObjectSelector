@@ -10,7 +10,7 @@ def write_park_object(manifest: bytes, files: dict[str, bytes]) -> bytes:
     """Packs ``object.json`` and the files it refers to into a ``.parkobj`` archive.
 
     Entries are sorted and carry a fixed timestamp, so the same object always gives the same bytes and an unchanged
-    object can be recognised without rewriting it.
+    object is recognized by its bytes and left as it is.
     """
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:

@@ -221,12 +221,20 @@
       ? themeBuildingEntries(
           tray.theme,
           tray.members.has(card.key),
-          () => void tray.pick(selection, asPick(card)),
+          (member) => changeMembership(card, member),
           () => void tray.start(selection, [asPick(card)]),
         )
       : [];
     const scope = query.by_set ? "color_set" : "object";
     menu = menuAt(event, card.name, [...decisions, ...theming, ...removalEntries(card.key, card.removable, scope)]);
+  }
+
+  /** Takes a card out of the open theme when it is a member, and adds it otherwise. */
+  function changeMembership(card: ObjectCard, member: boolean): void {
+    const theme = tray.theme;
+    if (theme === null) return;
+    const picks = [asPick(card)];
+    void (member ? tray.removeMembers(theme.key, picks) : tray.addMembers(theme.key, picks));
   }
 
   /** What a card adds to a theme: the whole color set when the grid shows one card per set. */

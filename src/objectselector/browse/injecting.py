@@ -52,13 +52,9 @@ def theme_wish(state: SelectionState, key: str) -> Wish:
     return THEME_WISHES[decision] if decision is not None else Wish.UNDECIDED
 
 
-def custom_themes(view: CatalogView) -> list[CustomThemeEntry]:
-    return [theme for theme in view.themes.values() if isinstance(theme, CustomThemeEntry)]
-
-
 def kept_custom_themes(view: CatalogView, state: SelectionState) -> list[CustomThemeEntry]:
     """The themes of yours the selection keeps that have objects to show, each exported as a scenery group."""
-    return [theme for theme in custom_themes(view) if theme.members and theme_wish(state, theme.key) == Wish.KEEP]
+    return [theme for theme in view.custom_themes if theme.members and theme_wish(state, theme.key) == Wish.KEEP]
 
 
 def wishes(view: CatalogView, state: SelectionState) -> dict[str, Wish]:
@@ -73,7 +69,7 @@ def wishes(view: CatalogView, state: SelectionState) -> dict[str, Wish]:
             result[key] = theme_wish(state, key)
         else:
             result[key] = STATE_WISHES[state.objects[key].state]
-    for theme in custom_themes(view):
+    for theme in view.custom_themes:
         result[theme.key] = theme_wish(state, theme.key)
     return result
 
@@ -99,8 +95,8 @@ def kept_keys(view: CatalogView, all_wishes: dict[str, Wish]) -> list[str]:
     A piece the selection rejects stays out.
     """
     keys: dict[str, None] = {}
-    for key, wish in all_wishes.items():
-        if wish != Wish.KEEP or key not in view.objects:
+    for key in view.objects:
+        if all_wishes[key] != Wish.KEEP:
             continue
         keys[key] = None
         if split_by_openrct2(view.objects[key].reference):

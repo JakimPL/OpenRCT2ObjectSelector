@@ -13,7 +13,6 @@ from objectselector.browse.importing import ImportOptions
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
-from objectselector.browse.view import CatalogView
 from objectselector.decisions.model import RestoreOutcome, Reversal
 from objectselector.errors import (
     CustomThemeExistsError,
@@ -253,9 +252,7 @@ def objects_router(service: EditorService) -> APIRouter:
 
     @router.put("/{key:path}/decision")
     def decide_object(selection: int, key: str, body: ObjectDecisionBody, client: EditorClient) -> ObjectDecisionResult:
-        view = service.view
-        entry = service.object(key)
-        keys = view.sets[entry.set_key] if body.all_colors else [key]
+        keys = service.view.widened([key], all_colors=body.all_colors)
         previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision), origin=client)
         snapshot = service.snapshot(selection)
         snapshot.view.object(key)
@@ -309,13 +306,6 @@ def themes_router(service: EditorService) -> APIRouter:
     return router
 
 
-def member_keys(view: CatalogView, body: MemberKeys) -> list[str]:
-    """The objects a request names, each widened to its whole color set when ``all_colors`` is set."""
-    if not body.all_colors:
-        return body.keys
-    return list(dict.fromkeys(member for key in body.keys for member in view.sets[view.object(key).set_key]))
-
-
 def custom_themes_router(service: EditorService) -> APIRouter:
     """Themes of yours, shared by every selection; each selection keeps or rejects them through ``themes_router``."""
     router = APIRouter(prefix="/api/custom-themes")
@@ -326,7 +316,8 @@ def custom_themes_router(service: EditorService) -> APIRouter:
 
     @router.get("")
     def list_custom_themes() -> list[CustomThemeItem]:
-        return [item(theme.key) for theme in builder.themes()]
+        view = service.view
+        return [presenters.custom_theme_item(view, theme.key) for theme in view.custom_themes]
 
     @router.post("", status_code=201)
     def create_custom_theme(body: CustomThemeName, client: EditorClient) -> CustomThemeItem:
@@ -346,14 +337,12 @@ def custom_themes_router(service: EditorService) -> APIRouter:
 
     @router.post("/{key}/members/add")
     def add_members(key: str, body: MemberKeys, client: EditorClient) -> MembershipResult:
-        changes = dict.fromkeys(member_keys(service.view, body), True)
-        previous = builder.change(key, changes, origin=client)
+        previous = builder.change(key, body.keys, wanted=True, all_colors=body.all_colors, origin=client)
         return MembershipResult(theme=item(key), previous=previous)
 
     @router.post("/{key}/members/remove")
     def remove_members(key: str, body: MemberKeys, client: EditorClient) -> MembershipResult:
-        changes = dict.fromkeys(member_keys(service.view, body), False)
-        previous = builder.change(key, changes, origin=client)
+        previous = builder.change(key, body.keys, wanted=False, all_colors=body.all_colors, origin=client)
         return MembershipResult(theme=item(key), previous=previous)
 
     @router.post("/{key}/members/restore")

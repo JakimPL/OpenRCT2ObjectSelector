@@ -214,6 +214,16 @@ class AppState {
     this.removed = new Set([...this.removed, ...keys]);
   }
 
+  /** Lets panels show keys again that came back, as a deleted theme of yours does when it is adopted. */
+  revive(keys: string[]): void {
+    this.removed = new Set([...this.removed].filter((key) => !keys.includes(key)));
+  }
+
+  /** Opens the question whether to delete a theme of yours. */
+  askThemeDeletion(key: string, name: string): void {
+    this.themeDeletion = { key, name };
+  }
+
   tell(message: string): void {
     this.note = { message, at: new Date() };
   }

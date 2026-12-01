@@ -3,8 +3,8 @@ import { app } from "./app.svelte";
 import { text } from "./messages";
 import { options } from "./options.svelte";
 import { recall, remember } from "./storage";
+import { saveThemeDecision, toggledDecision } from "./theme-decisions";
 import type { CustomThemeItem, MembershipReversal, ThemeDecision, ThemeDetail } from "./types";
-import { themeMessage } from "../components/objects/decisions";
 
 /** An object to add to or remove from a theme, as a card or the object panel shows it. */
 export interface Pick {
@@ -47,8 +47,9 @@ function freeName(themes: CustomThemeItem[]): string {
 /**
  * The theme of yours being built on the Objects view, shown in a tray under the grid.
  *
- * Every change saves at once on the server. Which theme is open, and whether the tray is expanded, is remembered in
- * this browser, so a reload or a restart brings the tray back as it was.
+ * Every change saves at once on the server, and the tray reloads when saved changes reach the page. Which theme is
+ * open, and whether the tray is expanded, is remembered in this browser, so a reload or a restart brings the tray back
+ * as it was.
  */
 class ThemeTray {
   openKey = $state<string | null>(null);
@@ -56,8 +57,9 @@ class ThemeTray {
   expanded = $state(true);
   /** Every theme of yours, as last loaded from the server. */
   themes = $state<CustomThemeItem[]>([]);
-  /** The open theme as the current selection sees it, with a card for each member. */
+  /** The open theme as ``detailSelection`` sees it, with a card for each member. */
   detail = $state<ThemeDetail | null>(null);
+  detailSelection: number | null = null;
   /** Whether the open theme's name is waiting to be typed, as it is right after the theme starts. */
   naming = $state(false);
   theme = $derived(this.themes.find((item) => item.key === this.openKey) ?? null);
@@ -82,7 +84,11 @@ class ThemeTray {
     if (!known(this.openKey)) this.openKey = null;
     if (!known(this.lastKey)) this.lastKey = null;
     this.store();
-    this.detail = this.openKey === null ? null : await api.theme(selection, this.openKey);
+    const key = this.openKey;
+    const detail = key === null ? null : await api.theme(selection, key);
+    if (key !== this.openKey) return;
+    this.detail = detail;
+    this.detailSelection = selection;
   }
 
   open(key: string): void {
@@ -114,7 +120,7 @@ class ThemeTray {
     return this.openKey ?? (this.themes.some((item) => item.key === this.lastKey) ? this.lastKey : null);
   }
 
-  /** Adds an object, or removes it when it is already a member; starts a theme when there is none to go to. */
+  /** Ctrl+click and T: adds an object, or removes a member; starts a theme when there is none to go to. */
   async pick(selection: number, pick: Pick): Promise<void> {
     const key = this.target();
     if (key === null) {
@@ -122,10 +128,11 @@ class ThemeTray {
       return;
     }
     this.open(key);
-    await this.change(selection, key, [pick], !this.members.has(pick.key));
+    if (this.members.has(pick.key)) await this.removeMembers(key, [pick]);
+    else await this.addMembers(key, [pick]);
   }
 
-  /** Adds every object of a run that isn't a member yet. */
+  /** Adds every object of a run that is a member of the theme nowhere yet. */
   async addRun(selection: number, picks: Pick[]): Promise<void> {
     const fresh = picks.filter((pick) => !this.members.has(pick.key));
     if (fresh.length === 0) return;
@@ -135,29 +142,39 @@ class ThemeTray {
       return;
     }
     this.open(key);
-    await this.change(selection, key, fresh, true);
+    await this.addMembers(key, fresh);
   }
 
-  private async change(selection: number, key: string, picks: Pick[], adding: boolean): Promise<void> {
-    const theme = this.theme;
-    if (theme === null) return;
+  async addMembers(key: string, picks: Pick[]): Promise<void> {
+    await this.change(key, picks, true);
+  }
+
+  async removeMembers(key: string, picks: Pick[]): Promise<void> {
+    await this.change(key, picks, false);
+  }
+
+  /** Adds or removes objects in any theme of yours; a loaded theme shows the change at once. */
+  private async change(key: string, picks: Pick[], adding: boolean): Promise<void> {
+    const before = this.themes.find((item) => item.key === key);
     const keys = picks.map((pick) => pick.key);
-    this.replace({
-      ...theme,
-      members: adding ? [...theme.members, ...keys] : theme.members.filter((member) => !keys.includes(member)),
-    });
+    if (before !== undefined) {
+      const members = adding ? [...before.members, ...keys] : before.members.filter((member) => !keys.includes(member));
+      this.replace({ ...before, members });
+    }
     const allColors = picks.some((pick) => pick.allColors);
     const saved = await app.save(async () => {
       const result = adding ? await api.addMembers(key, keys, allColors) : await api.removeMembers(key, keys, allColors);
       this.replace(result.theme);
+      const name = result.theme.name;
       const message = adding
-        ? picks.length === 1 ? text.addedTo(subject(picks), theme.name) : text.addedRun(picks.length, theme.name)
-        : text.removedFrom(subject(picks), theme.name);
+        ? picks.length === 1
+          ? text.addedTo(subject(picks), name)
+          : text.addedRun(picks.length, name)
+        : text.removedFrom(subject(picks), name);
       app.notify(message, () => api.restoreMembers(key, membershipReversals(result.previous, adding)));
     });
-    if (!saved) this.replace(theme);
+    if (!saved && before !== undefined) this.replace(before);
     app.changed();
-    void app.guard(() => this.load(selection));
   }
 
   /** Starts a theme with the given objects and opens it with its name ready to type. */
@@ -166,7 +183,9 @@ class ThemeTray {
       const existing = await api.customThemes();
       const created = await api.createCustomTheme(freeName(existing));
       if (options.current.newThemes === "keep") await api.decideTheme(selection, created.key, "keep");
-      const theme = picks.length === 0 ? created : (await api.addMembers(created.key, picks.map((pick) => pick.key), picks.some((pick) => pick.allColors))).theme;
+      const keys = picks.map((pick) => pick.key);
+      const allColors = picks.some((pick) => pick.allColors);
+      const theme = picks.length === 0 ? created : (await api.addMembers(created.key, keys, allColors)).theme;
       this.themes = [...existing, theme];
       this.open(created.key);
       this.naming = true;
@@ -175,17 +194,15 @@ class ThemeTray {
       if (picks.length > 0) app.notify(text.startedTheme(theme.name, subject(picks)), null);
     });
     app.changed();
-    await app.guard(() => this.load(selection));
   }
 
-  async rename(selection: number, key: string, name: string): Promise<void> {
+  async rename(key: string, name: string): Promise<void> {
     this.naming = false;
     await app.save(async () => this.replace(await api.renameCustomTheme(key, name)));
     app.changed();
-    await app.guard(() => this.load(selection));
   }
 
-  async remove(key: string): Promise<void> {
+  async deleteTheme(key: string): Promise<void> {
     const name = this.themes.find((item) => item.key === key)?.name ?? "";
     await app.save(async () => {
       await api.deleteCustomTheme(key);
@@ -200,40 +217,34 @@ class ThemeTray {
   }
 
   /** Takes over a theme exported by Object Selector elsewhere; returns its key as a theme of yours. */
-  async adopt(selection: number, key: string, name: string): Promise<string | null> {
+  async adopt(key: string): Promise<string | null> {
     let adopted: string | null = null;
     await app.save(async () => {
-      adopted = (await api.adoptCustomTheme(key)).key;
-      app.notify(text.adopted(name), null);
+      const theme = await api.adoptCustomTheme(key);
+      app.revive([theme.key]);
+      adopted = theme.key;
+      app.notify(text.adopted(theme.name), null);
     });
     app.changed();
-    await app.guard(() => this.load(selection));
     return adopted;
   }
 
-  async setIcon(selection: number, key: string, icon: string, name: string): Promise<void> {
+  async setIcon(key: string, icon: string, name: string): Promise<void> {
     await app.save(async () => {
       this.replace(await api.setThemeIcon(key, icon));
       app.notify(text.iconChosen(name), null);
     });
     app.changed();
-    await app.guard(() => this.load(selection));
   }
 
-  /** Keeps or rejects the open theme in ``selection``; choosing the current decision clears it. */
+  /** Keeps or rejects the open theme in ``selection``, once its detail for that selection has loaded. */
   async decide(selection: number, decision: ThemeDecision): Promise<void> {
     const detail = this.detail;
-    if (detail === null) return;
+    if (detail === null || detail.theme.key !== this.openKey || this.detailSelection !== selection) return;
     const theme = detail.theme;
-    const next = theme.decision === decision ? null : decision;
+    const next = toggledDecision(theme.decision, decision);
     this.detail = { ...detail, theme: { ...theme, decision: next } };
-    await app.save(async () => {
-      const result = await api.decideTheme(selection, theme.key, next);
-      app.notify(themeMessage(theme.name, next), () =>
-        api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
-      );
-    });
-    app.changed();
+    await saveThemeDecision(selection, theme, next);
   }
 }
 

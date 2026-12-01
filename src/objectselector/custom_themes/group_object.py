@@ -68,7 +68,7 @@ def group_manifest(theme: CustomThemeEntry, view: CatalogView) -> SceneryGroupMa
 def group_file(theme: CustomThemeEntry, view: CatalogView, picture: Sprite | None) -> bytes:
     """The ``.parkobj`` that shows the theme as a tab in the game, with ``picture`` on the tab.
 
-    The picture takes the fixed colours previews use, so only the tab's frame follows the window colour.
+    The picture takes the fixed colors previews use, so only the tab's frame follows the window color.
     """
     fixed = apply_remap(picture, PREVIEW_TABLE) if picture is not None else None
     manifest = group_manifest(theme, view).model_dump_json(indent=2).encode("utf-8")

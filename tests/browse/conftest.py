@@ -1,21 +1,20 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from objectselector.browse.changes import Change
 from objectselector.browse.service import EditorService
-from objectselector.browse.view import CatalogView
+from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
-from objectselector.graphics.sprite import Sprite
+from objectselector.library.model import Removal
 from objectselector.library.store import LibraryStore
 from objectselector.paths import OpenRCT2Layout
 from objectselector.user_data import UserData
+from tests.conftest import FixedPictures
 
 EDITOR = "editor-one"
-PICTURE = Sprite(pixels=np.array([[0, 10, 0], [10, 20, 10]], dtype=np.uint8), x_offset=0, y_offset=0)
 
 
 class RecordingListener:
@@ -33,27 +32,38 @@ def listener() -> RecordingListener:
     return RecordingListener()
 
 
-class FixedPictures:
-    """Gives every object file the same small picture, in place of decoding images from the catalog."""
+@pytest.fixture
+def openrct2(tmp_path: Path) -> OpenRCT2Layout:
+    """OpenRCT2 folders that hold no parks yet."""
+    return OpenRCT2Layout(user_directory=tmp_path / "user", install_directory=tmp_path / "install")
 
-    def picture(self, path: str) -> Sprite | None:
-        return PICTURE
+
+@pytest.fixture
+def data(library: LibraryStore, custom_themes: CustomThemeStore, tmp_path: Path) -> Iterator[UserData]:
+    """The user's stores, with an empty selections file."""
+    decisions = DecisionStore(tmp_path / "selections.sqlite")
+    yield UserData(decisions=decisions, library=library, custom_themes=custom_themes)
+    decisions.close()
 
 
 @pytest.fixture
 def service(
-    view: CatalogView,
+    view: CatalogView, data: UserData, openrct2: OpenRCT2Layout, listener: RecordingListener, pictures: FixedPictures
+) -> EditorService:
+    """The editor over ``view``."""
+    return EditorService(view, data, openrct2, listener, pictures)
+
+
+@pytest.fixture
+def shared_service(
+    shared_view: CatalogView,
+    data: UserData,
+    openrct2: OpenRCT2Layout,
     listener: RecordingListener,
-    library: LibraryStore,
-    custom_themes: CustomThemeStore,
-    tmp_path: Path,
-) -> Iterator[EditorService]:
-    """The editor over ``view``, with an empty selections file and OpenRCT2 folders holding no parks."""
-    decisions = DecisionStore(tmp_path / "selections.sqlite")
-    openrct2 = OpenRCT2Layout(user_directory=tmp_path / "user", install_directory=tmp_path / "install")
-    data = UserData(decisions=decisions, library=library, custom_themes=custom_themes)
-    yield EditorService(view, data, openrct2, listener, FixedPictures())
-    decisions.close()
+    pictures: FixedPictures,
+) -> EditorService:
+    """The editor over a catalog holding a theme someone else exported."""
+    return EditorService(shared_view, data, openrct2, listener, pictures)
 
 
 @pytest.fixture
@@ -62,3 +72,13 @@ def selection(service: EditorService, listener: RecordingListener) -> int:
     created = service.create("Park", origin=EDITOR).identifier
     listener.changes.clear()
     return created
+
+
+@pytest.fixture
+def files_stay(service: EditorService, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Removals leave the files where they are and record nothing, so only the view changes."""
+
+    def take_out(view: CatalogView, entries: list[ObjectEntry]) -> list[Removal]:
+        return []
+
+    monkeypatch.setattr(service.removals, "take_out", take_out)
