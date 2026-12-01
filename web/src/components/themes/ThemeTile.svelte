@@ -13,9 +13,11 @@
     onMenu: (event: MouseEvent) => void;
     /** Opens a theme of yours on the Objects view, to add or remove its objects. */
     onEdit: () => void;
+    /** Takes over a theme made with Object Selector elsewhere as a theme of yours. */
+    onAdopt: () => void;
   }
 
-  let { theme, open, flash, onOpen, onDecide, onMenu, onEdit }: Props = $props();
+  let { theme, open, flash, onOpen, onDecide, onMenu, onEdit, onAdopt }: Props = $props();
 
   let contents = $derived(
     Object.entries(theme.type_counts)
@@ -50,6 +52,7 @@
   </button>
   <div class="badges">
     <span class="badge" class:colors={theme.source === "built_in"} class:yours={theme.source === "yours"}>{sourceLabels[theme.source]}</span>
+    {#if theme.adoptable}<span class="badge yours">{text.madeWithSelector}</span>{/if}
     {#if theme.shared_members > 0}<span class="badge">{text.sharedMembers(theme.shared_members)}</span>{/if}
     {#if theme.members_with_issues > 0}<span class="badge issue">{text.withProblems(theme.members_with_issues)}</span>{/if}
     {#if theme.kept_members > 0 && theme.decision !== "keep"}
@@ -61,6 +64,8 @@
     <button type="button" class="button reject" class:on={theme.decision === "reject"} aria-pressed={theme.decision === "reject"} onclick={() => onDecide("reject")}>{text.reject}</button>
     {#if theme.editable}
       <button type="button" class="button edit" onclick={onEdit}>{text.editObjects}</button>
+    {:else if theme.adoptable}
+      <button type="button" class="button edit" onclick={onAdopt}>{text.adoptTheme}</button>
     {/if}
   </div>
 </article>

@@ -3,14 +3,15 @@ from typing import Protocol
 
 from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind, ChangeListener
 from objectselector.browse.listings import is_themeable
-from objectselector.browse.view import CatalogView
-from objectselector.custom_themes.keys import new_token
+from objectselector.browse.view import CatalogView, ThemeEntry
+from objectselector.custom_themes.keys import custom_key, new_token
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme, MembershipReversal
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.model import RestoreOutcome
 from objectselector.decisions.store import DecisionStore
-from objectselector.errors import IconNotMemberError, NotThemeableError
+from objectselector.errors import IconNotMemberError, NotAdoptableError, NotThemeableError
+from objectselector.formats.parkobj.entries import group_entry
 
 
 class ViewOwner(Protocol):
@@ -118,6 +119,38 @@ class ThemeBuilder:
         changed = self.saved(choose)
         self.announce(key, origin=origin)
         return changed
+
+    def adopt(self, key: str, *, origin: str) -> CustomTheme:
+        """Turns a scenery group exported by the selector, such as one shared by someone else, into a theme of yours.
+
+        The theme keeps the group's token, name, objects and tab picture, so the group stands in for it from now on.
+        Each selection's decision on the group moves to the theme.
+
+        Raises:
+            NotAdoptableError: the group wasn't made with the selector.
+        """
+        view = self.owner.view
+        group = view.theme(key)
+        exported = group.exported_theme if isinstance(group, ThemeEntry) else None
+        if exported is None:
+            raise NotAdoptableError(group.name)
+        icon = next(
+            (member for member in group.members if group_entry(view.objects[member].reference) == exported.icon), None
+        )
+        theme = CustomTheme(token=exported.token, name=group.name, icon=icon, members=tuple(group.members))
+
+        def take_over() -> CustomTheme:
+            created = self.store.create(theme)
+            for selection in self.decisions.selections():
+                decision = self.decisions.theme_decisions(selection.identifier).get(key)
+                if decision is not None:
+                    self.decisions.set_theme(selection.identifier, custom_key(exported.token), decision)
+                    self.decisions.set_theme(selection.identifier, key, None)
+            return created
+
+        adopted = self.saved(take_over)
+        self.announce(adopted.key, origin=origin)
+        return adopted
 
     def name_of(self, key: str) -> str:
         entry = self.owner.view.objects.get(key)

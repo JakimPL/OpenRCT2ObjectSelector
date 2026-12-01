@@ -9,10 +9,19 @@ from objectselector.catalog.discovery import ObjectSource
 from objectselector.catalog.parts import object_parts
 from objectselector.catalog.previews.registry import build_views
 from objectselector.catalog.previews.source import BuiltView, PreviewSource
-from objectselector.catalog.record import NO_TRAITS, FileFormat, FileStamp, LoadStatus, ObjectRecord
+from objectselector.catalog.record import (
+    NO_TRAITS,
+    ExportedTheme,
+    FileFormat,
+    FileStamp,
+    LoadStatus,
+    ObjectRecord,
+)
 from objectselector.catalog.traits import json_traits, legacy_traits
+from objectselector.custom_themes.keys import token_of_identifier
 from objectselector.errors import ObjectFormatError, UnsupportedObjectError
 from objectselector.formats.dat.reader import LegacyObject, read_legacy_object
+from objectselector.formats.parkobj.manifest import ParkObjectManifest
 from objectselector.formats.parkobj.reader import ParkObject, read_park_object_file
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
 from objectselector.graphics.slots import archive_slots
@@ -55,6 +64,7 @@ def failed_record(stamp: FileStamp, source: ObjectSource, error: ObjectFormatErr
         authors=(),
         scenery_group=None,
         group_members=(),
+        exported_theme=None,
         legacy_identifier=None,
         image_count=0,
         traits=NO_TRAITS,
@@ -84,6 +94,7 @@ def legacy_extraction(stamp: FileStamp, source: ObjectSource, legacy: LegacyObje
         authors=(),
         scenery_group=legacy.scenery_group.identifier if legacy.scenery_group is not None else None,
         group_members=tuple(item.identifier for item in legacy.group_items),
+        exported_theme=None,
         legacy_identifier=legacy.descriptor.identifier,
         image_count=len(legacy.images),
         traits=legacy_traits(legacy),
@@ -111,6 +122,19 @@ def json_group_members(properties: dict[str, JsonValue]) -> tuple[str, ...]:
     return tuple(entry for entry in entries if isinstance(entry, str))
 
 
+def exported_theme(manifest: ParkObjectManifest) -> ExportedTheme | None:
+    """Recognizes a scenery group the selector exported by its identifier, which carries the theme's token.
+
+    The marker adds the tab's icon; a marker naming another theme than the identifier means the file was edited by
+    hand, so it is taken as an ordinary group.
+    """
+    token = token_of_identifier(manifest.identifier)
+    marker = manifest.selector
+    if token is None or (marker is not None and marker.theme != token):
+        return None
+    return ExportedTheme(token=token, icon=marker.icon if marker is not None else None)
+
+
 def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObject) -> Extraction:
     manifest = park_object.manifest
     details = json_details(manifest.object_type, manifest.properties)
@@ -132,6 +156,7 @@ def park_extraction(stamp: FileStamp, source: ObjectSource, park_object: ParkObj
         authors=manifest.authors,
         scenery_group=manifest.scenery_group,
         group_members=json_group_members(manifest.properties),
+        exported_theme=exported_theme(manifest),
         legacy_identifier=original_name(manifest.original_identifier),
         image_count=len(park_object.images),
         traits=json_traits(manifest.object_type, manifest.properties),

@@ -198,6 +198,18 @@ class ThemeTray {
     app.changed();
   }
 
+  /** Takes over a theme exported by Object Selector elsewhere; returns its key as a theme of yours. */
+  async adopt(selection: number, key: string, name: string): Promise<string | null> {
+    let adopted: string | null = null;
+    await app.save(async () => {
+      adopted = (await api.adoptCustomTheme(key)).key;
+      app.notify(text.adopted(name), null);
+    });
+    app.changed();
+    await app.guard(() => this.load(selection));
+    return adopted;
+  }
+
   async setIcon(selection: number, key: string, icon: string, name: string): Promise<void> {
     await app.save(async () => {
       this.replace(await api.setThemeIcon(key, icon));

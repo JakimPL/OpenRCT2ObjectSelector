@@ -99,6 +99,18 @@ class FileStamp(BaseModel):
     modified: float
 
 
+class ExportedTheme(BaseModel):
+    """Marks a scenery group the selector exported for a theme made in it.
+
+    ``token`` matches the stored theme; ``icon`` names the member shown on the tab, as the group's entries do.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    token: str
+    icon: str | None
+
+
 class ObjectRecord(BaseModel):
     """Everything the catalog knows about one object file."""
 
@@ -115,6 +127,7 @@ class ObjectRecord(BaseModel):
     authors: tuple[str, ...]
     scenery_group: str | None
     group_members: tuple[str, ...]
+    exported_theme: ExportedTheme | None
     legacy_identifier: str | None
     image_count: int
     traits: ObjectTraits

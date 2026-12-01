@@ -124,6 +124,11 @@
     app.show("objects");
   }
 
+  async function adopt(theme: ThemeCard): Promise<void> {
+    const adopted = await tray.adopt(selection, theme.key, theme.name);
+    if (adopted !== null) openKey = adopted;
+  }
+
   async function startTheme(): Promise<void> {
     await tray.start(selection, []);
     app.show("objects");
@@ -198,7 +203,7 @@
         <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each themes.items as theme (theme.key)}
-              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} onEdit={() => edit(theme.key)} />
+              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} onEdit={() => edit(theme.key)} onAdopt={() => void adopt(theme)} />
             {/each}
           </div>
           {#if !themes.loading && themes.items.length === 0}
@@ -213,7 +218,7 @@
   </Window>
 
   {#if openKey !== null}
-    <ThemePanel {selection} themeKey={openKey} {active} onEdit={edit} onDeleted={() => (openKey = null)} />
+    <ThemePanel {selection} themeKey={openKey} {active} onEdit={edit} onDeleted={() => (openKey = null)} onAdopted={(key) => (openKey = key)} />
   {:else}
     <Window title={text.themes} frame="grey" page="yellow" size="side">
       <p class="panel">{text.pickTheme}</p>

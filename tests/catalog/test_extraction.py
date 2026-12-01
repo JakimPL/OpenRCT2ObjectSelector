@@ -1,10 +1,13 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from pydantic import JsonValue
 
 from objectselector.catalog.discovery import ObjectSource, discover_objects
-from objectselector.catalog.extraction import clean_text, extract, original_name
-from objectselector.catalog.record import FileFormat, LoadStatus, SourceKind
+from objectselector.catalog.extraction import clean_text, exported_theme, extract, original_name
+from objectselector.catalog.record import ExportedTheme, FileFormat, LoadStatus, SourceKind
+from objectselector.formats.parkobj.manifest import ParkObjectManifest
 from objectselector.formats.parkobj.sources import ImageSourceLibrary
 from objectselector.objects.types import ObjectType
 from objectselector.settings.model import Settings
@@ -83,3 +86,30 @@ def test_clean_text(raw: str | None, expected: str | None) -> None:
 )
 def test_original_name(raw: str | None, expected: str | None) -> None:
     assert original_name(raw) == expected
+
+
+@dataclass(frozen=True)
+class ExportedCase:
+    manifest: dict[str, JsonValue]
+    expected: ExportedTheme | None
+
+
+EXPORTED_ID = f"objectselector.scenery_group.{'ab' * 16}"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ExportedCase(
+            manifest={"id": EXPORTED_ID, "objectSelector": {"format": 1, "theme": "ab" * 16, "icon": "a.b.c"}},
+            expected=ExportedTheme(token="ab" * 16, icon="a.b.c"),
+        ),
+        ExportedCase(manifest={"id": EXPORTED_ID}, expected=ExportedTheme(token="ab" * 16, icon=None)),
+        ExportedCase(manifest={"id": EXPORTED_ID, "objectSelector": {"theme": "cd" * 16}}, expected=None),
+        ExportedCase(manifest={"id": "rct2.scenery_group.scgtrees"}, expected=None),
+        ExportedCase(manifest={"id": "objectselector.scenery_group.short"}, expected=None),
+    ],
+)
+def test_groups_the_selector_exported_are_recognized(case: ExportedCase) -> None:
+    manifest = ParkObjectManifest.model_validate({"objectType": "scenery_group", **case.manifest})
+    assert exported_theme(manifest) == case.expected

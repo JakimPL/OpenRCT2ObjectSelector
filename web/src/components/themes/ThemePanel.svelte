@@ -20,9 +20,10 @@
     /** Opens a theme of yours on the Objects view, to add or remove its objects. */
     onEdit: (key: string) => void;
     onDeleted: () => void;
+    onAdopted: (key: string) => void;
   }
 
-  let { selection, themeKey, active, onEdit, onDeleted }: Props = $props();
+  let { selection, themeKey, active, onEdit, onDeleted, onAdopted }: Props = $props();
   let detail = $state<ThemeDetail | null>(null);
   let loaded = "";
   let menu = $state<OpenMenu | null>(null);
@@ -38,6 +39,12 @@
   async function rename(name: string): Promise<void> {
     renaming = false;
     await tray.rename(selection, themeKey, name);
+  }
+
+  async function adopt(): Promise<void> {
+    if (detail === null) return;
+    const adopted = await tray.adopt(selection, themeKey, detail.theme.name);
+    if (adopted !== null) onAdopted(adopted);
   }
 
   async function remove(): Promise<void> {
@@ -131,6 +138,12 @@
         <span class="bed icon"><Sprite source={theme.icon} width={46} height={46} maximumScale={1} /></span>
         <span>{sourceLabels[theme.source]} · {text.themeObjects(theme.members)}</span>
       </div>
+      {#if theme.adoptable}
+        <div class="decide">
+          <button type="button" class="button" onclick={() => void adopt()}>{text.adoptTheme}</button>
+          <span class="faint">{text.adoptHint}</span>
+        </div>
+      {/if}
       {#if theme.editable}
         {#if renaming}
           <NameEditor value={theme.name} label={text.themeName} onSave={(name) => void rename(name)} onCancel={() => (renaming = false)} />

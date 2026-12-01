@@ -430,6 +430,10 @@ export const text = {
   themeSaved: (name: string) => `“${name}” is saved. Ctrl+click an object to go on.`,
   tabsWritten: (names: string[]) => `Installed the theme tabs of ${names.map((name) => `“${name}”`).join(", ")}. Restart OpenRCT2 if it is running, so it finds them.`,
   tabsPending: (names: string[]) => `Will install the theme tabs of ${names.map((name) => `“${name}”`).join(", ")}.`,
+  madeWithSelector: "Made with Object Selector",
+  adoptTheme: "Add to your themes",
+  adoptHint: "This theme was made with Object Selector, perhaps on another computer. Add it to your themes to change it.",
+  adopted: (name: string) => `“${name}” is now one of your themes.`,
   newThemesTitle: "New themes you make",
   newThemesOptions: {
     undecided: ["Start undecided", "Nothing changes in your selections until you keep or reject the theme."],

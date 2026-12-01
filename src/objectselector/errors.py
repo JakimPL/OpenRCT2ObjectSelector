@@ -101,6 +101,11 @@ class IconNotMemberError(SelectorError):
         super().__init__(messages.ICON_NOT_MEMBER.format(name=name))
 
 
+class NotAdoptableError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.NOT_ADOPTABLE.format(name=name))
+
+
 class UnknownObjectError(SelectorError):
     def __init__(self, key: str) -> None:
         super().__init__(messages.UNKNOWN_OBJECT.format(key=key))

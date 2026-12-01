@@ -5,10 +5,12 @@ from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView, ObjectEntry
 from objectselector.catalog.record import SourceKind
+from objectselector.custom_themes.keys import custom_key
 from objectselector.custom_themes.model import MembershipReversal
 from objectselector.decisions.model import Decision, Origin, Resolution, RestoreOutcome, Reversal, State
 from objectselector.errors import (
     IconNotMemberError,
+    NotAdoptableError,
     NotRemovableError,
     NotThemeableError,
     UnknownCustomThemeError,
@@ -18,6 +20,7 @@ from objectselector.errors import (
 from objectselector.library.model import Removal, RemovalScope
 from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
+from tests.fixtures.views import SHARED_TOKEN
 
 CASTLE = "json:a.scenery_group.castle"
 RED = "json:a.scenery_wall.red"
@@ -248,3 +251,27 @@ class TestCustomThemeScenario:
         service.remove_from_library(TOWER, RemovalScope.OBJECT, origin=ME)
         assert service.view.theme(key).members == [RED]
         assert service.themes.store.theme(key).members == (TOWER, RED)
+
+
+SHARED_GROUP = f"json:objectselector.scenery_group.{SHARED_TOKEN}"
+
+
+class TestAdoptScenario:
+    """Takes over a theme someone else exported, carrying the selections' decisions along."""
+
+    def test_an_exported_group_becomes_a_theme_of_yours(
+        self, service: EditorService, selection: int, shared_view: CatalogView
+    ) -> None:
+        service.view = shared_view
+        service.decide_theme(selection, SHARED_GROUP, Decision.KEEP, origin=ME)
+        adopted = service.themes.adopt(SHARED_GROUP, origin=ME)
+        assert (adopted.key, adopted.name) == (custom_key(SHARED_TOKEN), "Shared village")
+        assert (set(adopted.members), adopted.icon) == ({TOWER, RED}, RED)
+        assert SHARED_GROUP not in service.view.themes
+        assert service.decisions.theme_decisions(selection) == {adopted.key: Decision.KEEP}
+        assert service.snapshot(selection).state.objects[TOWER].state == State.KEEP
+
+    def test_other_themes_can_t_be_adopted(self, service: EditorService, shared_view: CatalogView) -> None:
+        service.view = shared_view
+        with pytest.raises(NotAdoptableError):
+            service.themes.adopt(CASTLE, origin=ME)

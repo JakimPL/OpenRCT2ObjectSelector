@@ -88,6 +88,7 @@ UNKNOWN_CUSTOM_THEME: Final = "That theme of yours no longer exists. It may have
 CUSTOM_THEME_EXISTS: Final = "You already have a theme called “{name}”."
 NOT_THEMEABLE: Final = "Only scenery can join a theme. These can’t: {names}."
 ICON_NOT_MEMBER: Final = "“{name}” isn’t in this theme, so it can’t be its picture."
+NOT_ADOPTABLE: Final = "“{name}” wasn’t made with Object Selector, so it can’t become a theme of yours."
 
 OBJECT_TYPE_NAMES: Final[dict[str, str]] = {
     "ride": "Ride or stall",

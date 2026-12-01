@@ -1,7 +1,7 @@
 from collections import defaultdict
 from dataclasses import replace
 
-from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry, Theme
+from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry, Theme, ThemeEntry
 from objectselector.custom_themes.keys import token_of
 from objectselector.custom_themes.model import CustomTheme
 
@@ -24,27 +24,44 @@ def custom_entry(view: CatalogView, theme: CustomTheme) -> CustomThemeEntry:
     )
 
 
-def relinked(entry: ObjectEntry, custom_themes: list[str]) -> ObjectEntry:
-    """The entry with its themes of yours replaced; the same entry when they don't change."""
-    themes = [theme for theme in entry.themes if token_of(theme) is None] + custom_themes
+def relinked(entry: ObjectEntry, exported: dict[str, ThemeEntry], linked: list[str]) -> ObjectEntry:
+    """The entry with its themes of yours and exported groups replaced; the same entry when they don't change."""
+    kept = [theme for theme in entry.themes if token_of(theme) is None and theme not in exported]
+    themes = kept + linked
     return entry if themes == entry.themes else replace(entry, themes=themes)
+
+
+def unmatched_exports(view: CatalogView, themes: list[CustomTheme]) -> dict[str, ThemeEntry]:
+    """Exported groups whose theme isn't stored here, such as a group shared by someone else."""
+    stored = {theme.token for theme in themes}
+    return {
+        key: group
+        for key, group in view.exported.items()
+        if group.exported_theme is not None and group.exported_theme.token not in stored
+    }
 
 
 def with_custom_themes(view: CatalogView, themes: list[CustomTheme]) -> CatalogView:
     """A copy of the view whose themes of yours are exactly ``themes``.
 
-    Scenery groups stay as they are. The old view is left untouched, for requests still reading it.
+    The group exported for a stored theme stands in for it and is left out; an exported group whose theme isn't
+    stored is listed like any scenery group. Other groups stay as they are. The old view is left untouched, for
+    requests still reading it.
     """
     entries = [custom_entry(view, theme) for theme in themes]
+    unmatched = unmatched_exports(view, themes)
     memberships: dict[str, list[str]] = defaultdict(list)
-    for entry in entries:
-        for member in entry.members:
-            memberships[member].append(entry.key)
+    linked: list[Theme] = [*unmatched.values(), *entries]
+    for theme in linked:
+        for member in theme.members:
+            memberships[member].append(theme.key)
     groups: dict[str, Theme] = {
-        key: theme for key, theme in view.themes.items() if not isinstance(theme, CustomThemeEntry)
+        key: theme
+        for key, theme in view.themes.items()
+        if not isinstance(theme, CustomThemeEntry) and key not in view.exported
     }
     return replace(
         view,
-        objects={key: relinked(entry, memberships.get(key, [])) for key, entry in view.objects.items()},
-        themes=groups | {entry.key: entry for entry in entries},
+        objects={key: relinked(entry, view.exported, memberships.get(key, [])) for key, entry in view.objects.items()},
+        themes=groups | unmatched | {entry.key: entry for entry in entries},
     )

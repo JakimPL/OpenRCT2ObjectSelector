@@ -6,6 +6,7 @@ from objectselector.browse.view import CatalogView, CustomThemeEntry
 from objectselector.catalog.thumbnails import PREVIEW_TABLE
 from objectselector.custom_themes.keys import GROUP_VERSION, group_identifier
 from objectselector.formats.parkobj.entries import group_entry
+from objectselector.formats.parkobj.manifest import MARKER_FORMAT, SelectorMarker
 from objectselector.formats.parkobj.writer import write_park_object
 from objectselector.graphics.gx import write_gx
 from objectselector.graphics.render import apply_remap
@@ -18,7 +19,6 @@ GROUP_PRIORITY: Final = 40
 GROUP_LOCALE: Final = "en-GB"
 IMAGES_NAME: Final = "images.dat"
 IMAGES_REFERENCE: Final = f"$LGX:{IMAGES_NAME}[0..1]"
-MARKER_FORMAT: Final = 1
 
 
 class SceneryGroupProperties(BaseModel):
@@ -26,20 +26,6 @@ class SceneryGroupProperties(BaseModel):
 
     entries: tuple[str, ...]
     priority: int
-
-
-class SelectorMarker(BaseModel):
-    """What marks a scenery group as a theme of yours, and what the game itself has no use for.
-
-    ``theme`` is the theme's token, so a file found anywhere matches the stored theme it came from. ``icon`` lists the
-    member whose picture the tab shows, in the form ``entries`` uses.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    format: int
-    theme: str
-    icon: str | None
 
 
 class SceneryGroupManifest(BaseModel):

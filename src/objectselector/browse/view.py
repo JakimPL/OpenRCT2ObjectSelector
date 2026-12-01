@@ -6,7 +6,7 @@ from enum import StrEnum
 from functools import cached_property
 from typing import Final
 
-from objectselector.catalog.record import LoadStatus, ObjectRecord, PartKind, SourceKind
+from objectselector.catalog.record import ExportedTheme, LoadStatus, ObjectRecord, PartKind, SourceKind
 from objectselector.catalog.store import CatalogStore
 from objectselector.custom_themes.keys import group_reference
 from objectselector.errors import UnknownObjectError
@@ -100,6 +100,11 @@ class ThemeEntry:
     def search_text(self) -> str:
         return self.object.search_text
 
+    @property
+    def exported_theme(self) -> ExportedTheme | None:
+        """The theme of yours this group was exported for, when the selector made it."""
+        return self.object.record.exported_theme
+
 
 @dataclass(frozen=True)
 class CustomThemeEntry:
@@ -134,12 +139,16 @@ type Theme = ThemeEntry | CustomThemeEntry
 
 @dataclass
 class CatalogView:
-    """Everything the editor browses, loaded once into memory and indexed by object and theme keys."""
+    """Everything the editor browses, loaded once into memory and indexed by object and theme keys.
+
+    ``exported`` holds the scenery groups the selector exported for themes made in it, apart from ``themes``: such a
+    group stands in for its theme when the theme is stored, and is listed as a theme of its own when it isn't.
+    """
 
     objects: dict[str, ObjectEntry]
     sets: dict[str, list[str]]
     themes: dict[str, Theme]
-    files: dict[str, str]
+    exported: dict[str, ThemeEntry]
     broken: list[ObjectRecord]
     records: dict[str, ObjectRecord]
     neighbors_of: dict[str, list[str]]
@@ -161,6 +170,11 @@ class CatalogView:
         if theme is None:
             raise UnknownObjectError(key)
         return theme
+
+    @cached_property
+    def files(self) -> dict[str, str]:
+        """Finds every object file, extra copies included, by the short name image addresses use."""
+        return {file_id(path): path for path in self.records}
 
     def removable(self, key: str) -> bool:
         """Whether every file of the object sits in the user's object folder, so taking it out of the library works."""
@@ -276,6 +290,20 @@ def link_themes(by_path: dict[str, ObjectEntry], members: dict[str, set[str]]) -
     return themes
 
 
+def set_aside_exported(themes: dict[str, Theme], objects: dict[str, ObjectEntry]) -> dict[str, ThemeEntry]:
+    """Takes the groups the selector exported out of ``themes`` and their members' theme lists, and returns them."""
+    exported = {
+        key: theme
+        for key, theme in themes.items()
+        if isinstance(theme, ThemeEntry) and theme.exported_theme is not None
+    }
+    for key in exported:
+        del themes[key]
+    for entry in objects.values():
+        entry.themes = [theme for theme in entry.themes if theme not in exported]
+    return exported
+
+
 def load_view(catalog: CatalogStore) -> CatalogView:
     """Reads the catalog database into memory; takes a few seconds for tens of thousands of objects."""
     logger.info("Loading the catalog")
@@ -291,13 +319,14 @@ def load_view(catalog: CatalogStore) -> CatalogView:
         if path in by_path
     }
     objects = {entry.key: entry for entry in by_path.values()}
+    exported = set_aside_exported(themes, objects)
     broken = [record for record in records.values() if record.status != LoadStatus.OK]
     logger.info("Loaded %d objects, %d sets and %d themes", len(objects), len(sets), len(themes))
     return CatalogView(
         objects=objects,
         sets=sets,
         themes=themes,
-        files={file_id(path): path for path in records},
+        exported=exported,
         broken=broken,
         records=records,
         neighbors_of=neighbors_of,

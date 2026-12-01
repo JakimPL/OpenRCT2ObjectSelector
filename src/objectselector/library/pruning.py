@@ -67,11 +67,18 @@ def pruned(view: CatalogView, keys: set[str]) -> CatalogView:
     heads = new_heads(view.sets, keys)
     objects = {key: pruned_entry(entry, keys, heads) for key, entry in view.objects.items() if key not in keys}
     themes = {key: pruned_theme(theme, objects, keys) for key, theme in view.themes.items() if key not in keys}
+    exported = {
+        key: ThemeEntry(
+            key=key, object=objects[key], members=[member for member in group.members if member not in keys]
+        )
+        for key, group in view.exported.items()
+        if key not in keys
+    }
     return CatalogView(
         objects=objects,
         sets=pruned_sets(view.sets, keys, heads),
         themes=themes,
-        files=view.files,
+        exported=exported,
         broken=view.broken,
         records=view.records,
         neighbors_of=pruned_neighbors(view.neighbors_of, keys, heads),

@@ -122,6 +122,8 @@ export const api = {
   customThemes: () => request<CustomThemeItem[]>("/api/custom-themes"),
   createCustomTheme: (name: string) =>
     request<CustomThemeItem>("/api/custom-themes", { method: "POST", body: JSON.stringify({ name }) }),
+  adoptCustomTheme: (key: string) =>
+    request<CustomThemeItem>("/api/custom-themes/adopt", { method: "POST", body: JSON.stringify({ key }) }),
   renameCustomTheme: (key: string, name: string) =>
     request<CustomThemeItem>(yours(key), { method: "PATCH", body: JSON.stringify({ name }) }),
   deleteCustomTheme: (key: string) => request<void>(yours(key), { method: "DELETE" }),

@@ -21,6 +21,7 @@ from objectselector.errors import (
     IconNotMemberError,
     InvalidParkNameError,
     InvalidThemeDecisionError,
+    NotAdoptableError,
     NotRemovableError,
     NotThemeableError,
     ObjectLimitError,
@@ -42,6 +43,7 @@ from objectselector.server.fonts import FontProvider
 from objectselector.server.images import ImageProvider
 from objectselector.server.live import LiveHub
 from objectselector.server.schemas import (
+    AdoptBody,
     CombineBody,
     CombineResult,
     CustomThemeItem,
@@ -97,6 +99,7 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     OutsideObjectFolderError: 422,
     NotThemeableError: 422,
     IconNotMemberError: 422,
+    NotAdoptableError: 422,
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
@@ -328,6 +331,10 @@ def custom_themes_router(service: EditorService) -> APIRouter:
     @router.post("", status_code=201)
     def create_custom_theme(body: CustomThemeName, client: EditorClient) -> CustomThemeItem:
         return item(builder.create(body.name, origin=client).key)
+
+    @router.post("/adopt", status_code=201)
+    def adopt_custom_theme(body: AdoptBody, client: EditorClient) -> CustomThemeItem:
+        return item(builder.adopt(body.key, origin=client).key)
 
     @router.patch("/{key}")
     def rename_custom_theme(key: str, body: CustomThemeName, client: EditorClient) -> CustomThemeItem:

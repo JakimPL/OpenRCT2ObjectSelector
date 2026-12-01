@@ -197,6 +197,7 @@ def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
         shared_members=sum(1 for member in members if len(member.themes) > 1),
         members_with_issues=sum(1 for member in members if member.quality.issues),
         removable=theme_removable(view, theme),
+        adoptable=isinstance(theme, ThemeEntry) and theme.exported_theme is not None,
         custom_members=sum(1 for member in theme.members if view.removable(member)),
     )
 

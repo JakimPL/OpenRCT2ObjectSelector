@@ -174,6 +174,8 @@ export interface ThemeCard {
   custom_members: number;
   /** Whether the user made this theme, so its name and objects can change. */
   editable: boolean;
+  /** Whether the theme came from Object Selector on another computer, so it can become a theme of yours. */
+  adoptable: boolean;
 }
 
 /** A theme of yours, shared by every selection; ``members`` lists the objects the catalog holds. */

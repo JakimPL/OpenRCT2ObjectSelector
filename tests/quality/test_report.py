@@ -34,6 +34,7 @@ def record() -> ObjectRecord:
         authors=(),
         scenery_group=None,
         group_members=(),
+        exported_theme=None,
         legacy_identifier="TREE1",
         image_count=4,
         traits=NO_TRAITS.model_copy(update={"is_rotatable": True}),

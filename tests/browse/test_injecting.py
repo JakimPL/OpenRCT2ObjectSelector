@@ -83,7 +83,7 @@ def paths() -> CatalogView:
         objects=objects,
         sets={key: [key] for key in objects},
         themes={},
-        files={},
+        exported={},
         broken=[],
         records={record.path: record for record in records},
         neighbors_of={},

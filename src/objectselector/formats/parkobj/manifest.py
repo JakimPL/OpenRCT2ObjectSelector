@@ -6,6 +6,7 @@ from objectselector.objects.types import ObjectType
 
 NAME_STRING: Final = "name"
 PREFERRED_LOCALES: Final = ("en-US", "en-GB")
+MARKER_FORMAT: Final = 1
 
 
 class ImageEntry(BaseModel):
@@ -31,6 +32,20 @@ class ImageEntry(BaseModel):
 type ImageSpecification = str | ImageEntry
 
 
+class SelectorMarker(BaseModel):
+    """What marks a scenery group as a theme made in the selector, beyond what the game itself reads.
+
+    ``theme`` is the theme's token, so a file found anywhere matches the stored theme it came from. ``icon`` names the
+    member whose picture the tab shows, in the form the group's ``entries`` use.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    format: int = MARKER_FORMAT
+    theme: str
+    icon: str | None = None
+
+
 class ParkObjectManifest(BaseModel):
     """The parts of ``object.json`` the selector uses; other fields stay available in ``properties``."""
 
@@ -45,6 +60,7 @@ class ParkObjectManifest(BaseModel):
     strings: dict[str, dict[str, str]] = Field(default_factory=dict)
     properties: dict[str, JsonValue] = Field(default_factory=dict)
     images: tuple[ImageSpecification, ...] = ()
+    selector: SelectorMarker | None = Field(default=None, alias="objectSelector")
 
     @field_validator("authors", "source_games", "images", mode="before")
     @classmethod

@@ -3,6 +3,7 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from objectselector.catalog.indexer import run_index
 from objectselector.catalog.store import CatalogStore
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
@@ -12,6 +13,10 @@ from objectselector.server.app import CLIENT_HEADER, create_app
 from objectselector.server.context import open_context
 from objectselector.server.live import LiveHub
 from objectselector.settings.model import Settings
+from objectselector.similarity.analysis import run_grouping
+from objectselector.similarity.store import SimilarityStore
+from objectselector.themes.analysis import run_theme_analysis
+from objectselector.themes.store import ThemeStore
 from objectselector.user_data import UserData
 
 THEME = "json:rct2.scenery_group.scgtrees"
@@ -362,3 +367,37 @@ class TestCustomThemeApi:
         selection = imported["selection"]["identifier"]
         card = client.get(f"/api/selections/{selection}/themes/{key}").json()["theme"]
         assert card["decision"] == "keep"
+
+    def test_an_exported_theme_is_recognized_elsewhere(
+        self, client: TestClient, settings: Settings, live: LiveHub, tmp_path: Path
+    ) -> None:
+        theme = client.post("/api/custom-themes", json={"name": "Village"}).json()
+        key = path_key(theme["key"])
+        client.post(f"/api/custom-themes/{key}/members/add", json={"keys": [TREE, FENCE], "all_colors": False})
+        client.put(f"/api/selections/1/themes/{key}/decision", json={"decision": "keep"})
+        client.post("/api/selections/1/export", json=EXPORT | {"name": "Shared park"})
+        catalog = CatalogStore(settings.cache.catalog_file)
+        run_index(settings, catalog, workers=1)
+        similarity = SimilarityStore(catalog.connection)
+        run_grouping(catalog, similarity)
+        run_theme_analysis(catalog, similarity, ThemeStore(catalog.connection))
+        elsewhere = tmp_path / "elsewhere"
+        data = UserData(
+            decisions=DecisionStore(elsewhere / "selections.sqlite"),
+            library=LibraryStore(elsewhere / "library.sqlite"),
+            custom_themes=CustomThemeStore(elsewhere / "custom_themes.sqlite"),
+        )
+        app = create_app(open_context(settings, catalog, data, live), tmp_path / "none")
+        with TestClient(app, headers={CLIENT_HEADER: "elsewhere"}) as other:
+            found = other.get("/api/selections/1/themes", params={"text": "village"}).json()["items"]
+            assert [(card["adoptable"], card["editable"], card["members"]) for card in found] == [(True, False, 2)]
+            adopted = other.post("/api/custom-themes/adopt", json={"key": found[0]["key"]})
+            assert adopted.status_code == 201
+            assert adopted.json()["key"] == theme["key"]
+            assert sorted(adopted.json()["members"]) == sorted([TREE, FENCE])
+            assert (
+                other.get("/api/selections/1/themes", params={"source": "custom", "text": "village"}).json()["total"]
+                == 0
+            )
+        data.close()
+        catalog.close()

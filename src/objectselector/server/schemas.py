@@ -98,6 +98,12 @@ class MembershipReversalsBody(Schema):
     reversals: dict[str, MembershipReversal]
 
 
+class AdoptBody(Schema):
+    """A scenery group the selector exported, to take over as a theme of yours."""
+
+    key: str
+
+
 class IconBody(Schema):
     """The member whose picture stands for the theme, or ``None`` for the first member."""
 
@@ -275,6 +281,7 @@ class ThemeCard(Schema):
     members_with_issues: int
     removable: bool
     custom_members: int
+    adoptable: bool
 
     @computed_field  # type: ignore[prop-decorator]
     @property

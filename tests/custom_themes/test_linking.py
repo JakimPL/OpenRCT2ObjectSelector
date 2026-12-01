@@ -1,9 +1,9 @@
-from objectselector.browse.view import CatalogView, CustomThemeEntry, ThemeSource
+from objectselector.browse.view import CatalogView, CustomThemeEntry, ThemeEntry, ThemeSource
 from objectselector.custom_themes.keys import custom_key
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme
 from objectselector.objects.types import ObjectType
-from tests.fixtures.views import VILLAGE_TOKEN
+from tests.fixtures.views import SHARED_TOKEN, VILLAGE_TOKEN
 
 CASTLE = "json:a.scenery_group.castle"
 GARDEN = "json:a.scenery_group.garden"
@@ -55,3 +55,31 @@ class TestLinkingScenario:
     def test_the_exported_group_resolves_to_the_theme(self, village_view: CatalogView) -> None:
         theme = village_view.theme(VILLAGE)
         assert village_view.resolve(theme.reference, ObjectType.SCENERY_GROUP) == VILLAGE
+
+
+SHARED_GROUP = f"json:objectselector.scenery_group.{SHARED_TOKEN}"
+SHARED = custom_key(SHARED_TOKEN)
+
+
+class TestExportedGroupScenario:
+    """A group exported by the selector is a theme of its own until its theme is stored, then stands in for it."""
+
+    def test_an_unmatched_group_is_listed_like_any_group(self, shared_view: CatalogView) -> None:
+        group = shared_view.theme(SHARED_GROUP)
+        assert isinstance(group, ThemeEntry) and group.exported_theme is not None
+        assert shared_view.objects[TOWER].themes == [CASTLE, GARDEN, SHARED_GROUP]
+
+    def test_a_stored_theme_takes_the_group_s_place(self, shared_view: CatalogView) -> None:
+        stored = CustomTheme(token=SHARED_TOKEN, name="Shared village", icon=None, members=(TOWER,))
+        linked = with_custom_themes(shared_view, [stored])
+        assert SHARED_GROUP not in linked.themes
+        assert linked.objects[TOWER].themes == [CASTLE, GARDEN, SHARED]
+        assert linked.objects[RED].themes == [CASTLE]
+        group = shared_view.exported[SHARED_GROUP]
+        assert linked.resolve(group.reference, ObjectType.SCENERY_GROUP) == SHARED
+
+    def test_the_group_comes_back_when_its_theme_goes(self, shared_view: CatalogView) -> None:
+        stored = CustomTheme(token=SHARED_TOKEN, name="Shared village", icon=None, members=(TOWER,))
+        again = with_custom_themes(with_custom_themes(shared_view, [stored]), [])
+        assert SHARED_GROUP in again.themes
+        assert again.objects[RED].themes == [CASTLE, SHARED_GROUP]

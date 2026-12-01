@@ -21,6 +21,7 @@ def legacy_record(path: str, name: str, *, checksum: int, status: LoadStatus = L
         authors=(),
         scenery_group=None,
         group_members=(),
+        exported_theme=None,
         legacy_identifier=name,
         image_count=4,
         traits=NO_TRAITS,

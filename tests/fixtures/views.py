@@ -1,6 +1,7 @@
 import pytest
 
 from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.catalog.record import ExportedTheme
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme
 from objectselector.objects.types import ObjectType
@@ -9,6 +10,7 @@ from tests.fixtures.records import json_record, legacy_record
 
 CLEAN = QualityReport(issues=(), metrics=None)
 VILLAGE_TOKEN = "0123456789abcdef0123456789abcdef"
+SHARED_TOKEN = "fedcba9876543210fedcba9876543210"
 
 
 def entry(path: str, identifier: str, object_type: ObjectType, *, set_key: str, themes: list[str]) -> ObjectEntry:
@@ -74,7 +76,7 @@ def view() -> CatalogView:
             castle.key: ThemeEntry(key=castle.key, object=castle, members=[red.key, blue.key, tower.key]),
             garden.key: ThemeEntry(key=garden.key, object=garden, members=[tower.key]),
         },
-        files={},
+        exported={},
         broken=[broken],
         neighbors_of={red.key: [tower.key]},
         records={item.path: item.record for item in objects.values()}
@@ -97,3 +99,26 @@ def village() -> CustomTheme:
 def village_view(view: CatalogView, village: CustomTheme) -> CatalogView:
     """``view`` with the ``village`` theme of yours linked in."""
     return with_custom_themes(view, [village])
+
+
+@pytest.fixture
+def shared_view(view: CatalogView) -> CatalogView:
+    """``view`` with a scenery group the selector exported elsewhere, "Shared village", holding the tower and red.
+
+    Its tab shows the red wall. No theme of yours matches it, so it is listed as a theme of its own.
+    """
+    group = entry(
+        "objectselector/shared.parkobj",
+        f"objectselector.scenery_group.{SHARED_TOKEN}",
+        ObjectType.SCENERY_GROUP,
+        set_key=f"objectselector.scenery_group.{SHARED_TOKEN}",
+        themes=[],
+    )
+    exported = ExportedTheme(token=SHARED_TOKEN, icon="a.scenery_wall.red")
+    group.record = group.record.model_copy(update={"exported_theme": exported, "name": "Shared village"})
+    members = ["json:a.scenery_small.tower", "json:a.scenery_wall.red"]
+    view.objects[group.key] = group
+    view.sets[group.key] = [group.key]
+    view.records[group.path] = group.record
+    view.exported[group.key] = ThemeEntry(key=group.key, object=group, members=members)
+    return with_custom_themes(view, [])
