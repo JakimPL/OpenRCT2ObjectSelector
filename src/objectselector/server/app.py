@@ -13,17 +13,22 @@ from objectselector.browse.importing import ImportOptions
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
+from objectselector.browse.view import CatalogView
 from objectselector.decisions.model import RestoreOutcome, Reversal
 from objectselector.errors import (
+    CustomThemeExistsError,
     DestinationExistsError,
+    IconNotMemberError,
     InvalidParkNameError,
     InvalidThemeDecisionError,
     NotRemovableError,
+    NotThemeableError,
     ObjectLimitError,
     OutsideObjectFolderError,
     ParkFormatError,
     SelectionExistsError,
     SelectorError,
+    UnknownCustomThemeError,
     UnknownObjectError,
     UnknownParkError,
     UnknownSelectionError,
@@ -39,13 +44,19 @@ from objectselector.server.live import LiveHub
 from objectselector.server.schemas import (
     CombineBody,
     CombineResult,
+    CustomThemeItem,
+    CustomThemeName,
     DecisionBody,
     ErrorBody,
     ExportBody,
     ExportResult,
+    IconBody,
     ImportBody,
     ImportResult,
     KeptCount,
+    MemberKeys,
+    MembershipResult,
+    MembershipReversalsBody,
     ObjectCard,
     ObjectDecisionBody,
     ObjectDecisionResult,
@@ -74,7 +85,9 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownSelectionError: 404,
     UnknownObjectError: 404,
     UnknownParkError: 404,
+    UnknownCustomThemeError: 404,
     SelectionExistsError: 409,
+    CustomThemeExistsError: 409,
     DestinationExistsError: 409,
     ObjectLimitError: 422,
     InvalidParkNameError: 422,
@@ -82,6 +95,8 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     InvalidThemeDecisionError: 422,
     NotRemovableError: 422,
     OutsideObjectFolderError: 422,
+    NotThemeableError: 422,
+    IconNotMemberError: 422,
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
@@ -290,6 +305,60 @@ def themes_router(service: EditorService) -> APIRouter:
     return router
 
 
+def member_keys(view: CatalogView, body: MemberKeys) -> list[str]:
+    """The objects a request names, each widened to its whole color set when ``all_colors`` is set."""
+    if not body.all_colors:
+        return body.keys
+    return list(dict.fromkeys(member for key in body.keys for member in view.sets[view.object(key).set_key]))
+
+
+def custom_themes_router(service: EditorService) -> APIRouter:
+    """Themes of yours, shared by every selection; each selection keeps or rejects them through ``themes_router``."""
+    router = APIRouter(prefix="/api/custom-themes")
+    builder = service.themes
+
+    def item(key: str) -> CustomThemeItem:
+        return presenters.custom_theme_item(service.view, key)
+
+    @router.get("")
+    def list_custom_themes() -> list[CustomThemeItem]:
+        return [item(theme.key) for theme in builder.themes()]
+
+    @router.post("", status_code=201)
+    def create_custom_theme(body: CustomThemeName, client: EditorClient) -> CustomThemeItem:
+        return item(builder.create(body.name, origin=client).key)
+
+    @router.patch("/{key}")
+    def rename_custom_theme(key: str, body: CustomThemeName, client: EditorClient) -> CustomThemeItem:
+        return item(builder.rename(key, body.name, origin=client).key)
+
+    @router.delete("/{key}", status_code=204)
+    def delete_custom_theme(key: str, client: EditorClient) -> None:
+        builder.delete(key, origin=client)
+
+    @router.post("/{key}/members/add")
+    def add_members(key: str, body: MemberKeys, client: EditorClient) -> MembershipResult:
+        changes = dict.fromkeys(member_keys(service.view, body), True)
+        previous = builder.change(key, changes, origin=client)
+        return MembershipResult(theme=item(key), previous=previous)
+
+    @router.post("/{key}/members/remove")
+    def remove_members(key: str, body: MemberKeys, client: EditorClient) -> MembershipResult:
+        changes = dict.fromkeys(member_keys(service.view, body), False)
+        previous = builder.change(key, changes, origin=client)
+        return MembershipResult(theme=item(key), previous=previous)
+
+    @router.post("/{key}/members/restore")
+    def restore_members(key: str, body: MembershipReversalsBody, client: EditorClient) -> RestoreOutcome:
+        return builder.restore(key, body.reversals, origin=client)
+
+    @router.put("/{key}/icon")
+    def set_icon(key: str, body: IconBody, client: EditorClient) -> CustomThemeItem:
+        return item(builder.set_icon(key, body.icon, origin=client).key)
+
+    return router
+
+
 def library_router(service: EditorService) -> APIRouter:
     router = APIRouter(prefix="/api/library")
 
@@ -388,6 +457,7 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     app.include_router(exports_router(context.service))
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
+    app.include_router(custom_themes_router(context.service))
     app.include_router(library_router(context.service))
     app.include_router(files_router(context.service, context.images))
     app.include_router(interface_router(context.fonts))

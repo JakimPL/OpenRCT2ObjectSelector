@@ -7,8 +7,9 @@ from objectselector.browse.queries import ride_type_name
 from objectselector.browse.rides import count_rides
 from objectselector.browse.selection import kept_counts, kept_in_other_themes
 from objectselector.browse.states import SelectionState
-from objectselector.browse.view import CatalogView, ObjectEntry, Theme, ThemeEntry, file_id
+from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry, Theme, ThemeEntry, file_id
 from objectselector.decisions.model import State
+from objectselector.errors import UnknownObjectError
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
@@ -16,6 +17,7 @@ from objectselector.quality.report import ISSUES, IssueCode
 from objectselector.server.descriptions import caption, describe, item_name
 from objectselector.server.schemas import (
     CategoryCount,
+    CustomThemeItem,
     FileItem,
     Issue,
     ListingCount,
@@ -155,7 +157,12 @@ def object_detail(view: CatalogView, state: SelectionState, key: str) -> ObjectD
         same_look=part_matches(view, state, entry),
         issues=issue_items(entry.quality.issues),
         themes=[
-            ThemeLink(key=theme, name=view.themes[theme].name, decision=state.themes.get(theme))
+            ThemeLink(
+                key=theme,
+                name=view.themes[theme].name,
+                source=view.themes[theme].source,
+                decision=state.themes.get(theme),
+            )
             for theme in entry.themes
         ],
         removable=view.removable(key),
@@ -191,6 +198,22 @@ def theme_card(view: CatalogView, state: SelectionState, key: str) -> ThemeCard:
         members_with_issues=sum(1 for member in members if member.quality.issues),
         removable=theme_removable(view, theme),
         custom_members=sum(1 for member in theme.members if view.removable(member)),
+    )
+
+
+def custom_theme_item(view: CatalogView, key: str) -> CustomThemeItem:
+    """Raises:
+    UnknownObjectError: the view holds no theme of yours with this key.
+    """
+    theme = view.theme(key)
+    if not isinstance(theme, CustomThemeEntry):
+        raise UnknownObjectError(key)
+    return CustomThemeItem(
+        key=key,
+        name=theme.name,
+        icon=theme.icon,
+        icon_url=thumbnail_url(theme.icon_path) if theme.icon_path is not None else None,
+        members=theme.members,
     )
 
 

@@ -278,3 +278,57 @@ def test_missing_web_build_explains_itself(
         assert "just web" in test_client.get("/").text
     decisions.close()
     catalog.close()
+
+
+class TestCustomThemeApi:
+    """Builds a theme of yours, keeps it in a selection, undoes a change and deletes it."""
+
+    def test_a_theme_of_yours_is_built_and_kept(self, client: TestClient) -> None:
+        created = client.post("/api/custom-themes", json={"name": "  Village "})
+        assert created.status_code == 201
+        theme = created.json()
+        assert (theme["name"], theme["members"], theme["icon_url"]) == ("Village", [], None)
+        key = path_key(theme["key"])
+        added = client.post(f"/api/custom-themes/{key}/members/add", json={"keys": [TREE, FENCE], "all_colors": True})
+        assert added.json()["previous"] == {TREE: False, FENCE: False}
+        assert sorted(added.json()["theme"]["members"]) == sorted([TREE, FENCE])
+        card = client.get(f"/api/selections/1/themes/{key}").json()["theme"]
+        assert (card["source"], card["editable"], card["removable"], card["members"]) == ("yours", True, False, 2)
+        client.put(f"/api/selections/1/themes/{key}/decision", json={"decision": "keep"})
+        tree = client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()
+        assert (tree["state"], tree["origin"]) == ("keep", "theme")
+        assert {link["source"] for link in tree["themes"]} == {"built_in", "yours"}
+        found = client.get("/api/selections/1/themes", params={"source": "yours"}).json()
+        assert [item["key"] for item in found["items"]] == [theme["key"]]
+
+    def test_members_change_and_undo(self, client: TestClient) -> None:
+        key = path_key(client.post("/api/custom-themes", json={"name": "Village"}).json()["key"])
+        added = client.post(f"/api/custom-themes/{key}/members/add", json={"keys": [TREE], "all_colors": False})
+        reversals = {member: {"restore": was, "expected": True} for member, was in added.json()["previous"].items()}
+        removed = client.post(f"/api/custom-themes/{key}/members/remove", json={"keys": [FENCE], "all_colors": False})
+        assert removed.json()["previous"] == {FENCE: False}
+        outcome = client.post(f"/api/custom-themes/{key}/members/restore", json={"reversals": reversals}).json()
+        assert outcome == {"restored": [TREE], "skipped": []}
+        assert client.get("/api/custom-themes").json()[0]["members"] == []
+
+    def test_icon_rename_and_delete(self, client: TestClient) -> None:
+        key = path_key(client.post("/api/custom-themes", json={"name": "Village"}).json()["key"])
+        client.post(f"/api/custom-themes/{key}/members/add", json={"keys": [FENCE, TREE], "all_colors": False})
+        assert client.put(f"/api/custom-themes/{key}/icon", json={"icon": TREE}).json()["icon"] == TREE
+        assert client.patch(f"/api/custom-themes/{key}", json={"name": "Hamlet"}).json()["name"] == "Hamlet"
+        assert client.delete(f"/api/custom-themes/{key}").status_code == 204
+        assert client.get("/api/custom-themes").json() == []
+        assert client.delete(f"/api/custom-themes/{key}").status_code == 404
+
+    def test_refusals(self, client: TestClient) -> None:
+        key = path_key(client.post("/api/custom-themes", json={"name": "Village"}).json()["key"])
+        assert client.post("/api/custom-themes", json={"name": "village"}).status_code == 409
+        assert client.post("/api/custom-themes", json={"name": "   "}).status_code == 422
+        group = {"keys": [THEME], "all_colors": False}
+        assert client.post(f"/api/custom-themes/{key}/members/add", json=group).status_code == 422
+        assert client.put(f"/api/custom-themes/{key}/icon", json={"icon": TREE}).status_code == 422
+        unknown = path_key("custom:" + "0" * 32)
+        assert client.patch(f"/api/custom-themes/{unknown}", json={"name": "Other"}).status_code == 404
+        assert client.get(f"/api/selections/1/themes/{unknown}").status_code == 404
+        built_in = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()["theme"]
+        assert built_in["editable"] is False

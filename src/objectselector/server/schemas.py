@@ -1,6 +1,6 @@
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
 from objectselector.browse.changes import ChangeKind
 from objectselector.browse.combining import Operation
@@ -9,6 +9,7 @@ from objectselector.browse.listings import Listing, ListingGroup
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.browse.view import ThemeSource
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
+from objectselector.custom_themes.model import MembershipReversal
 from objectselector.decisions.model import Decision, Origin, Reversal, State
 from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
 from objectselector.library.model import RemovalScope
@@ -60,6 +61,47 @@ class SelectionItem(Schema):
 
 class SelectionName(Schema):
     name: str
+
+
+type ThemeName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class CustomThemeName(Schema):
+    name: ThemeName
+
+
+class CustomThemeItem(Schema):
+    """A theme of yours as every selection shares it; ``members`` lists the objects the catalog holds."""
+
+    key: str
+    name: str
+    icon: str | None
+    icon_url: str | None
+    members: list[str]
+
+
+class MemberKeys(Schema):
+    """Objects to add to or remove from a theme; ``all_colors`` takes every color of each object's set."""
+
+    keys: list[str] = Field(min_length=1)
+    all_colors: bool
+
+
+class MembershipResult(Schema):
+    """The changed theme, and who was a member before, so the editor can undo the change."""
+
+    theme: CustomThemeItem
+    previous: dict[str, bool]
+
+
+class MembershipReversalsBody(Schema):
+    reversals: dict[str, MembershipReversal]
+
+
+class IconBody(Schema):
+    """The member whose picture stands for the theme, or ``None`` for the first member."""
+
+    icon: str | None
 
 
 class ParkItem(Schema):
@@ -182,6 +224,7 @@ class FileItem(Schema):
 class ThemeLink(Schema):
     key: str
     name: str
+    source: ThemeSource
     decision: Decision | None
 
 
@@ -232,6 +275,12 @@ class ThemeCard(Schema):
     members_with_issues: int
     removable: bool
     custom_members: int
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def editable(self) -> bool:
+        """Whether the user made this theme, so its name and objects can change."""
+        return self.source == ThemeSource.YOURS
 
 
 class ObjectDecisionResult(Schema):
