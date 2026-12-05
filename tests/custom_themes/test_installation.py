@@ -9,13 +9,14 @@ from objectselector.custom_themes.installation import TabInstaller
 from objectselector.custom_themes.keys import custom_key
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme
+from objectselector.export.generated import GeneratedWriter
 from tests.conftest import FixedPictures
 from tests.fixtures.views import SHARED_TOKEN, VILLAGE_TOKEN
 
 
 @pytest.fixture
 def installer(tmp_path: Path, pictures: FixedPictures) -> TabInstaller:
-    return TabInstaller(tmp_path / "object" / "objectselector", pictures)
+    return TabInstaller(tmp_path / "object" / "objectselector", pictures, GeneratedWriter())
 
 
 @pytest.fixture

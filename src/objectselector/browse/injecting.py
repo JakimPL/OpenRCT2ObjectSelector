@@ -57,6 +57,13 @@ def kept_custom_themes(view: CatalogView, state: SelectionState) -> list[CustomT
     return [theme for theme in view.custom_themes if theme.members and theme_wish(state, theme.key) == Wish.KEEP]
 
 
+def kept_palettes(view: CatalogView, state: SelectionState) -> list[ObjectEntry]:
+    """The palettes of yours the selection keeps, each exported as a water object."""
+    return [
+        entry for entry in view.objects.values() if entry.made_here and state.objects[entry.key].state == State.KEEP
+    ]
+
+
 def wishes(view: CatalogView, state: SelectionState) -> dict[str, Wish]:
     """One wish per catalog object and per theme of yours.
 

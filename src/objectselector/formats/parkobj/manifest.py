@@ -7,6 +7,20 @@ from objectselector.objects.types import ObjectType
 NAME_STRING: Final = "name"
 PREFERRED_LOCALES: Final = ("en-US", "en-GB")
 MARKER_FORMAT: Final = 1
+SELECTOR_AUTHOR: Final = "OpenRCT2 Object Selector"
+CUSTOM_SOURCE_GAME: Final = "custom"
+WRITTEN_LOCALE: Final = "en-GB"
+
+
+class WrittenManifest(BaseModel):
+    """The identity fields that open every ``object.json`` the selector writes; field names follow OpenRCT2."""
+
+    model_config = ConfigDict(frozen=True, serialize_by_alias=True)
+
+    identifier: str = Field(serialization_alias="id")
+    authors: tuple[str, ...]
+    version: str
+    source_game: str = Field(serialization_alias="sourceGame")
 
 
 class ImageEntry(BaseModel):

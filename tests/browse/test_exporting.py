@@ -13,6 +13,7 @@ from objectselector.export.settings import ExportSettings
 from objectselector.formats.park.container import ParkContainer, write_park
 from objectselector.paths import OpenRCT2Layout
 from tests.browse.conftest import EDITOR, RecordingListener
+from tests.fixtures.palettes import BLUE_WATER
 
 TOWER = "json:a.scenery_small.tower"
 
@@ -70,3 +71,32 @@ class TestThemeTabScenario:
         assert len(list(openrct2.generated_object_directory.glob("*.parkobj"))) == 1
         again = service.exports.export(selection, park=park, name="Village 2", options=options, overwrite=False)
         assert again.tabs == []
+
+
+class TestPaletteExportScenario:
+    """A kept palette of yours is installed as a water object before the park is written, and takes the park's water."""
+
+    def test_the_palette_is_installed_and_placed_in_the_park(
+        self,
+        palette_service: EditorService,
+        selection: int,
+        openrct2: OpenRCT2Layout,
+        container: ParkContainer,
+    ) -> None:
+        openrct2.landscape_directory.mkdir(parents=True)
+        (openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
+        key = palette_service.yours.palettes.create(BLUE_WATER, origin=EDITOR).key
+        palette_service.decide_objects(selection, {key: Decision.KEEP}, origin=EDITOR)
+        options = InjectionOptions(
+            new_rides=NewRides.AVAILABLE,
+            unused_undecided=UnusedUndecided.KEEP,
+            used_undecided=UsedUndecided.LEAVE,
+            kept_passive=KeptPassive.LEAVE,
+        )
+        park = "landscape/Empty.park"
+        preview = palette_service.exports.preview(selection, park=park, name="Autumn", options=options)
+        assert (preview.palettes, preview.tabs) == (["New palette"], [])
+        exported = palette_service.exports.export(selection, park=park, name="Autumn", options=options, overwrite=False)
+        assert exported.palettes == ["New palette"]
+        assert any("New palette" in names for names in exported.injection.report.names.values())
+        assert len(list(openrct2.generated_object_directory.glob("objectselector.water.*.parkobj"))) == 1

@@ -485,6 +485,7 @@ class ExportResult(Schema):
     skipped: int
     rides_exact: bool
     tabs: list[str]
+    palettes: list[str]
 
 
 class ErrorBody(Schema):

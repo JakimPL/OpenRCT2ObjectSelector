@@ -239,6 +239,7 @@ def exports_router(service: EditorService) -> APIRouter:
             skipped=report.skipped,
             rides_exact=outcome.injection.rides_exact,
             tabs=outcome.tabs,
+            palettes=outcome.palettes,
         )
 
     return router

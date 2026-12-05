@@ -6,17 +6,22 @@ from objectselector.browse.view import CatalogView, CustomThemeEntry
 from objectselector.catalog.thumbnails import PREVIEW_TABLE
 from objectselector.custom_themes.keys import GROUP_VERSION, group_identifier
 from objectselector.formats.parkobj.entries import group_entry
-from objectselector.formats.parkobj.manifest import MARKER_FORMAT, SelectorMarker
+from objectselector.formats.parkobj.manifest import (
+    CUSTOM_SOURCE_GAME,
+    MARKER_FORMAT,
+    NAME_STRING,
+    SELECTOR_AUTHOR,
+    WRITTEN_LOCALE,
+    SelectorMarker,
+    WrittenManifest,
+)
 from objectselector.formats.parkobj.writer import write_park_object
 from objectselector.graphics.gx import write_gx
 from objectselector.graphics.render import apply_remap
 from objectselector.graphics.sprite import Sprite
 from objectselector.graphics.tab_icon import tab_images
 
-GROUP_AUTHOR: Final = "OpenRCT2 Object Selector"
-GROUP_SOURCE_GAME: Final = "custom"
 GROUP_PRIORITY: Final = 40
-GROUP_LOCALE: Final = "en-GB"
 IMAGES_NAME: Final = "images.dat"
 IMAGES_REFERENCE: Final = f"$LGX:{IMAGES_NAME}[0..1]"
 
@@ -28,15 +33,9 @@ class SceneryGroupProperties(BaseModel):
     priority: int
 
 
-class SceneryGroupManifest(BaseModel):
-    """The ``object.json`` of the scenery group exported for a theme of yours; field names follow OpenRCT2."""
+class SceneryGroupManifest(WrittenManifest):
+    """The ``object.json`` of the scenery group exported for a theme of yours."""
 
-    model_config = ConfigDict(frozen=True, serialize_by_alias=True)
-
-    identifier: str = Field(serialization_alias="id")
-    authors: tuple[str, ...]
-    version: str
-    source_game: str = Field(serialization_alias="sourceGame")
     object_type: Literal["scenery_group"] = Field(serialization_alias="objectType")
     properties: SceneryGroupProperties
     images: tuple[str, ...]
@@ -49,16 +48,16 @@ def group_manifest(theme: CustomThemeEntry, view: CatalogView) -> SceneryGroupMa
     icon = view.objects[theme.icon].reference if theme.icon is not None else None
     return SceneryGroupManifest(
         identifier=group_identifier(theme.token),
-        authors=(GROUP_AUTHOR,),
+        authors=(SELECTOR_AUTHOR,),
         version=GROUP_VERSION,
-        source_game=GROUP_SOURCE_GAME,
+        source_game=CUSTOM_SOURCE_GAME,
         object_type="scenery_group",
         properties=SceneryGroupProperties(
             entries=tuple(group_entry(view.objects[member].reference) for member in theme.members),
             priority=GROUP_PRIORITY,
         ),
         images=(IMAGES_REFERENCE,),
-        strings={"name": {GROUP_LOCALE: theme.name}},
+        strings={NAME_STRING: {WRITTEN_LOCALE: theme.name}},
         selector=SelectorMarker(
             format=MARKER_FORMAT, theme=theme.token, icon=group_entry(icon) if icon is not None else None
         ),
