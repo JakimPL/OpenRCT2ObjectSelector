@@ -10,6 +10,7 @@ pytest_plugins = (
     "tests.fixtures.slots",
     "tests.fixtures.rides",
     "tests.fixtures.views",
+    "tests.fixtures.palettes",
 )
 
 from objectselector.custom_themes.store import CustomThemeStore
