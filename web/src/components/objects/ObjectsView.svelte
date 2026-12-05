@@ -2,9 +2,9 @@
   import { onMount, untrack } from "svelte";
 
   import { api } from "../../lib/api";
-  import { app, RIDE_LISTINGS } from "../../lib/app.svelte";
+  import { app, COLOR_LISTINGS, RIDE_LISTINGS } from "../../lib/app.svelte";
   import { recall, remember } from "../../lib/storage";
-  import { issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
+  import { colorsText, issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
   import { PagedList } from "../../lib/paged.svelte";
   import { tray, type Pick } from "../../lib/theme-tray.svelte";
   import type {
@@ -71,7 +71,8 @@
     listing: DEFAULT_QUERY.listing,
     queries: {} as Partial<Record<Listing, ObjectQuery>>,
   });
-  const belongsHere = (candidate: Listing): boolean => RIDE_LISTINGS.includes(candidate) === inRides;
+  const belongsHere = (candidate: Listing): boolean =>
+    !COLOR_LISTINGS.includes(candidate) && RIDE_LISTINGS.includes(candidate) === inRides;
   const startListing = belongsHere(remembered.listing) ? remembered.listing : DEFAULT_QUERY.listing;
   const initialQuery: ObjectQuery = {
     ...DEFAULT_QUERY,
@@ -100,7 +101,9 @@
   /** The card Ctrl+clicked last, where a Ctrl+Shift+click run starts. */
   let anchorKey = $state<string | null>(null);
 
-  let listings = $derived((app.summary?.listings ?? []).filter((item) => (item.group === "rides") === inRides));
+  let listings = $derived(
+    (app.summary?.listings ?? []).filter((item) => (item.group === "rides") === inRides && belongsHere(item.listing)),
+  );
   let listing = $derived(listings.find((item) => item.listing === query.listing) ?? null);
   let budget = $derived(app.summary?.types.find((item) => item.object_type === listing?.object_type) ?? null);
   let focused = $derived(objects.items[focus] ?? null);
@@ -374,6 +377,9 @@
               </div>
             {/if}
           {/each}
+          {#if !inRides}
+            <p class="moved">{colorsText.waterMoved} <button type="button" class="link" onclick={() => app.show("colors")}>{colorsText.openColors}</button></p>
+          {/if}
         </GroupBox>
         <GroupBox title={text.decision}>
           <div class="list">
@@ -562,6 +568,11 @@
     grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
     gap: calc(4 * var(--pixel));
     padding: calc(4 * var(--pixel));
+  }
+
+  .moved {
+    margin: 0;
+    font-family: var(--font-detail);
   }
 
   .group-name {

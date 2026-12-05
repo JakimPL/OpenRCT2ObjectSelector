@@ -11,6 +11,15 @@ import type {
   MembershipResult,
   MembershipReversal,
   ObjectCard,
+  Adjustment,
+  Color,
+  PaletteCard,
+  PaletteItem,
+  PaletteRecipe,
+  RideColorTable,
+  SampleSprite,
+  WaterPalettes,
+  WaterSet,
   ObjectDecisionResult,
   ObjectDetail,
   ObjectQuery,
@@ -70,6 +79,7 @@ async function request<Result>(path: string, init: RequestInit = {}): Promise<Re
 const encodeKey = (key: string): string => encodeURIComponent(key);
 const base = (selection: number): string => `/api/selections/${selection}`;
 const yours = (key: string): string => `/api/custom-themes/${encodeKey(key)}`;
+const palette = (key: string): string => `/api/palettes/${encodeKey(key)}`;
 
 export const api = {
   selections: () => request<Selection[]>("/api/selections"),
@@ -151,4 +161,27 @@ export const api = {
     request<RestoreOutcome>(`${yours(key)}/members/restore`, { method: "POST", body: JSON.stringify({ reversals }) }),
   setThemeIcon: (key: string, icon: string | null) =>
     request<CustomThemeItem>(`${yours(key)}/icon`, { method: "PUT", body: JSON.stringify({ icon }) }),
+  palettes: (selection: number) => request<PaletteCard[]>(`${base(selection)}/palettes`),
+  createPalette: (start: string) =>
+    request<PaletteItem>("/api/palettes", { method: "POST", body: JSON.stringify({ start }) }),
+  copyPalette: (key: string) =>
+    request<PaletteItem>("/api/palettes/copy", { method: "POST", body: JSON.stringify({ key }) }),
+  adoptPalette: (key: string) =>
+    request<PaletteItem>("/api/palettes/adopt", { method: "POST", body: JSON.stringify({ key }) }),
+  previewPalette: (key: string, recipe: PaletteRecipe) =>
+    request<WaterPalettes>(`${palette(key)}/preview`, { method: "POST", body: JSON.stringify({ recipe }) }),
+  baseColor: (key: string, recipe: PaletteRecipe, target: number | WaterSet, color: Color) =>
+    request<Adjustment>(`${palette(key)}/base-color`, {
+      method: "POST",
+      body: JSON.stringify({ recipe, target, color }),
+    }),
+  renamePalette: (key: string, name: string) =>
+    request<PaletteItem>(palette(key), { method: "PATCH", body: JSON.stringify({ name }) }),
+  savePaletteRecipe: (key: string, recipe: PaletteRecipe) =>
+    request<PaletteItem>(`${palette(key)}/recipe`, { method: "PUT", body: JSON.stringify(recipe) }),
+  deletePalette: (key: string) => request<void>(palette(key), { method: "DELETE" }),
+  standardPalette: () => request<Color[]>("/api/palettes/standard"),
+  rideColors: () => request<RideColorTable>("/api/palettes/ride-colors"),
+  samples: () => request<SampleSprite[]>("/api/palettes/samples"),
+  sample: (key: string) => request<SampleSprite>(`/api/palettes/samples/${encodeKey(key)}`),
 };

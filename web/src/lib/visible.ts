@@ -9,3 +9,13 @@ export function visible(element: HTMLElement, onVisible: () => void): { destroy:
   observer.observe(element);
   return { destroy: () => observer.disconnect() };
 }
+
+/** Reports each time the element comes on screen or leaves it. */
+export function onScreen(element: HTMLElement, onChange: (shown: boolean) => void): { destroy: () => void } {
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
+    if (entry !== undefined) onChange(entry.isIntersecting);
+  });
+  observer.observe(element);
+  return { destroy: () => observer.disconnect() };
+}

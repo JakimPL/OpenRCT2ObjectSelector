@@ -6,10 +6,12 @@ import { options } from "./options.svelte";
 import { recall, remember } from "./storage";
 import type { ChangeMessage, Listing, RemovalResult, RemovalScope, RestoreOutcome, Selection, Summary } from "./types";
 
-export type View = "themes" | "objects" | "rides";
+export type View = "themes" | "objects" | "rides" | "colors";
 
-const VIEWS: View[] = ["themes", "objects", "rides"];
+const VIEWS: View[] = ["themes", "objects", "rides", "colors"];
 export const RIDE_LISTINGS: Listing[] = ["ride", "shop"];
+/** Listings the Colors view shows in place of the object views: every water object is a palette. */
+export const COLOR_LISTINGS: Listing[] = ["water"];
 
 /** An object to open in the object panel, asked for from another view. */
 export interface Reveal {
@@ -49,6 +51,12 @@ export interface PendingThemeDeletion {
   name: string;
 }
 
+/** A palette of yours waiting for the person to confirm deleting it. */
+export interface PendingPaletteDeletion {
+  key: string;
+  name: string;
+}
+
 interface SaveFailure {
   message: string;
   retry: () => Promise<void>;
@@ -83,6 +91,7 @@ class AppState {
   revealed = $state<Reveal | null>(null);
   removal = $state<PendingRemoval | null>(null);
   themeDeletion = $state<PendingThemeDeletion | null>(null);
+  paletteDeletion = $state<PendingPaletteDeletion | null>(null);
   /** Objects taken out of the library and themes deleted since the page opened; panels showing one close. */
   removed = $state<ReadonlySet<string>>(new Set());
   readonly live = new LiveConnection({
@@ -100,7 +109,8 @@ class AppState {
       this.optionsOpen ||
       this.aboutOpen ||
       this.removal !== null ||
-      this.themeDeletion !== null
+      this.themeDeletion !== null ||
+      this.paletteDeletion !== null
     );
   }
 
@@ -130,7 +140,8 @@ class AppState {
   /** Switches to the view listing ``key``; that view picks up ``revealed`` and opens the object in its panel. */
   reveal(key: string, listing: Listing): void {
     this.revealed = { key, listing };
-    this.show(RIDE_LISTINGS.includes(listing) ? "rides" : "objects");
+    if (COLOR_LISTINGS.includes(listing)) this.show("colors");
+    else this.show(RIDE_LISTINGS.includes(listing) ? "rides" : "objects");
   }
 
   /** Asks lists and counts to catch up with saved changes, once per burst of quick decisions. */
@@ -170,7 +181,7 @@ class AppState {
       void this.guard(() => this.syncSelections());
       return;
     }
-    if (change.kind === "custom_themes") {
+    if (change.kind === "custom_themes" || change.kind === "custom_palettes") {
       if (options.current.othersChanges) this.tell(text.othersChanged);
       this.changed();
       return;
@@ -217,6 +228,11 @@ class AppState {
   /** Lets panels show keys again that came back, as a deleted theme of yours does when it is adopted. */
   revive(keys: string[]): void {
     this.removed = new Set([...this.removed].filter((key) => !keys.includes(key)));
+  }
+
+  /** Opens the question whether to delete a palette of yours. */
+  askPaletteDeletion(key: string, name: string): void {
+    this.paletteDeletion = { key, name };
   }
 
   /** Opens the question whether to delete a theme of yours. */

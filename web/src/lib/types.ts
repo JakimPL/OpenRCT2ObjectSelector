@@ -221,7 +221,14 @@ export interface RestoreOutcome {
   skipped: string[];
 }
 
-export type ChangeKind = "objects" | "themes" | "selections" | "export_settings" | "library" | "custom_themes";
+export type ChangeKind =
+  | "objects"
+  | "themes"
+  | "selections"
+  | "export_settings"
+  | "library"
+  | "custom_themes"
+  | "custom_palettes";
 
 /** What one removal takes out of the library: one object, its color set, or a theme with its custom objects. */
 export type RemovalScope = "object" | "color_set" | "theme_and_objects";
@@ -329,6 +336,8 @@ export interface ExportResult {
   rides_exact: boolean;
   /** Themes of yours whose game tab the export writes, or wrote. */
   tabs: string[];
+  /** Palettes of yours the export installs, or installed, as water objects. */
+  palettes: string[];
 }
 
 export type MissingMembers = "reject" | "theme" | "undecided";
@@ -397,4 +406,102 @@ export interface ThemeQuery {
   status: StatusFilter;
   contains: ObjectType | null;
   sort: ThemeSort;
+}
+
+/** A color as red, green and blue, each from 0 to 255. */
+export type Color = [number, number, number];
+
+/** Every color a palette gives the game: game indices 10 to 245, then waves and sparkles in three weathers. */
+export interface WaterPalettes {
+  general: Color[];
+  waves: Color[][];
+  sparkles: Color[][];
+  allow_ducks: boolean;
+}
+
+/** The five sliders shared by the whole palette, every ramp and both water sets. */
+export interface Adjustment {
+  hue: number;
+  saturation: number;
+  lightness: number;
+  contrast: number;
+  warmth: number;
+}
+
+export type AdjustmentField = keyof Adjustment;
+
+/** The sliders of one ramp or water set, and the shades set by hand, keyed by position, darkest first. */
+export interface Layer {
+  adjustment: Adjustment;
+  pins: Record<string, Color>;
+}
+
+export type WaterSet = "waves" | "sparkles";
+
+/** Every edit a palette of yours makes to the palette it started from. */
+export interface PaletteRecipe {
+  whole: Adjustment;
+  ramps: Record<string, Layer>;
+  /** Hand-set colors outside the ramps, keyed by game palette index. */
+  other: Record<string, Color>;
+  waves: Layer;
+  sparkles: Layer;
+  automatic_weather: boolean;
+  allow_ducks: boolean;
+}
+
+/** What only a palette of yours has: the palette it started from and the edits on top of it. */
+export interface YourPalette {
+  start_name: string;
+  start: WaterPalettes;
+  recipe: PaletteRecipe;
+}
+
+export type PaletteSource = "built_in" | "custom" | "yours";
+
+export interface PaletteCard {
+  key: string;
+  name: string;
+  source: PaletteSource;
+  authors: string[];
+  /** Whether someone exported this palette with Object Selector, so it can become a palette of yours. */
+  adoptable: boolean;
+  own: Decision | null;
+  state: State;
+  origin: Origin;
+  palettes: WaterPalettes;
+  yours: YourPalette | null;
+}
+
+export interface PaletteItem {
+  key: string;
+  name: string;
+  yours: YourPalette;
+  palettes: WaterPalettes;
+}
+
+export type SampleGroup = "land" | "scenery" | "ride";
+
+/** A picture in game palette indices, one byte per pixel in base64; index 0 is transparent. */
+export interface SampleSprite {
+  key: string;
+  name: string;
+  group: SampleGroup;
+  width: number;
+  height: number;
+  pixels: string;
+}
+
+/** A ride and scenery color: its game identifier and the 12 palette indices of its shades, darkest first. */
+export interface RideColor {
+  color: number;
+  identifier: string;
+  shades: number[];
+}
+
+/** The 32 original colors in the game's order, between two wings of the 40 colors OpenRCT2 added. */
+export interface RideColorTable {
+  left: RideColor[];
+  original: RideColor[];
+  right: RideColor[];
 }

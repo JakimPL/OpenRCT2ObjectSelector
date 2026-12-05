@@ -3,7 +3,7 @@
 
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { outcomeNames, text } from "../lib/messages";
+  import { colorsText, outcomeNames, text } from "../lib/messages";
   import type {
     ExportOptions,
     ExportResult,
@@ -190,6 +190,7 @@
         <span class="faint">{text.exportUntouched(shown.already_present, shown.skipped)}</span>
         {#if !shown.rides_exact}<p class="notice bad">{text.ridesNotExact}</p>{/if}
         {#if shown.tabs.length > 0}<p class="notice">{written ? text.tabsWritten(shown.tabs) : text.tabsPending(shown.tabs)}</p>{/if}
+        {#if shown.palettes.length > 0}<p class="notice">{written ? colorsText.palettesWritten(shown.palettes) : colorsText.palettesPending(shown.palettes)}</p>{/if}
       {:else if !failure}
         <span class="faint">{text.loading}</span>
       {/if}

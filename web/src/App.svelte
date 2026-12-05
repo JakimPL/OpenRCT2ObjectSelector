@@ -10,6 +10,8 @@
   import Toast from "./components/Toast.svelte";
   import SelectionsDialog from "./components/selections/SelectionsDialog.svelte";
   import DeleteThemeDialog from "./components/themes/DeleteThemeDialog.svelte";
+  import ColorsView from "./components/colors/ColorsView.svelte";
+  import DeletePaletteDialog from "./components/colors/DeletePaletteDialog.svelte";
   import ObjectsView from "./components/objects/ObjectsView.svelte";
   import ThemesView from "./components/themes/ThemesView.svelte";
   import { app } from "./lib/app.svelte";
@@ -40,6 +42,11 @@
         </div>
       {/if}
     {/each}
+    {#if app.visited.includes("colors")}
+      <div class="page" class:shown={app.view === "colors"}>
+        <ColorsView selection={app.selection} active={app.view === "colors"} />
+      </div>
+    {/if}
   {:else}
     <p class="empty outlined">{text.loading}</p>
   {/if}
@@ -62,6 +69,9 @@
   {/if}
   {#if app.themeDeletion}
     <DeleteThemeDialog pending={app.themeDeletion} />
+  {/if}
+  {#if app.paletteDeletion}
+    <DeletePaletteDialog pending={app.paletteDeletion} />
   {/if}
 </div>
 

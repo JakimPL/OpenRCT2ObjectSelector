@@ -570,3 +570,9 @@ def test_ride_colors_come_from_the_palette_file(settings: Settings, waters: None
 
 def test_ride_colors_need_a_palette_file(client: TestClient) -> None:
     assert client.get("/api/palettes/ride-colors").status_code == 404
+
+
+def test_the_standard_palette_has_every_game_color(client: TestClient) -> None:
+    colors = client.get("/api/palettes/standard").json()
+    assert len(colors) == 256
+    assert colors[255] == [255, 255, 255]

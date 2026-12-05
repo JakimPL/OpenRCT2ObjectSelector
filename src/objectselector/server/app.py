@@ -48,7 +48,9 @@ from objectselector.errors import (
 from objectselector.export.injection import InjectionOptions
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.export.settings import ExportSettings
-from objectselector.graphics.water_palettes import WaterPalettes
+from objectselector.graphics.colors import Color
+from objectselector.graphics.palette import PALETTE_SIZE
+from objectselector.graphics.water_palettes import WaterPalettes, standard_color
 from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
 from objectselector.server.fonts import FontProvider
@@ -442,6 +444,11 @@ def previews_router(service: EditorService, images: ImageProvider, ride_colors: 
     def sample(entry: ObjectEntry, group: SampleGroup) -> SampleSprite | None:
         picture = images.picture(entry.path)
         return presenters.sample_sprite(entry, group, picture) if picture is not None else None
+
+    @router.get("/standard")
+    def standard_palette() -> list[Color]:
+        """All 256 colors of the game's standard palette, which a water object's colors are laid over."""
+        return [standard_color(index) for index in range(PALETTE_SIZE)]
 
     @router.get("/ride-colors")
     def ride_color_table() -> RideColorTable:
