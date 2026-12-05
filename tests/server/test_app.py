@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from objectselector.catalog.indexer import run_index
 from objectselector.catalog.store import CatalogStore
+from objectselector.custom_palettes.store import CustomPaletteStore
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.export.settings import ExportSettings
@@ -269,13 +270,26 @@ def test_game_font_is_served_from_the_installation(
 
 
 def test_missing_web_build_explains_itself(
-    settings: Settings, live: LiveHub, library: LibraryStore, custom_themes: CustomThemeStore, tmp_path: Path
+    settings: Settings,
+    live: LiveHub,
+    library: LibraryStore,
+    custom_themes: CustomThemeStore,
+    custom_palettes: CustomPaletteStore,
+    tmp_path: Path,
 ) -> None:
     catalog = CatalogStore(settings.cache.catalog_file)
     decisions = DecisionStore(settings.data.selections_file)
     app = create_app(
         open_context(
-            settings, catalog, UserData(decisions=decisions, library=library, custom_themes=custom_themes), live
+            settings,
+            catalog,
+            UserData(
+                decisions=decisions,
+                library=library,
+                custom_themes=custom_themes,
+                custom_palettes=custom_palettes,
+            ),
+            live,
         ),
         tmp_path / "none",
     )
@@ -350,7 +364,7 @@ class TestCustomThemeApi:
         result = client.post("/api/selections/1/export", json=body).json()
         assert result["tabs"] == ["Village"]
         tab = (
-            settings.openrct2.theme_tab_directory
+            settings.openrct2.generated_object_directory
             / f"objectselector.scenery_group.{theme['key'][len('custom:'):]}.parkobj"
         )
         assert tab.is_file()
@@ -386,6 +400,7 @@ class TestCustomThemeApi:
             decisions=DecisionStore(elsewhere / "selections.sqlite"),
             library=LibraryStore(elsewhere / "library.sqlite"),
             custom_themes=CustomThemeStore(elsewhere / "custom_themes.sqlite"),
+            custom_palettes=CustomPaletteStore(elsewhere / "custom_palettes.sqlite"),
         )
         app = create_app(open_context(settings, catalog, data, live), tmp_path / "none")
         with TestClient(app, headers={CLIENT_HEADER: "elsewhere"}) as other:

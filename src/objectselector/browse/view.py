@@ -8,6 +8,7 @@ from typing import Final
 
 from objectselector.catalog.record import ExportedTheme, LoadStatus, ObjectRecord, PartKind, SourceKind
 from objectselector.catalog.store import CatalogStore
+from objectselector.custom_palettes.keys import token_of_key
 from objectselector.custom_themes.keys import group_reference
 from objectselector.errors import UnknownObjectError
 from objectselector.objects.reference import JsonReference, LegacyReference, ObjectReference
@@ -18,6 +19,7 @@ from objectselector.similarity.store import SimilarityStore
 from objectselector.themes.store import ThemeStore
 
 FILE_ID_LENGTH: Final = 16
+SYNTHESIZED_PATH_PREFIX: Final = "objectselector:"
 
 logger = logging.getLogger(__name__)
 
@@ -138,17 +140,28 @@ type Theme = ThemeEntry | CustomThemeEntry
 
 
 @dataclass
+class Exported:
+    """The objects the selector exported for themes and palettes made in it, as the catalog read them.
+
+    Such a scenery group stands in for its theme when the theme is stored, and is listed as a theme of its own when it
+    isn't; a stored palette likewise takes the place of its water object in the view's objects.
+    """
+
+    themes: dict[str, ThemeEntry]
+    palettes: dict[str, ObjectEntry]
+
+
+@dataclass
 class CatalogView:
     """Everything the editor browses, loaded once into memory and indexed by object and theme keys.
 
-    ``exported`` holds the scenery groups the selector exported for themes made in it, apart from ``themes``: such a
-    group stands in for its theme when the theme is stored, and is listed as a theme of its own when it isn't.
+    ``exported`` holds what the selector exported for themes and palettes made in it, apart from ``themes``.
     """
 
     objects: dict[str, ObjectEntry]
     sets: dict[str, list[str]]
     themes: dict[str, Theme]
-    exported: dict[str, ThemeEntry]
+    exported: Exported
     broken: list[ObjectRecord]
     records: dict[str, ObjectRecord]
     neighbors_of: dict[str, list[str]]
@@ -197,7 +210,12 @@ class CatalogView:
         return {file_id(path): path for path in self.records}
 
     def removable(self, key: str) -> bool:
-        """Whether every file of the object sits in the user's object folder, so taking it out of the library works."""
+        """Whether every file of the object sits in the user's object folder, so taking it out of the library works.
+
+        A palette of yours lives in the user's data, so it is deleted from the Colors tab instead.
+        """
+        if self.objects[key].record.stamp.path.startswith(SYNTHESIZED_PATH_PREFIX):
+            return False
         return all(self.records[path].source == SourceKind.CUSTOM for path in self.objects[key].files)
 
     @cached_property
@@ -338,7 +356,10 @@ def load_view(catalog: CatalogStore) -> CatalogView:
         if path in by_path
     }
     objects = {entry.key: entry for entry in by_path.values()}
-    exported = set_aside_exported(themes, objects)
+    exported = Exported(
+        themes=set_aside_exported(themes, objects),
+        palettes={key: entry for key, entry in objects.items() if token_of_key(key) is not None},
+    )
     broken = [record for record in records.values() if record.status != LoadStatus.OK]
     logger.info("Loaded %d objects, %d sets and %d themes", len(objects), len(sets), len(themes))
     return CatalogView(

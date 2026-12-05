@@ -13,6 +13,7 @@ pytest_plugins = (
     "tests.fixtures.palettes",
 )
 
+from objectselector.custom_palettes.store import CustomPaletteStore
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.export.injection import KeptPassive, NewRides, UnusedUndecided, UsedUndecided
 from objectselector.export.settings import ExportSettings
@@ -98,6 +99,14 @@ def library(tmp_path: Path) -> Iterator[LibraryStore]:
 def custom_themes(tmp_path: Path) -> Iterator[CustomThemeStore]:
     """An empty store of the themes the user made."""
     store = CustomThemeStore(tmp_path / "data" / "custom_themes.sqlite")
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def custom_palettes(tmp_path: Path) -> Iterator[CustomPaletteStore]:
+    """An empty store of the palettes the user made."""
+    store = CustomPaletteStore(tmp_path / "data" / "custom_palettes.sqlite")
     yield store
     store.close()
 

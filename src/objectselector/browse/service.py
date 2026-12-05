@@ -1,9 +1,12 @@
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind, ChangeListener
 from objectselector.browse.combining import Combination, Operation, combine
 from objectselector.browse.exporting import ParkExports
 from objectselector.browse.importing import ImportOptions, ImportReport, import_park
+from objectselector.browse.one_water import with_one_water
+from objectselector.browse.palette_builder import PaletteBuilder
 from objectselector.browse.parks import ParkFiles
 from objectselector.browse.removing import LibraryRemovals
 from objectselector.browse.snapshot import Snapshot
@@ -20,13 +23,21 @@ from objectselector.paths import OpenRCT2Layout
 from objectselector.user_data import UserData
 
 
+@dataclass(frozen=True)
+class YourWork:
+    """Builds what the user makes in the editor and every selection shares: themes and palettes of yours."""
+
+    themes: ThemeBuilder
+    palettes: PaletteBuilder
+
+
 class EditorService:
-    """What the editor can ask and do: read the catalog, record decisions, export parks through ``exports`` and
-    build themes of yours through ``themes``.
+    """What the editor can ask and do: read the catalog, record decisions, export parks through ``exports``, and
+    build themes and palettes of yours through ``yours``.
 
     Resolved states are cached per selection, as snapshots paired with the view they came from, and dropped
     whenever a decision in that selection changes. Every write is reported to the listener once it is saved,
-    naming the editor page that made it. Removing objects from the library, and every change to a theme of yours,
+    naming the editor page that made it. Removing objects from the library, and every change to a theme or palette of yours,
     replaces ``view`` with a new copy, so a request that reads both the view and a state takes them from one
     snapshot.
     """
@@ -44,9 +55,12 @@ class EditorService:
         self.removals = LibraryRemovals(openrct2, data.library)
         self.listener = listener
         self.states = StateCache()
-        tabs = TabInstaller(openrct2.theme_tab_directory, pictures)
+        tabs = TabInstaller(openrct2.generated_object_directory, pictures)
         self.exports = ParkExports(ParkFiles(openrct2), data.decisions, listener, self.snapshot, tabs)
-        self.themes = ThemeBuilder(data.custom_themes, data.decisions, self, listener)
+        self.yours = YourWork(
+            themes=ThemeBuilder(data.custom_themes, data.decisions, self, listener),
+            palettes=PaletteBuilder(data.custom_palettes, data.decisions, self, listener),
+        )
 
     def snapshot(self, selection: int) -> Snapshot:
         """The resolved state of a selection, as the editor shows it, with the view it was resolved from.
@@ -92,13 +106,18 @@ class EditorService:
     def decide_objects(
         self, selection: int, changes: dict[str, Decision | None], *, origin: str
     ) -> dict[str, Decision | None]:
-        """Writes object decisions and returns the previous ones, so the editor can undo them."""
+        """Writes object decisions and returns the previous ones, so the editor can undo them.
+
+        Keeping one water object switches the park to it: other kept water objects become undecided, and their
+        previous decisions come back with the rest, so one undo restores them.
+        """
         for key in changes:
             self.object(key)
         with self.states.lock:
-            previous = self.decisions.set_objects(selection, changes)
+            widened = with_one_water(self.view, self.decisions.object_decisions(selection), changes)
+            previous = self.decisions.set_objects(selection, widened)
             self.states.drop(selection)
-        self.announce(ChangeKind.OBJECTS, selection, tuple(changes), origin=origin)
+        self.announce(ChangeKind.OBJECTS, selection, tuple(widened), origin=origin)
         return previous
 
     def decide_theme(self, selection: int, key: str, decision: Decision | None, *, origin: str) -> Decision | None:
@@ -190,7 +209,9 @@ class EditorService:
             entries = self.removal_plan(key, scope)
             removals = self.removals.take_out(self.view, entries)
             keys = {entry.key for entry in entries}
-            self.reshape(lambda: None, lambda view: self.themes.linked(pruned(view, keys)))
+            self.reshape(
+                lambda: None, lambda view: self.yours.palettes.linked(self.yours.themes.linked(pruned(view, keys)))
+            )
         self.announce(ChangeKind.LIBRARY, ALL_SELECTIONS, tuple(entry.key for entry in entries), origin=origin)
         return removals
 

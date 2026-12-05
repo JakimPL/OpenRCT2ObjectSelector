@@ -75,7 +75,7 @@ class TestExportedGroupScenario:
         assert SHARED_GROUP not in linked.themes
         assert linked.objects[TOWER].themes == [CASTLE, GARDEN, SHARED]
         assert linked.objects[RED].themes == [CASTLE]
-        group = shared_view.exported[SHARED_GROUP]
+        group = shared_view.exported.themes[SHARED_GROUP]
         assert linked.resolve(group.reference, ObjectType.SCENERY_GROUP) == SHARED
 
     def test_the_group_comes_back_when_its_theme_goes(self, shared_view: CatalogView) -> None:

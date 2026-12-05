@@ -37,6 +37,10 @@ def test_invisible_objects_have_no_fingerprint() -> None:
     assert fingerprint(ObjectType.SMALL_SCENERY, (empty_sprite(),)) is None
 
 
+def test_water_matches_by_identity_alone() -> None:
+    assert fingerprint(ObjectType.WATER, (block_sprite(RED_RAMP_START),)) is None
+
+
 def test_special_colors_keep_their_own_codes() -> None:
     codes = shade_codes(np.array([[0, 5, 58, 250]], dtype=np.uint8))
     assert codes.tolist() == [[0, 21, 1, 8]]

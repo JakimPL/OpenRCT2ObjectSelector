@@ -6,6 +6,7 @@ import pytest
 from objectselector.browse.changes import Change
 from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView, ObjectEntry
+from objectselector.custom_palettes.store import CustomPaletteStore
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.library.model import Removal
@@ -39,10 +40,12 @@ def openrct2(tmp_path: Path) -> OpenRCT2Layout:
 
 
 @pytest.fixture
-def data(library: LibraryStore, custom_themes: CustomThemeStore, tmp_path: Path) -> Iterator[UserData]:
+def data(
+    library: LibraryStore, custom_themes: CustomThemeStore, custom_palettes: CustomPaletteStore, tmp_path: Path
+) -> Iterator[UserData]:
     """The user's stores, with an empty selections file."""
     decisions = DecisionStore(tmp_path / "selections.sqlite")
-    yield UserData(decisions=decisions, library=library, custom_themes=custom_themes)
+    yield UserData(decisions=decisions, library=library, custom_themes=custom_themes, custom_palettes=custom_palettes)
     decisions.close()
 
 
@@ -64,6 +67,18 @@ def shared_service(
 ) -> EditorService:
     """The editor over a catalog holding a theme someone else exported."""
     return EditorService(shared_view, data, openrct2, listener, pictures)
+
+
+@pytest.fixture
+def palette_service(
+    water_view: CatalogView,
+    data: UserData,
+    openrct2: OpenRCT2Layout,
+    listener: RecordingListener,
+    pictures: FixedPictures,
+) -> EditorService:
+    """The editor over a catalog holding water objects."""
+    return EditorService(water_view, data, openrct2, listener, pictures)
 
 
 @pytest.fixture

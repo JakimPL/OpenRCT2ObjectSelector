@@ -7,6 +7,7 @@ from objectselector.objects.types import ObjectType
 
 VERSION_FIELDS: Final = 3
 EMPTY_VERSION: Final = "0.0.0"
+JSON_KEY_PREFIX: Final = "json:"
 
 
 class LegacyReference(BaseModel):
@@ -38,7 +39,7 @@ class JsonReference(BaseModel):
 
     @property
     def key(self) -> str:
-        return f"json:{self.identifier}"
+        return f"{JSON_KEY_PREFIX}{self.identifier}"
 
 
 type ObjectReference = Annotated[LegacyReference | JsonReference, Field(discriminator="kind")]

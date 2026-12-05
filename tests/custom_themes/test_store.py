@@ -2,11 +2,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from objectselector.custom_themes.keys import custom_key, new_token
+from objectselector.custom_themes.keys import custom_key
 from objectselector.custom_themes.model import CustomTheme, MembershipReversal
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.model import RestoreOutcome
 from objectselector.errors import CustomThemeExistsError, UnknownCustomThemeError
+from objectselector.tokens import new_token
 
 PINE = "json:rct2.scenery_small.tap"
 FIR = "json:rct2.scenery_small.tcf"

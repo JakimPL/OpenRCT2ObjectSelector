@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from objectselector.catalog.indexer import run_index
 from objectselector.catalog.store import CatalogStore
+from objectselector.custom_palettes.store import CustomPaletteStore
 from objectselector.custom_themes.store import CustomThemeStore
 from objectselector.decisions.store import DecisionStore
 from objectselector.formats.park.container import ParkContainer, write_park
@@ -36,6 +37,7 @@ def client(
     live: LiveHub,
     library: LibraryStore,
     custom_themes: CustomThemeStore,
+    custom_palettes: CustomPaletteStore,
     tmp_path: Path,
 ) -> Iterator[TestClient]:
     """The editor over an indexed test installation, with one empty landscape, speaking as editor page ``EDITOR``."""
@@ -52,7 +54,15 @@ def client(
     (web / "index.html").write_text("<p>editor</p>", encoding="utf-8")
     app = create_app(
         open_context(
-            settings, catalog, UserData(decisions=decisions, library=library, custom_themes=custom_themes), live
+            settings,
+            catalog,
+            UserData(
+                decisions=decisions,
+                library=library,
+                custom_themes=custom_themes,
+                custom_palettes=custom_palettes,
+            ),
+            live,
         ),
         web,
     )

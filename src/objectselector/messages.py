@@ -89,6 +89,12 @@ CUSTOM_THEME_EXISTS: Final = "You already have a theme called “{name}”."
 NOT_THEMEABLE: Final = "Only scenery can join a theme. These can’t: {names}."
 ICON_NOT_MEMBER: Final = "“{name}” isn’t in this theme, so it can’t be its picture."
 NOT_ADOPTABLE: Final = "“{name}” wasn’t made with Object Selector, so it can’t become a theme of yours."
+UNKNOWN_CUSTOM_PALETTE: Final = "That palette of yours no longer exists. It may have been deleted in another window."
+CUSTOM_PALETTE_EXISTS: Final = "You already have a palette called “{name}”."
+NOT_A_PALETTE: Final = "“{name}” isn’t a palette, so a palette can’t start from it."
+NOT_ADOPTABLE_PALETTE: Final = "“{name}” wasn’t made with Object Selector, so it can’t become a palette of yours."
+NEW_PALETTE_NAME: Final = "New palette"
+COPY_PALETTE_NAME: Final = "Copy of {name}"
 
 OBJECT_TYPE_NAMES: Final[dict[str, str]] = {
     "ride": "Ride or stall",

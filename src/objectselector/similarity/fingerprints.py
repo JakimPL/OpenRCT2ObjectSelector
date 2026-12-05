@@ -15,6 +15,7 @@ SPECIAL_CODE_BASE: Final = 16
 BACKGROUND_LEVEL: Final = -4.0
 MASK_THRESHOLD: Final = 0.5
 GRAYSCALE_MODE: Final = "F"
+IDENTITY_ONLY_TYPES: Final = frozenset({ObjectType.WATER})
 
 type CodeArray = npt.NDArray[np.uint16]
 type FloatArray = npt.NDArray[np.float32]
@@ -98,9 +99,13 @@ def perceptual_digest(sprite: Sprite) -> str:
 
 
 def fingerprint(object_type: ObjectType, views: tuple[Sprite, ...]) -> Fingerprint | None:
-    """Fingerprints an object from its views; objects with nothing visible get none."""
+    """Fingerprints an object from its views; objects with nothing visible get none.
+
+    Water objects match by identity alone: their preview shows only the wave colors, while each one recolors the
+    whole park, so two waters with the same waves are still different palettes.
+    """
     visible = next((sprite for sprite in views if not sprite.is_empty), None)
-    if visible is None:
+    if visible is None or object_type in IDENTITY_ONLY_TYPES:
         return None
     pixels = trimmed(visible.pixels)
     return Fingerprint(

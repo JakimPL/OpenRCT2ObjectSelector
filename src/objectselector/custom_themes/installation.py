@@ -36,7 +36,7 @@ class TabInstaller:
         found = next(
             (
                 group.object.path
-                for group in view.exported.values()
+                for group in view.exported.themes.values()
                 if group.exported_theme is not None and group.exported_theme.token == theme.token
             ),
             None,

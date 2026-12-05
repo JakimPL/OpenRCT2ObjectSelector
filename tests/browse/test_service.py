@@ -5,11 +5,12 @@ from objectselector.browse.combining import Operation
 from objectselector.browse.service import EditorService
 from objectselector.browse.view import CatalogView
 from objectselector.catalog.record import SourceKind
-from objectselector.decisions.model import Decision, RestoreOutcome, Reversal
+from objectselector.decisions.model import Decision, RestoreOutcome, Reversal, State
 from objectselector.errors import NotRemovableError, UnknownObjectError, UnknownSelectionError
 from objectselector.library.model import RemovalScope
 from tests.browse.conftest import EDITOR as ME
 from tests.browse.conftest import RecordingListener
+from tests.fixtures.palettes import BLUE_WATER, GREEN_WATER
 
 CASTLE = "json:a.scenery_group.castle"
 RED = "json:a.scenery_wall.red"
@@ -154,3 +155,31 @@ class TestSnapshotScenario:
         combination = service.combination(selection, selection, Operation.UNION)
         preview = service.combination_snapshot(combination)
         assert set(preview.state.objects) == set(preview.view.objects)
+
+
+class TestOneWaterScenario:
+    """Keeps palettes one after another, then undoes the switch."""
+
+    def test_keeping_a_palette_switches_the_park_to_it(self, palette_service: EditorService, selection: int) -> None:
+        palette_service.decide_objects(selection, {BLUE_WATER: Decision.KEEP}, origin=ME)
+        previous = palette_service.decide_objects(selection, {GREEN_WATER: Decision.KEEP}, origin=ME)
+        assert previous == {GREEN_WATER: None, BLUE_WATER: Decision.KEEP}
+        state = palette_service.snapshot(selection).state
+        assert state.objects[GREEN_WATER].state == State.KEEP
+        assert state.objects[BLUE_WATER].state == State.UNDECIDED
+
+    def test_one_undo_restores_the_previous_palette(self, palette_service: EditorService, selection: int) -> None:
+        palette_service.decide_objects(selection, {BLUE_WATER: Decision.KEEP}, origin=ME)
+        previous = palette_service.decide_objects(selection, {GREEN_WATER: Decision.KEEP}, origin=ME)
+        current = palette_service.decisions.object_decisions(selection)
+        reversals = {key: Reversal(restore=was, expected=current.get(key)) for key, was in previous.items()}
+        palette_service.restore_objects(selection, reversals, origin=ME)
+        assert palette_service.decisions.object_decisions(selection) == {BLUE_WATER: Decision.KEEP}
+
+    def test_the_switch_is_announced_for_both(
+        self, palette_service: EditorService, selection: int, listener: RecordingListener
+    ) -> None:
+        palette_service.decide_objects(selection, {BLUE_WATER: Decision.KEEP}, origin=ME)
+        listener.changes.clear()
+        palette_service.decide_objects(selection, {GREEN_WATER: Decision.KEEP}, origin=ME)
+        assert listener.changes[0].keys == (GREEN_WATER, BLUE_WATER)

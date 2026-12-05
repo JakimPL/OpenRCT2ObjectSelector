@@ -309,7 +309,7 @@ def themes_router(service: EditorService) -> APIRouter:
 def custom_themes_router(service: EditorService) -> APIRouter:
     """Themes of yours, shared by every selection; each selection keeps or rejects them through ``themes_router``."""
     router = APIRouter(prefix="/api/custom-themes")
-    builder = service.themes
+    builder = service.yours.themes
 
     def item(key: str) -> CustomThemeItem:
         return presenters.custom_theme_item(service.view, key)

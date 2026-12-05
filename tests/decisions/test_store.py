@@ -67,6 +67,14 @@ class TestSelectionScenario:
         assert store.theme_decisions(park) == {}
         assert store.theme_decisions(city) == {"json:other": Decision.KEEP}
 
+    def test_forgetting_an_object_clears_it_in_every_selection(self, store: DecisionStore) -> None:
+        park, city = store.create("Forget park").identifier, store.create("Forget city").identifier
+        store.set_objects(park, {"json:gone": Decision.KEEP, "json:stays": Decision.KEEP})
+        store.set_objects(city, {"json:gone": Decision.REJECT})
+        store.forget_object("json:gone")
+        assert store.object_decisions(park) == {"json:stays": Decision.KEEP}
+        assert store.object_decisions(city) == {}
+
     def test_writing_to_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):
             store.set_theme(42, "theme", Decision.KEEP)

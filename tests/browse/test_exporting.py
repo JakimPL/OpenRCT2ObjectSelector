@@ -51,8 +51,8 @@ class TestThemeTabScenario:
     ) -> None:
         openrct2.landscape_directory.mkdir(parents=True)
         (openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
-        key = service.themes.create("Village", origin=EDITOR).key
-        service.themes.change(key, [TOWER], wanted=True, all_colors=False, origin=EDITOR)
+        key = service.yours.themes.create("Village", origin=EDITOR).key
+        service.yours.themes.change(key, [TOWER], wanted=True, all_colors=False, origin=EDITOR)
         service.decide_theme(selection, key, Decision.KEEP, origin=EDITOR)
         options = InjectionOptions(
             new_rides=NewRides.AVAILABLE,
@@ -63,10 +63,10 @@ class TestThemeTabScenario:
         park = "landscape/Empty.park"
         preview = service.exports.preview(selection, park=park, name="Village", options=options)
         assert preview.tabs == ["Village"]
-        assert not openrct2.theme_tab_directory.exists()
+        assert not openrct2.generated_object_directory.exists()
         exported = service.exports.export(selection, park=park, name="Village", options=options, overwrite=False)
         assert exported.tabs == ["Village"]
         assert "Village" in exported.injection.report.of(Outcome.ADDED)
-        assert len(list(openrct2.theme_tab_directory.glob("*.parkobj"))) == 1
+        assert len(list(openrct2.generated_object_directory.glob("*.parkobj"))) == 1
         again = service.exports.export(selection, park=park, name="Village 2", options=options, overwrite=False)
         assert again.tabs == []

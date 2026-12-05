@@ -3,19 +3,11 @@ import pytest
 from objectselector.custom_themes.keys import (
     custom_key,
     group_identifier,
-    is_token,
-    new_token,
     token_of,
     token_of_identifier,
 )
 
 TOKEN = "0123456789abcdef0123456789abcdef"
-
-
-def test_new_tokens_are_valid_and_distinct() -> None:
-    tokens = {new_token() for _ in range(100)}
-    assert len(tokens) == 100
-    assert all(is_token(token) for token in tokens)
 
 
 def test_keys_and_identifiers_round_trip() -> None:

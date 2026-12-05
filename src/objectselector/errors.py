@@ -91,6 +91,27 @@ class CustomThemeExistsError(SelectorError):
         super().__init__(messages.CUSTOM_THEME_EXISTS.format(name=name))
 
 
+class UnknownCustomPaletteError(SelectorError):
+    def __init__(self, key: str) -> None:
+        super().__init__(messages.UNKNOWN_CUSTOM_PALETTE)
+        self.key = key
+
+
+class CustomPaletteExistsError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.CUSTOM_PALETTE_EXISTS.format(name=name))
+
+
+class NotAPaletteError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.NOT_A_PALETTE.format(name=name))
+
+
+class NotAdoptablePaletteError(SelectorError):
+    def __init__(self, name: str) -> None:
+        super().__init__(messages.NOT_ADOPTABLE_PALETTE.format(name=name))
+
+
 class NotThemeableError(SelectorError):
     def __init__(self, names: list[str]) -> None:
         super().__init__(messages.NOT_THEMEABLE.format(names=", ".join(names)))

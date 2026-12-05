@@ -1,10 +1,11 @@
 from collections.abc import Callable
-from typing import Final, Protocol
 
 from objectselector.browse.changes import ALL_SELECTIONS, Change, ChangeKind, ChangeListener
 from objectselector.browse.listings import is_themeable
+from objectselector.browse.naming import free_name
 from objectselector.browse.view import CatalogView, ThemeEntry
-from objectselector.custom_themes.keys import custom_key, new_token
+from objectselector.browse.view_owner import ViewOwner
+from objectselector.custom_themes.keys import custom_key
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme, MembershipReversal
 from objectselector.custom_themes.store import CustomThemeStore
@@ -12,17 +13,7 @@ from objectselector.decisions.model import RestoreOutcome
 from objectselector.decisions.store import DecisionStore
 from objectselector.errors import IconNotMemberError, NotAdoptableError, NotThemeableError
 from objectselector.formats.parkobj.entries import group_entry
-
-FIRST_NAME_NUMBER: Final = 2
-
-
-class ViewOwner(Protocol):
-    """Holds the view the editor serves and swaps it for a reshaped copy together with a store write."""
-
-    @property
-    def view(self) -> CatalogView: ...
-
-    def reshape[Result](self, write: Callable[[], Result], change: Callable[[CatalogView], CatalogView]) -> Result: ...
+from objectselector.tokens import new_token
 
 
 class ThemeBuilder:
@@ -157,14 +148,8 @@ class ThemeBuilder:
         return adopted
 
     def free_name(self, name: str) -> str:
-        """``name``, or ``name`` with the lowest number that no theme of yours uses yet, ignoring case."""
-        taken = {theme.name.lower() for theme in self.store.themes()}
-        number = FIRST_NAME_NUMBER
-        candidate = name
-        while candidate.lower() in taken:
-            candidate = f"{name} {number}"
-            number += 1
-        return candidate
+        """``name``, or ``name`` with the lowest number that no theme of yours uses yet."""
+        return free_name(name, {theme.name for theme in self.store.themes()})
 
     def name_of(self, key: str) -> str:
         entry = self.owner.view.objects.get(key)

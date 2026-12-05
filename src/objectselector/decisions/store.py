@@ -190,6 +190,12 @@ class DecisionStore:
                 self.connection.execute(f"DELETE FROM {THEME_TABLE} WHERE key = ?", (old,))
 
     @one_at_a_time
+    def forget_object(self, key: str) -> None:
+        """Drops every selection's decision on object ``key``, for an object that stops existing."""
+        with self.connection:
+            self.connection.execute(f"DELETE FROM {OBJECT_TABLE} WHERE key = ?", (key,))
+
+    @one_at_a_time
     def export_settings(self, selection: int) -> ExportSettings | None:
         """How the selection was last set up for export, or ``None`` before its first setup."""
         self.selection(selection)

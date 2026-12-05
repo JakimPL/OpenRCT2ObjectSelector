@@ -10,12 +10,12 @@ from objectselector.catalog.parts import object_parts
 from objectselector.catalog.previews.registry import build_views
 from objectselector.catalog.previews.source import BuiltView, PreviewSource
 from objectselector.catalog.record import (
-    NO_TRAITS,
     ExportedTheme,
     FileFormat,
     FileStamp,
     LoadStatus,
     ObjectRecord,
+    bare_record,
 )
 from objectselector.catalog.traits import json_traits, legacy_traits
 from objectselector.custom_themes.keys import token_of_identifier
@@ -52,25 +52,8 @@ def clean_text(text: str | None) -> str | None:
 
 def failed_record(stamp: FileStamp, source: ObjectSource, error: ObjectFormatError) -> ObjectRecord:
     status = LoadStatus.UNSUPPORTED if isinstance(error, UnsupportedObjectError) else LoadStatus.BROKEN
-    return ObjectRecord(
-        stamp=stamp,
-        source=source.source,
-        file_format=source.file_format,
-        status=status,
-        problem=str(error),
-        object_type=None,
-        reference=None,
-        name=None,
-        authors=(),
-        scenery_group=None,
-        group_members=(),
-        exported_theme=None,
-        legacy_identifier=None,
-        image_count=0,
-        traits=NO_TRAITS,
-        details=None,
-        views=(),
-        parts=(),
+    return bare_record(stamp, source.source, source.file_format).model_copy(
+        update={"status": status, "problem": str(error)}
     )
 
 

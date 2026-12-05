@@ -1,6 +1,6 @@
 import pytest
 
-from objectselector.browse.view import CatalogView, ObjectEntry, ThemeEntry
+from objectselector.browse.view import CatalogView, Exported, ObjectEntry, ThemeEntry
 from objectselector.catalog.record import ExportedTheme
 from objectselector.custom_themes.linking import with_custom_themes
 from objectselector.custom_themes.model import CustomTheme
@@ -76,7 +76,7 @@ def view() -> CatalogView:
             castle.key: ThemeEntry(key=castle.key, object=castle, members=[red.key, blue.key, tower.key]),
             garden.key: ThemeEntry(key=garden.key, object=garden, members=[tower.key]),
         },
-        exported={},
+        exported=Exported(themes={}, palettes={}),
         broken=[broken],
         neighbors_of={red.key: [tower.key]},
         records={item.path: item.record for item in objects.values()}
@@ -120,5 +120,5 @@ def shared_view(view: CatalogView) -> CatalogView:
     view.objects[group.key] = group
     view.sets[group.key] = [group.key]
     view.records[group.path] = group.record
-    view.exported[group.key] = ThemeEntry(key=group.key, object=group, members=members)
+    view.exported.themes[group.key] = ThemeEntry(key=group.key, object=group, members=members)
     return with_custom_themes(view, [])

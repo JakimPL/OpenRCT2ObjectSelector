@@ -36,7 +36,7 @@ def unmatched_exports(view: CatalogView, themes: list[CustomTheme]) -> dict[str,
     stored = {theme.token for theme in themes}
     return {
         key: group
-        for key, group in view.exported.items()
+        for key, group in view.exported.themes.items()
         if group.exported_theme is not None and group.exported_theme.token not in stored
     }
 
@@ -58,10 +58,12 @@ def with_custom_themes(view: CatalogView, themes: list[CustomTheme]) -> CatalogV
     groups: dict[str, Theme] = {
         key: theme
         for key, theme in view.themes.items()
-        if not isinstance(theme, CustomThemeEntry) and key not in view.exported
+        if not isinstance(theme, CustomThemeEntry) and key not in view.exported.themes
     }
     return replace(
         view,
-        objects={key: relinked(entry, view.exported, memberships.get(key, [])) for key, entry in view.objects.items()},
+        objects={
+            key: relinked(entry, view.exported.themes, memberships.get(key, [])) for key, entry in view.objects.items()
+        },
         themes=groups | unmatched | {entry.key: entry for entry in entries},
     )

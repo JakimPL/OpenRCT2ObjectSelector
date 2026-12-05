@@ -138,3 +138,27 @@ class ObjectRecord(BaseModel):
     @property
     def path(self) -> str:
         return self.stamp.path
+
+
+def bare_record(stamp: FileStamp, source: SourceKind, file_format: FileFormat) -> ObjectRecord:
+    """A readable record that knows nothing about the object yet, for records that fill in only a few facts."""
+    return ObjectRecord(
+        stamp=stamp,
+        source=source,
+        file_format=file_format,
+        status=LoadStatus.OK,
+        problem=None,
+        object_type=None,
+        reference=None,
+        name=None,
+        authors=(),
+        scenery_group=None,
+        group_members=(),
+        exported_theme=None,
+        legacy_identifier=None,
+        image_count=0,
+        traits=NO_TRAITS,
+        details=None,
+        views=(),
+        parts=(),
+    )

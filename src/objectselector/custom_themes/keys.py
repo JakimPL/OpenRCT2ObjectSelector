@@ -1,23 +1,12 @@
-import re
-import uuid
 from typing import Final
 
 from objectselector.objects.reference import JsonReference
 from objectselector.objects.types import ObjectType
+from objectselector.tokens import is_token
 
 CUSTOM_PREFIX: Final = "custom:"
 GROUP_IDENTIFIER_PREFIX: Final = "objectselector.scenery_group."
-TOKEN_PATTERN: Final = re.compile(r"[0-9a-f]{32}")
 GROUP_VERSION: Final = "1.0.0"
-
-
-def new_token() -> str:
-    """A random UUID in hex: unique across machines, so a theme shared as a file still matches its owner's copy."""
-    return uuid.uuid4().hex
-
-
-def is_token(text: str) -> bool:
-    return TOKEN_PATTERN.fullmatch(text) is not None
 
 
 def custom_key(token: str) -> str:

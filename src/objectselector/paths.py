@@ -32,8 +32,8 @@ class OpenRCT2Layout(BaseModel):
         return self.user_directory / "object"
 
     @property
-    def theme_tab_directory(self) -> Path:
-        """Where the scenery groups of themes of yours are installed, so the game shows them as tabs."""
+    def generated_object_directory(self) -> Path:
+        """Where the objects made for themes and palettes of yours are installed, so the game loads them."""
         return self.object_directory / "objectselector"
 
     @property
@@ -132,6 +132,10 @@ class DataLayout(BaseModel):
     @property
     def custom_themes_file(self) -> Path:
         return self.data_directory / "custom_themes.sqlite"
+
+    @property
+    def custom_palettes_file(self) -> Path:
+        return self.data_directory / "custom_palettes.sqlite"
 
 
 class CacheLayout(BaseModel):

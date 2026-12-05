@@ -2,7 +2,7 @@ import pytest
 
 from objectselector.browse.injecting import SCENERY_GROUP_RESEARCH, catalog_identity, wanted, wishes
 from objectselector.browse.states import compute_state
-from objectselector.browse.view import CatalogView, ObjectEntry
+from objectselector.browse.view import CatalogView, Exported, ObjectEntry
 from objectselector.catalog.record import ObjectPart, ObjectRecord, PartKind, SourceKind
 from objectselector.custom_themes.keys import custom_key, group_reference
 from objectselector.decisions.model import Decision
@@ -83,7 +83,7 @@ def paths() -> CatalogView:
         objects=objects,
         sets={key: [key] for key in objects},
         themes={},
-        exported={},
+        exported=Exported(themes={}, palettes={}),
         broken=[],
         records={record.path: record for record in records},
         neighbors_of={},
