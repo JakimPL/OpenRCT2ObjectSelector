@@ -145,12 +145,10 @@
           </GroupBox>
           <button type="button" class="button" onclick={() => void colors.create()}>{colorsText.newPalette}</button>
           <GroupBox title={colorsText.inPark}>
-            {#if colors.kept.length === 0}
-              <span class="faint">{colorsText.noneInPark}</span>
-            {:else}
-              <span>{colors.kept.map((card) => card.name).join(", ")}</span>
-            {/if}
-            <span class="faint">{colors.kept.length > 1 ? colorsText.severalKept(colors.kept.length) : colorsText.switchHint}</span>
+            <span class="lines" class:faint={colors.kept.length === 0} style:--lines={2}>
+              {colors.kept.length === 0 ? colorsText.noneInPark : colors.kept.map((card) => card.name).join(", ")}
+            </span>
+            <span class="faint lines" style:--lines={4}>{colors.kept.length > 1 ? colorsText.severalKept(colors.kept.length) : colorsText.switchHint}</span>
           </GroupBox>
           <span class="faint">{colorsText.keysHint}</span>
         </aside>

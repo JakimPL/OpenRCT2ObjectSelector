@@ -275,6 +275,7 @@ export const colorsText = {
   scene: "Scene",
   rideColors: "Ride colors",
   pointAtColor: "Point at a color to see its name and where its shades come from.",
+  loading: "Loading…",
   colorInfo: (name: string, original: boolean) => (original ? name : `${name}, added by OpenRCT2`),
   shadesFrom: (ramps: string[]) =>
     ramps.length > 0 ? `Takes its 12 shades from: ${ramps.join(", ")}.` : "Takes its shades from colors outside the ramps.",
@@ -320,8 +321,7 @@ export const colorsText = {
   shade: (number: number) => `Shade ${number}`,
   shadeSet: (number: number) => `Shade ${number}, set by you`,
   shadesHint: "Click a shade to set it yourself. A set shade, marked with a square, stays as it is while the sliders move.",
-  releasePins: (count: number) =>
-    count === 1 ? "Let the set shade follow the sliders" : `Let ${fmt(count)} set shades follow the sliders`,
+  releasePins: "Let set shades follow the sliders",
   weatherColors: "Bad-weather colors",
   automaticWeather: "Make them automatically",
   automaticHint: "Off: the start palette’s own bad-weather colors take the same changes.",

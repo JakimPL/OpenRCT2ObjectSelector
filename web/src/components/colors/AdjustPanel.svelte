@@ -108,7 +108,7 @@
         <label class="swatch" style:background={hex(base)}>
           <input type="color" value={hex(base)} aria-label={colorsText.baseColor} onchange={setBase} />
         </label>
-        <span class="faint">{colorsText.baseColorHint}</span>
+        <span class="faint lines" style:--lines={2}>{colorsText.baseColorHint}</span>
       </div>
       <SliderStack adjustment={layer.adjustment} onChange={(adjustment, live) => editor.setAdjustment(layerTarget, adjustment, live)} />
     {/if}
@@ -116,9 +116,8 @@
       <GroupBox title={item === "water" ? (editor.waterSet === "waves" ? colorsText.waveShades : colorsText.sparkleShades) : colorsText.shades}>
         <ShadeStrip colors={shades.colors} positions={shades.positions} {pinned} onPick={pick} />
         <span class="faint">{colorsText.shadesHint}</span>
-        {#if pinned.size > 0 && target !== null}
-          {@const pinTarget = target}
-          <button type="button" class="button start" onclick={() => editor.releasePins(pinTarget)}>{colorsText.releasePins(pinned.size)}</button>
+        {#if item !== "other"}
+          <button type="button" class="button start" disabled={pinned.size === 0} onclick={() => target !== null && editor.releasePins(target)}>{colorsText.releasePins}</button>
         {/if}
       </GroupBox>
     {/if}
@@ -146,7 +145,7 @@
             <span class="user" style={rideColorStyle(palette, color)} title={rideColorNames[color.identifier]}></span>
           {/each}
         </div>
-        <span class="faint">
+        <span class="faint lines" style:--lines={3}>
           {users.length > 0 ? `${users.map((color) => rideColorNames[color.identifier] ?? color.identifier).join(", ")}.` : colorsText.noRideColorUses}
         </span>
       </GroupBox>
@@ -203,6 +202,10 @@
     display: flex;
     align-items: center;
     gap: calc(4 * var(--pixel));
+  }
+
+  .users {
+    min-height: calc(10 * var(--pixel));
   }
 
   .start {

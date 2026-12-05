@@ -64,10 +64,14 @@
     white-space: nowrap;
   }
 
+  /* Two lines are always reserved, so a badge coming or going never changes the tile's height. */
   .badges {
     display: flex;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: calc(2 * var(--pixel));
+    height: calc(2 * var(--text-line) + 2 * var(--pixel));
+    overflow: hidden;
   }
 
   .badge.park {

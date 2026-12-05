@@ -41,13 +41,7 @@
       <button type="button" class="button reject" class:on={card.state === "reject"} aria-pressed={card.state === "reject"} onclick={() => void colors.decide(selection, card, "reject")}>{text.reject}<kbd>R</kbd></button>
       <button type="button" class="button" class:on={card.own === "undecided"} aria-pressed={card.own === "undecided"} onclick={() => void colors.decide(selection, card, "undecided")}>{text.later}<kbd>L</kbd></button>
     </div>
-    <span class="faint">{meta}</span>
-    {#if card.adoptable}
-      <div class="decide">
-        <button type="button" class="button" onclick={() => void colors.adopt(card.key)}>{colorsText.adoptPalette}</button>
-        <span class="faint">{colorsText.adoptHint}</span>
-      </div>
-    {/if}
+    <span class="faint lines" style:--lines={2}>{meta}</span>
     <GroupBox title={colorsText.palette}>
       <PaletteChart {palettes} lit={hoveredColor === null ? [] : rampsOf(hoveredColor)} onHover={(ramp) => (hoveredRamp = ramp)} />
     </GroupBox>
@@ -59,7 +53,7 @@
           <ColorCells colors={palettes.waves[NORMAL_WEATHER] ?? []} height={7} />
           <span class="faint">{colorsText.sparkles}</span>
           <ColorCells colors={palettes.sparkles[NORMAL_WEATHER] ?? []} height={7} />
-          <span class="faint">{ducks ? colorsText.ducks : colorsText.noDucks}</span>
+          <span class="faint lines" style:--lines={1}>{ducks ? colorsText.ducks : colorsText.noDucks}</span>
         </div>
       </div>
     </GroupBox>
@@ -77,6 +71,9 @@
         <button type="button" class="button" onclick={() => app.askPaletteDeletion(card.key, card.name)}>{colorsText.deletePalette}</button>
       {:else}
         <button type="button" class="button" onclick={() => void colors.copy(card.key)}>{colorsText.copyAndEdit}</button>
+        {#if card.adoptable}
+          <button type="button" class="button" title={colorsText.adoptHint} onclick={() => void colors.adopt(card.key)}>{colorsText.adoptPalette}</button>
+        {/if}
       {/if}
     </div>
   </div>

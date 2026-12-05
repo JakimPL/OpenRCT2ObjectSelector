@@ -71,6 +71,17 @@ h3 {
   color: var(--ink);
 }
 
+/* Reserves room for ``--lines`` lines of text, so text that changes never moves what sits below it. */
+.lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+  line-clamp: var(--lines);
+  overflow: hidden;
+  height: calc(var(--lines) * var(--reading-line));
+  line-height: var(--reading-line);
+}
+
 .faint,
 .reading {
   font-family: var(--font-reading);

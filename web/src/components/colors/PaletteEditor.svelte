@@ -72,10 +72,14 @@
         onpointerup={() => compare(false)}
         onpointerleave={() => compare(false)}
       >{colorsText.compare}<kbd>C</kbd></button>
-      {#if card !== null}
-        {@const shownCard = card}
-        <button type="button" class="button keep" class:on={shownCard.state === "keep"} aria-pressed={shownCard.state === "keep"} onclick={() => void colors.decide(selection, shownCard, "keep")}>{colorsText.useInPark}</button>
-      {/if}
+      <button
+        type="button"
+        class="button keep"
+        class:on={card?.state === "keep"}
+        aria-pressed={card?.state === "keep"}
+        disabled={card === null}
+        onclick={() => card !== null && void colors.decide(selection, card, "keep")}
+      >{colorsText.useInPark}</button>
       <button type="button" class="button" onclick={done}>{text.done}<kbd>Esc</kbd></button>
     </span>
   </header>
@@ -90,7 +94,7 @@
           <button type="button" class="tab" role="tab" aria-selected={editor.tab === tab} onclick={() => editor.chooseTab(tab)}>{tabNames[tab]}</button>
         {/each}
         <span class="spacer"></span>
-        {#if editor.compare}<span class="badge comparing">{colorsText.comparing}</span>{/if}
+        <span class="badge comparing" class:hidden={!editor.compare} aria-hidden={!editor.compare}>{colorsText.comparing}</span>
       </div>
       <div class="window-page preview-page">
         {#if shownPalette !== null}
@@ -166,6 +170,10 @@
   .comparing {
     align-self: center;
     color: var(--attention);
+  }
+
+  .comparing.hidden {
+    visibility: hidden;
   }
 
   .preview-page {
