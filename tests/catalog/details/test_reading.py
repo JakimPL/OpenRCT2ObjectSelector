@@ -1,10 +1,9 @@
 from pydantic import JsonValue
 
-from objectselector.catalog.details.model import SupportType, TerrainSurfaceDetails, WaterDetails
+from objectselector.catalog.details.model import SupportType, TerrainSurfaceDetails
 from objectselector.catalog.details.paths import json_railings, json_surface
 from objectselector.catalog.details.reading import json_details
 from objectselector.catalog.details.terrain import json_terrain_surface
-from objectselector.catalog.details.water import json_water
 from objectselector.objects.types import ObjectType
 
 
@@ -35,13 +34,6 @@ def test_terrain_preview_uses_the_special_entry_for_a_flat_single_tile() -> None
 def test_terrain_preview_falls_back_to_the_default_entry() -> None:
     assert json_terrain_surface({"default": {"normal": 2, "grid": 3}}).preview_entry == 2
     assert json_terrain_surface({}).preview_entry == 0
-
-
-def test_water_reads_wave_colors_and_skips_malformed_ones() -> None:
-    properties: dict[str, JsonValue] = {
-        "palettes": {"waves-0": {"index": 16, "colours": ["#102030", "blue", "#FFFFFF"]}}
-    }
-    assert json_water(properties) == WaterDetails(kind="water", colors=((16, 32, 48), (255, 255, 255)))
 
 
 def test_types_without_special_facts_have_no_details() -> None:

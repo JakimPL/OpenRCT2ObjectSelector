@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from objectselector.graphics.water_palettes import WaterPalettes
 from objectselector.objects.rides import RideCategory
 
 
@@ -42,12 +43,12 @@ class TerrainEdgeDetails(BaseModel):
 
 
 class WaterDetails(BaseModel):
-    """The colors a water object gives to moving water, as red, green and blue values."""
+    """The palettes a water object gives the game, which set the colors of the whole park."""
 
     model_config = ConfigDict(frozen=True)
 
     kind: Literal["water"]
-    colors: tuple[tuple[int, int, int], ...]
+    palettes: WaterPalettes
 
 
 class TileOffset(BaseModel):

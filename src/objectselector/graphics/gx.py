@@ -7,6 +7,7 @@ import numpy as np
 
 from objectselector.errors import CorruptChunkError
 from objectselector.formats.binary import ByteReader
+from objectselector.graphics.colors import Color
 from objectselector.graphics.palette import IndexArray
 from objectselector.graphics.sprite import Sprite, empty_sprite
 
@@ -61,7 +62,7 @@ class GxArchive:
     def sprite(self, index: int) -> Sprite:
         return decode_element(self.elements[index], self.data)
 
-    def palette_colors(self, index: int) -> tuple[tuple[int, int, int], ...]:
+    def palette_colors(self, index: int) -> tuple[Color, ...]:
         """Reads an entry that holds palette colors, as red, green and blue; other entries hold no colors."""
         if not 0 <= index < len(self.elements) or not self.elements[index].is_palette:
             return ()
