@@ -1,6 +1,10 @@
+import base64
+import json
+import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
+import pytest
 from fastapi.testclient import TestClient
 
 from objectselector.catalog.indexer import run_index
@@ -416,3 +420,140 @@ class TestCustomThemeApi:
             )
         data.close()
         catalog.close()
+
+
+CYAN = "json:rct2.water.wtrcyan"
+SHARED_PALETTE_TOKEN = "abcdef0123456789abcdef0123456789"
+SHARED_PALETTE = f"json:objectselector.water.{SHARED_PALETTE_TOKEN}"
+SAMPLE = "json:rct2.scenery_small.tcf"
+WARM_RECIPE = {
+    "whole": {"hue": 0, "saturation": 0, "lightness": 0, "contrast": 0, "warmth": 40},
+    "ramps": {
+        "5": {
+            "adjustment": {"hue": -60, "saturation": 20, "lightness": 0, "contrast": 0, "warmth": 0},
+            "pins": {"11": [255, 220, 120]},
+        }
+    },
+    "other": {},
+    "waves": {"adjustment": {"hue": 0, "saturation": 0, "lightness": 0, "contrast": 0, "warmth": 0}, "pins": {}},
+    "sparkles": {"adjustment": {"hue": 0, "saturation": 0, "lightness": 0, "contrast": 0, "warmth": 0}, "pins": {}},
+    "automatic_weather": True,
+    "allow_ducks": False,
+}
+
+
+def water_manifest(identifier: str, name: str, *, ducks: bool) -> dict[str, object]:
+    palettes: dict[str, object] = {"general": {"index": 10, "colours": ["#204060"] * 236}}
+    for level in range(3):
+        palettes[f"waves-{level}"] = {"index": 16 * (level + 1), "colours": ["#3080A0"] * 15}
+        palettes[f"sparkles-{level}"] = {"index": 80 + 16 * level, "colours": ["#C0F0F0"] * 15}
+    return {
+        "id": identifier,
+        "objectType": "water",
+        "authors": ["Chris Sawyer"],
+        "strings": {"name": {"en-GB": name}},
+        "properties": {"allowDucks": ducks, "palettes": palettes},
+    }
+
+
+@pytest.fixture
+def waters(settings: Settings) -> None:
+    """Natural Water among the built-in objects, "Shared lake" exported by the selector elsewhere, and a sample
+    object for palette previews."""
+    built_in = settings.openrct2.vanilla_object_directory / "rct2"
+    (built_in / "wtrcyan.json").write_text(
+        json.dumps(water_manifest("rct2.water.wtrcyan", "Natural Water", ducks=True)), encoding="utf-8"
+    )
+    shared = water_manifest(f"objectselector.water.{SHARED_PALETTE_TOKEN}", "Shared lake", ducks=False)
+    with zipfile.ZipFile(settings.openrct2.object_directory / "shared.parkobj", "w") as archive:
+        archive.writestr("object.json", json.dumps(shared))
+    sample = {
+        "id": "rct2.scenery_small.tcf",
+        "objectType": "scenery_wall",
+        "strings": {"name": {"en-GB": "Fir tree"}},
+        "properties": {"height": 8},
+        "images": ["$G1[0]", "$G1[0]"],
+    }
+    (built_in / "tcf.json").write_text(json.dumps(sample), encoding="utf-8")
+
+
+@pytest.fixture
+def palette_client(waters: None, client: TestClient) -> TestClient:
+    """The editor over the test installation with ``waters`` added before indexing."""
+    return client
+
+
+class TestPaletteApi:
+    """Lists palettes, makes one of yours, edits, keeps, switches and deletes it."""
+
+    def test_palettes_are_listed_with_their_colors(self, palette_client: TestClient) -> None:
+        cards = palette_client.get("/api/selections/1/palettes").json()
+        by_key = {card["key"]: card for card in cards}
+        assert (by_key[CYAN]["source"], by_key[CYAN]["adoptable"]) == ("built_in", False)
+        assert (by_key[SHARED_PALETTE]["source"], by_key[SHARED_PALETTE]["adoptable"]) == ("custom", True)
+        assert len(by_key[CYAN]["palettes"]["general"]) == 236
+        assert by_key[CYAN]["palettes"]["allow_ducks"]
+        assert by_key[CYAN]["yours"] is None
+
+    def test_a_palette_of_yours_is_made_edited_and_deleted(self, palette_client: TestClient) -> None:
+        created = palette_client.post("/api/palettes", json={"start": CYAN})
+        assert created.status_code == 201
+        item = created.json()
+        key = path_key(item["key"])
+        assert (item["name"], item["yours"]["start_name"]) == ("New palette", "Natural Water")
+        preview = palette_client.post(f"/api/palettes/{key}/preview", json={"recipe": WARM_RECIPE}).json()
+        assert preview["general"] != item["palettes"]["general"]
+        assert preview["general"][5 * 12 + 11] == [255, 220, 120]
+        saved = palette_client.put(f"/api/palettes/{key}/recipe", json=WARM_RECIPE).json()
+        assert saved["palettes"] == preview
+        assert palette_client.patch(f"/api/palettes/{key}", json={"name": " Autumn "}).json()["name"] == "Autumn"
+        first = palette_client.get("/api/selections/1/palettes").json()[0]
+        assert (first["key"], first["source"], first["yours"]["recipe"]["allow_ducks"]) == (item["key"], "yours", False)
+        assert palette_client.delete(f"/api/palettes/{key}").status_code == 204
+        assert item["key"] not in {card["key"] for card in palette_client.get("/api/selections/1/palettes").json()}
+
+    def test_base_color_gives_slider_values(self, palette_client: TestClient) -> None:
+        key = path_key(palette_client.post("/api/palettes", json={"start": CYAN}).json()["key"])
+        body = {"recipe": WARM_RECIPE, "target": "waves", "color": [200, 60, 60]}
+        adjustment = palette_client.post(f"/api/palettes/{key}/base-color", json=body).json()
+        assert adjustment["warmth"] == 0
+        assert adjustment["hue"] != 0
+        assert palette_client.post(f"/api/palettes/{key}/base-color", json=body | {"target": 18}).status_code == 422
+
+    def test_keeping_a_palette_switches_the_park(self, palette_client: TestClient) -> None:
+        palette_client.put(
+            f"/api/selections/1/objects/{path_key(CYAN)}/decision", json={"decision": "keep", "all_colors": False}
+        )
+        mine = palette_client.post("/api/palettes/copy", json={"key": CYAN}).json()
+        assert mine["name"] == "Copy of Natural Water"
+        result = palette_client.put(
+            f"/api/selections/1/objects/{path_key(mine['key'])}/decision",
+            json={"decision": "keep", "all_colors": False},
+        ).json()
+        assert result["previous"] == {mine["key"]: None, CYAN: "keep"}
+        states = {card["key"]: card["state"] for card in palette_client.get("/api/selections/1/palettes").json()}
+        assert (states[mine["key"]], states[CYAN]) == ("keep", "undecided")
+
+    def test_shared_palettes_can_be_adopted(self, palette_client: TestClient) -> None:
+        adopted = palette_client.post("/api/palettes/adopt", json={"key": SHARED_PALETTE})
+        assert adopted.status_code == 201
+        assert adopted.json()["key"] == SHARED_PALETTE
+        assert palette_client.post("/api/palettes/adopt", json={"key": CYAN}).status_code == 422
+
+    def test_mistakes_are_explained(self, palette_client: TestClient) -> None:
+        assert palette_client.post("/api/palettes", json={"start": TREE}).status_code == 422
+        first = palette_client.post("/api/palettes", json={"start": CYAN}).json()
+        second = palette_client.post("/api/palettes", json={"start": CYAN}).json()
+        renamed = palette_client.patch(f"/api/palettes/{path_key(second['key'])}", json={"name": first["name"]})
+        assert renamed.status_code == 409
+        missing = path_key(f"json:objectselector.water.{'0' * 32}")
+        assert palette_client.put(f"/api/palettes/{missing}/recipe", json=WARM_RECIPE).status_code == 404
+
+    def test_samples_are_served_as_palette_indices(self, palette_client: TestClient) -> None:
+        samples = palette_client.get("/api/palettes/samples").json()
+        assert [(sample["key"], sample["group"]) for sample in samples] == [(SAMPLE, "scenery")]
+        tried = palette_client.get(f"/api/palettes/samples/{path_key(TREE)}").json()
+        assert base64.b64decode(tried["pixels"]) == bytes([20, 58])
+        assert (tried["width"], tried["height"]) == (2, 1)
+        mine = path_key(palette_client.post("/api/palettes", json={"start": CYAN}).json()["key"])
+        assert palette_client.get(f"/api/palettes/samples/{mine}").status_code == 404

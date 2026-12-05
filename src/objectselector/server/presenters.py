@@ -1,16 +1,21 @@
+import base64
 from collections import Counter
 from pathlib import Path
 from typing import Final
 
 from objectselector.browse.listings import LISTING_RULES, is_themeable, listing_of
+from objectselector.browse.palettes import is_adoptable, palette_source, palettes_of
 from objectselector.browse.queries import ride_type_name
 from objectselector.browse.rides import count_rides
 from objectselector.browse.selection import kept_counts, kept_in_other_themes
 from objectselector.browse.states import SelectionState
 from objectselector.browse.view import CatalogView, CustomThemeEntry, ObjectEntry, Theme, ThemeEntry, file_id
+from objectselector.custom_palettes.model import CustomPalette
+from objectselector.custom_palettes.samples import SampleGroup, sample_pixels
 from objectselector.decisions.model import State
 from objectselector.errors import UnknownObjectError
 from objectselector.export.limits import OBJECT_LIMITS
+from objectselector.graphics.sprite import Sprite
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
 from objectselector.quality.report import ISSUES, IssueCode
@@ -23,10 +28,13 @@ from objectselector.server.schemas import (
     ListingCount,
     ObjectCard,
     ObjectDetail,
+    PaletteCard,
+    PaletteItem,
     PartMatch,
     ProblemCount,
     RideFacets,
     RideTypeCount,
+    SampleSprite,
     ShopItemCount,
     Summary,
     ThemeCard,
@@ -35,6 +43,7 @@ from objectselector.server.schemas import (
     ThemeMember,
     TypeCount,
     ViewItem,
+    YourPalette,
 )
 
 THEME_PREVIEW_SIZE: Final = 6
@@ -299,4 +308,48 @@ def selection_summary(view: CatalogView, state: SelectionState) -> Summary:
         decided_themes=sum(1 for key in view.themes if key in state.themes),
         sets=len(view.sets),
         decided_sets=decided_sets,
+    )
+
+
+def your_palette(palette: CustomPalette) -> YourPalette:
+    return YourPalette(start_name=palette.start_name, start=palette.start, recipe=palette.recipe)
+
+
+def palette_card(view: CatalogView, state: SelectionState, key: str, stored: dict[str, CustomPalette]) -> PaletteCard:
+    """Raises:
+    UnknownObjectError: the view holds no water object with readable colors under ``key``.
+    """
+    entry = view.object(key)
+    palettes = palettes_of(entry)
+    if palettes is None:
+        raise UnknownObjectError(key)
+    resolution = state.objects[key]
+    mine = stored.get(key)
+    return PaletteCard(
+        key=key,
+        name=entry.name,
+        source=palette_source(entry),
+        authors=list(entry.record.authors),
+        adoptable=is_adoptable(view, entry),
+        own=state.own.get(key),
+        state=resolution.state,
+        origin=resolution.origin,
+        palettes=palettes,
+        yours=your_palette(mine) if mine is not None else None,
+    )
+
+
+def palette_item(palette: CustomPalette) -> PaletteItem:
+    return PaletteItem(key=palette.key, name=palette.name, yours=your_palette(palette), palettes=palette.palettes)
+
+
+def sample_sprite(entry: ObjectEntry, group: SampleGroup, picture: Sprite) -> SampleSprite:
+    pixels = sample_pixels(picture)
+    return SampleSprite(
+        key=entry.key,
+        name=entry.name,
+        group=group,
+        width=int(pixels.shape[1]),
+        height=int(pixels.shape[0]),
+        pixels=base64.b64encode(pixels.tobytes()).decode("ascii"),
     )

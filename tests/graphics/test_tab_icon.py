@@ -12,7 +12,6 @@ from objectselector.graphics.tab_icon import (
     fit_inside,
     tab_frame,
     tab_images,
-    trimmed,
 )
 
 PICTURE_COLOR = 20
@@ -42,11 +41,6 @@ def test_the_selected_tab_is_lighter_and_open_at_the_bottom() -> None:
     assert selected[5, 5] == normal[5, 5] + 1
     assert len(set(normal[-1].tolist())) == 1
     assert selected[-1, 15] == selected[5, 15]
-
-
-def test_trimming_keeps_only_the_visible_part() -> None:
-    assert trimmed(picture(3, 5).pixels).shape == (3, 5)
-    assert trimmed(np.zeros((4, 4), dtype=np.uint8)).size == 0
 
 
 def test_large_pictures_shrink_by_whole_steps() -> None:

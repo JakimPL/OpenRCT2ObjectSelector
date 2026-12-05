@@ -5,7 +5,7 @@ from typing import Final
 import numpy as np
 
 from objectselector.graphics.palette import PRIMARY_REMAP_START, TRANSPARENT_INDEX, IndexArray
-from objectselector.graphics.sprite import Sprite
+from objectselector.graphics.sprite import Sprite, trimmed
 
 TAB_WIDTH: Final = 31
 TAB_HEIGHT: Final = 27
@@ -56,15 +56,6 @@ def tab_frame(shades: TabShades) -> IndexArray:
     else:
         pixels[TAB_HEIGHT - 1, TAB_WIDTH - 1] = shades.index(shades.background)
     return pixels
-
-
-def trimmed(pixels: IndexArray) -> IndexArray:
-    """The smallest rectangle holding every visible pixel; an empty picture stays empty."""
-    rows = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=1))
-    columns = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=0))
-    if rows.size == 0:
-        return pixels[:0, :0]
-    return pixels[rows[0] : rows[-1] + 1, columns[0] : columns[-1] + 1]
 
 
 def fit_inside(picture: IndexArray, *, width: int, height: int) -> IndexArray:

@@ -93,6 +93,7 @@ UNKNOWN_CUSTOM_PALETTE: Final = "That palette of yours no longer exists. It may 
 CUSTOM_PALETTE_EXISTS: Final = "You already have a palette called “{name}”."
 NOT_A_PALETTE: Final = "“{name}” isn’t a palette, so a palette can’t start from it."
 NOT_ADOPTABLE_PALETTE: Final = "“{name}” wasn’t made with Object Selector, so it can’t become a palette of yours."
+NO_PICTURE: Final = "“{name}” has no picture to try the palette on."
 NEW_PALETTE_NAME: Final = "New palette"
 COPY_PALETTE_NAME: Final = "Copy of {name}"
 

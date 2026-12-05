@@ -6,12 +6,17 @@ from objectselector.browse.changes import ChangeKind
 from objectselector.browse.combining import Operation
 from objectselector.browse.importing import ImportReport, MissingMembers, PassiveObjects, Take
 from objectselector.browse.listings import Listing, ListingGroup
+from objectselector.browse.palettes import PaletteSource
 from objectselector.browse.queries import ObjectSort, SourceFilter, StatusFilter, ThemeFilter, ThemeSort
 from objectselector.browse.view import ThemeSource
 from objectselector.catalog.record import FileFormat, PartKind, SourceKind, ViewRole
+from objectselector.custom_palettes.recipe import CHANNEL_MAXIMUM, PaletteRecipe, WaterSet
+from objectselector.custom_palettes.samples import SampleGroup
 from objectselector.custom_themes.model import MembershipReversal
 from objectselector.decisions.model import Decision, Origin, Reversal, State
 from objectselector.export.injection import KeptPassive, NewRides, Outcome, UnusedUndecided, UsedUndecided
+from objectselector.graphics.palette import RAMP_COUNT
+from objectselector.graphics.water_palettes import WaterPalettes
 from objectselector.library.model import RemovalScope
 from objectselector.objects.rides import RideCategory
 from objectselector.objects.types import ObjectType
@@ -68,6 +73,87 @@ type ThemeName = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 
 class CustomThemeName(Schema):
     name: ThemeName
+
+
+type Channel = Annotated[int, Field(ge=0, le=CHANNEL_MAXIMUM)]
+type Ramp = Annotated[int, Field(ge=0, lt=RAMP_COUNT)]
+
+
+class PaletteName(Schema):
+    name: ThemeName
+
+
+class PaletteStart(Schema):
+    """The palette a new palette of yours starts from: any water object, a palette of yours included."""
+
+    start: str
+
+
+class PaletteKey(Schema):
+    key: str
+
+
+class YourPalette(Schema):
+    """What only a palette of yours has: the palette it started from and the edits on top of it."""
+
+    start_name: str
+    start: WaterPalettes
+    recipe: PaletteRecipe
+
+
+class PaletteCard(Schema):
+    """One palette as the Colors tab shows it, with its finished colors and the selection's decision on it.
+
+    ``adoptable`` marks a palette someone exported with the selector, which can become a palette of yours.
+    """
+
+    key: str
+    name: str
+    source: PaletteSource
+    authors: list[str]
+    adoptable: bool
+    own: Decision | None
+    state: State
+    origin: Origin
+    palettes: WaterPalettes
+    yours: YourPalette | None
+
+
+class PaletteItem(Schema):
+    """A palette of yours after a change, with the colors its recipe makes."""
+
+    key: str
+    name: str
+    yours: YourPalette
+    palettes: WaterPalettes
+
+
+class PalettePreviewBody(Schema):
+    """Edits to try on a palette of yours; nothing is saved."""
+
+    recipe: PaletteRecipe
+
+
+class BaseColorBody(Schema):
+    """Asks for the slider values that give a ramp or water set's middle shade the color ``color``."""
+
+    recipe: PaletteRecipe
+    target: Ramp | WaterSet
+    color: tuple[Channel, Channel, Channel]
+
+
+class SampleSprite(Schema):
+    """A picture drawn with game palette indices, so the editor can paint it with any palette.
+
+    ``pixels`` holds one byte per pixel, row by row, in base64; index 0 is transparent.
+    """
+
+    key: str
+    name: str
+    group: SampleGroup
+    width: int
+    height: int
+    pixels: str
 
 
 class CustomThemeItem(Schema):

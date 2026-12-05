@@ -30,6 +30,15 @@ class Sprite:
         return self.opaque_pixel_count == 0
 
 
+def trimmed(pixels: IndexArray) -> IndexArray:
+    """The smallest rectangle holding every visible pixel; an empty picture stays empty."""
+    rows = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=1))
+    columns = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=0))
+    if rows.size == 0:
+        return pixels[:0, :0]
+    return pixels[rows[0] : rows[-1] + 1, columns[0] : columns[-1] + 1]
+
+
 def empty_sprite() -> Sprite:
     """A zero-size placeholder, matching what OpenRCT2 inserts for images it can't load."""
     return Sprite(pixels=np.zeros((0, 0), dtype=np.uint8), x_offset=0, y_offset=0)

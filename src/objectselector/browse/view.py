@@ -54,6 +54,11 @@ class ObjectEntry:
         return self.record.name or self.reference.key
 
     @property
+    def made_here(self) -> bool:
+        """Whether the object lives in the user's data, as palettes of yours do, rather than in a file of its own."""
+        return self.record.path.startswith(SYNTHESIZED_PATH_PREFIX)
+
+    @property
     def search_text(self) -> str:
         parts = [self.name, self.record.legacy_identifier or "", self.reference.key, *self.record.authors]
         return " ".join(parts).lower()
@@ -214,7 +219,7 @@ class CatalogView:
 
         A palette of yours lives in the user's data, so it is deleted from the Colors tab instead.
         """
-        if self.objects[key].record.stamp.path.startswith(SYNTHESIZED_PATH_PREFIX):
+        if self.objects[key].made_here:
             return False
         return all(self.records[path].source == SourceKind.CUSTOM for path in self.objects[key].files)
 

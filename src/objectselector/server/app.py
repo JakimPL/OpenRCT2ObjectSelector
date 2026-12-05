@@ -10,17 +10,26 @@ from fastapi.staticfiles import StaticFiles
 
 from objectselector import messages
 from objectselector.browse.importing import ImportOptions
+from objectselector.browse.palettes import palette_keys
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
+from objectselector.browse.view import ObjectEntry
+from objectselector.custom_palettes.mixing import base_color_adjustment, resolve
+from objectselector.custom_palettes.recipe import Adjustment, PaletteRecipe
+from objectselector.custom_palettes.samples import SAMPLES, SampleGroup
 from objectselector.decisions.model import RestoreOutcome, Reversal
 from objectselector.errors import (
+    CustomPaletteExistsError,
     CustomThemeExistsError,
     DestinationExistsError,
     IconNotMemberError,
     InvalidParkNameError,
     InvalidThemeDecisionError,
+    NoPictureError,
     NotAdoptableError,
+    NotAdoptablePaletteError,
+    NotAPaletteError,
     NotRemovableError,
     NotThemeableError,
     ObjectLimitError,
@@ -28,6 +37,7 @@ from objectselector.errors import (
     ParkFormatError,
     SelectionExistsError,
     SelectorError,
+    UnknownCustomPaletteError,
     UnknownCustomThemeError,
     UnknownObjectError,
     UnknownParkError,
@@ -36,6 +46,7 @@ from objectselector.errors import (
 from objectselector.export.injection import InjectionOptions
 from objectselector.export.limits import OBJECT_LIMITS
 from objectselector.export.settings import ExportSettings
+from objectselector.graphics.water_palettes import WaterPalettes
 from objectselector.interface.glyphs import FontStyle
 from objectselector.server import presenters
 from objectselector.server.fonts import FontProvider
@@ -43,6 +54,7 @@ from objectselector.server.images import ImageProvider
 from objectselector.server.live import LiveHub
 from objectselector.server.schemas import (
     AdoptBody,
+    BaseColorBody,
     CombineBody,
     CombineResult,
     CustomThemeItem,
@@ -64,12 +76,19 @@ from objectselector.server.schemas import (
     ObjectDetail,
     ObjectListParameters,
     Page,
+    PaletteCard,
+    PaletteItem,
+    PaletteKey,
+    PaletteName,
+    PalettePreviewBody,
+    PaletteStart,
     ParkItem,
     RemovalBody,
     RemovalResult,
     RemovedObject,
     ReversalsBody,
     RideFacets,
+    SampleSprite,
     SelectionItem,
     SelectionName,
     Summary,
@@ -87,8 +106,11 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownObjectError: 404,
     UnknownParkError: 404,
     UnknownCustomThemeError: 404,
+    UnknownCustomPaletteError: 404,
+    NoPictureError: 404,
     SelectionExistsError: 409,
     CustomThemeExistsError: 409,
+    CustomPaletteExistsError: 409,
     DestinationExistsError: 409,
     ObjectLimitError: 422,
     InvalidParkNameError: 422,
@@ -99,6 +121,8 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     NotThemeableError: 422,
     IconNotMemberError: 422,
     NotAdoptableError: 422,
+    NotAdoptablePaletteError: 422,
+    NotAPaletteError: 422,
 }
 BAD_REQUEST: Final = 400
 NOT_FOUND: Final = 404
@@ -356,6 +380,80 @@ def custom_themes_router(service: EditorService) -> APIRouter:
     return router
 
 
+def palettes_router(service: EditorService) -> APIRouter:
+    """Palettes: every selection's list of them with its decisions, and the palettes of yours that all selections
+    share."""
+    router = APIRouter(prefix="/api")
+    builder = service.yours.palettes
+
+    @router.get("/selections/{selection}/palettes")
+    def list_palettes(selection: int) -> list[PaletteCard]:
+        snapshot = service.snapshot(selection)
+        stored = {palette.key: palette for palette in builder.palettes()}
+        return [
+            presenters.palette_card(snapshot.view, snapshot.state, key, stored) for key in palette_keys(snapshot.view)
+        ]
+
+    @router.post("/palettes", status_code=201)
+    def create_palette(body: PaletteStart, client: EditorClient) -> PaletteItem:
+        return presenters.palette_item(builder.create(body.start, origin=client))
+
+    @router.post("/palettes/copy", status_code=201)
+    def copy_palette(body: PaletteKey, client: EditorClient) -> PaletteItem:
+        return presenters.palette_item(builder.copy(body.key, origin=client))
+
+    @router.post("/palettes/adopt", status_code=201)
+    def adopt_palette(body: PaletteKey, client: EditorClient) -> PaletteItem:
+        return presenters.palette_item(builder.adopt(body.key, origin=client))
+
+    @router.post("/palettes/{key}/preview")
+    def preview_palette(key: str, body: PalettePreviewBody) -> WaterPalettes:
+        return resolve(builder.palette(key).start, body.recipe)
+
+    @router.post("/palettes/{key}/base-color")
+    def base_color(key: str, body: BaseColorBody) -> Adjustment:
+        return base_color_adjustment(builder.palette(key).start, body.recipe, body.target, body.color)
+
+    @router.patch("/palettes/{key}")
+    def rename_palette(key: str, body: PaletteName, client: EditorClient) -> PaletteItem:
+        return presenters.palette_item(builder.rename(key, body.name, origin=client))
+
+    @router.put("/palettes/{key}/recipe")
+    def save_recipe(key: str, body: PaletteRecipe, client: EditorClient) -> PaletteItem:
+        return presenters.palette_item(builder.save_recipe(key, body, origin=client))
+
+    @router.delete("/palettes/{key}", status_code=204)
+    def delete_palette(key: str, client: EditorClient) -> None:
+        builder.delete(key, origin=client)
+
+    return router
+
+
+def samples_router(service: EditorService, images: ImageProvider) -> APIRouter:
+    """Pictures in palette indices, which the editor paints with any palette to preview it."""
+    router = APIRouter(prefix="/api/palettes/samples")
+
+    def sample(entry: ObjectEntry, group: SampleGroup) -> SampleSprite | None:
+        picture = images.picture(entry.path)
+        return presenters.sample_sprite(entry, group, picture) if picture is not None else None
+
+    @router.get("")
+    def list_samples() -> list[SampleSprite]:
+        view = service.view
+        found = [sample(view.objects[item.key], item.group) for item in SAMPLES if item.key in view.objects]
+        return [item for item in found if item is not None]
+
+    @router.get("/{key:path}")
+    def get_sample(key: str) -> SampleSprite:
+        entry = service.view.object(key)
+        found = sample(entry, SampleGroup.SCENERY)
+        if found is None:
+            raise NoPictureError(entry.name)
+        return found
+
+    return router
+
+
 def library_router(service: EditorService) -> APIRouter:
     router = APIRouter(prefix="/api/library")
 
@@ -455,6 +553,8 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
     app.include_router(custom_themes_router(context.service))
+    app.include_router(samples_router(context.service, context.images))
+    app.include_router(palettes_router(context.service))
     app.include_router(library_router(context.service))
     app.include_router(files_router(context.service, context.images))
     app.include_router(interface_router(context.fonts))

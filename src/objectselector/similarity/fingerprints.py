@@ -7,7 +7,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
 from objectselector.graphics.palette import NO_RAMP, SHADE_TABLE, SHADES_PER_RAMP, TRANSPARENT_INDEX, IndexArray
-from objectselector.graphics.sprite import Sprite
+from objectselector.graphics.sprite import Sprite, trimmed
 from objectselector.objects.types import ObjectType
 
 HASH_SIDE: Final = 8
@@ -68,12 +68,6 @@ def shade_digest(object_type: ObjectType, views: tuple[Sprite, ...]) -> str:
     for sprite in views:
         parts += [shape_bytes(sprite), shade_codes(sprite.pixels).tobytes()]
     return digest(parts)
-
-
-def trimmed(pixels: IndexArray) -> IndexArray:
-    rows = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=1))
-    columns = np.flatnonzero(np.any(pixels != TRANSPARENT_INDEX, axis=0))
-    return pixels[rows[0] : rows[-1] + 1, columns[0] : columns[-1] + 1]
 
 
 def resized(values: FloatArray, width: int, height: int) -> FloatArray:
