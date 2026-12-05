@@ -63,3 +63,12 @@ def string_table(entries: dict[int, str]) -> bytes:
 def dat_file(descriptor: bytes, body: bytes) -> bytes:
     """Wraps an object body in an uncompressed Sawyer chunk after its descriptor."""
     return descriptor + bytes([0]) + struct.pack("<I", len(body)) + body
+
+
+def color_map_archive(entries: int) -> bytes:
+    """A palette file whose entry ``n`` is a 256-byte table holding ``(position + n) % 256`` at each position.
+
+    Color ``c`` lives at entry ``c + 10``, so its shades read back as the shade offsets plus ``c + 10``.
+    """
+    tables = [bytes((position + entry) % 256 for position in range(256)) for entry in range(entries)]
+    return image_table([(table, 256, 1, 0, 0, 0) for table in tables])

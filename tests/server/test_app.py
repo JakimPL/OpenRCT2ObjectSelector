@@ -23,6 +23,7 @@ from objectselector.similarity.store import SimilarityStore
 from objectselector.themes.analysis import run_theme_analysis
 from objectselector.themes.store import ThemeStore
 from objectselector.user_data import UserData
+from tests.builders import color_map_archive
 
 THEME = "json:rct2.scenery_group.scgtrees"
 TREE = "dat:00000001|TREE1   |00000005"
@@ -557,3 +558,15 @@ class TestPaletteApi:
         assert (tried["width"], tried["height"]) == (2, 1)
         mine = path_key(palette_client.post("/api/palettes", json={"start": CYAN}).json()["key"])
         assert palette_client.get(f"/api/palettes/samples/{mine}").status_code == 404
+
+
+def test_ride_colors_come_from_the_palette_file(settings: Settings, waters: None, client: TestClient) -> None:
+    settings.openrct2.palettes_file.write_bytes(color_map_archive(84))
+    table = client.get("/api/palettes/ride-colors").json()
+    assert [len(table["left"]), len(table["original"]), len(table["right"])] == [20, 32, 20]
+    assert table["original"][0]["identifier"] == "black"
+    assert table["original"][0]["shades"][:3] == [253, 255, 255]
+
+
+def test_ride_colors_need_a_palette_file(client: TestClient) -> None:
+    assert client.get("/api/palettes/ride-colors").status_code == 404

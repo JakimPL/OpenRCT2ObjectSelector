@@ -69,6 +69,11 @@ class OpenRCT2Layout(BaseModel):
     def fonts_file(self) -> Path:
         return self.install_directory / "data" / "fonts.dat"
 
+    @property
+    def palettes_file(self) -> Path:
+        """The game's palette file, which also holds the color maps of every ride and scenery color."""
+        return self.install_directory / "data" / "palettes.dat"
+
 
 class RCT2Layout(BaseModel):
     """File layout of an original RollerCoaster Tycoon 2 installation."""

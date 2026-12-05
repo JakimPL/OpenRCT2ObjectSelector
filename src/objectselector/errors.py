@@ -117,6 +117,11 @@ class NoPictureError(SelectorError):
         super().__init__(messages.NO_PICTURE.format(name=name))
 
 
+class NoRideColorsError(SelectorError):
+    def __init__(self) -> None:
+        super().__init__(messages.NO_RIDE_COLORS)
+
+
 class NotThemeableError(SelectorError):
     def __init__(self, names: list[str]) -> None:
         super().__init__(messages.NOT_THEMEABLE.format(names=", ".join(names)))

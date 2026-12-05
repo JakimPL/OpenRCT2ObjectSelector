@@ -17,6 +17,7 @@ from objectselector.browse.service import EditorService
 from objectselector.browse.view import ObjectEntry
 from objectselector.custom_palettes.mixing import base_color_adjustment, resolve
 from objectselector.custom_palettes.recipe import Adjustment, PaletteRecipe
+from objectselector.custom_palettes.ride_colors import RideColorTable
 from objectselector.custom_palettes.samples import SAMPLES, SampleGroup
 from objectselector.decisions.model import RestoreOutcome, Reversal
 from objectselector.errors import (
@@ -27,6 +28,7 @@ from objectselector.errors import (
     InvalidParkNameError,
     InvalidThemeDecisionError,
     NoPictureError,
+    NoRideColorsError,
     NotAdoptableError,
     NotAdoptablePaletteError,
     NotAPaletteError,
@@ -52,6 +54,7 @@ from objectselector.server import presenters
 from objectselector.server.fonts import FontProvider
 from objectselector.server.images import ImageProvider
 from objectselector.server.live import LiveHub
+from objectselector.server.ride_colors import RideColorProvider
 from objectselector.server.schemas import (
     AdoptBody,
     BaseColorBody,
@@ -108,6 +111,7 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownCustomThemeError: 404,
     UnknownCustomPaletteError: 404,
     NoPictureError: 404,
+    NoRideColorsError: 404,
     SelectionExistsError: 409,
     CustomThemeExistsError: 409,
     CustomPaletteExistsError: 409,
@@ -136,6 +140,7 @@ class AppContext:
     service: EditorService
     images: ImageProvider
     fonts: FontProvider
+    ride_colors: RideColorProvider
     live: LiveHub
 
 
@@ -430,21 +435,28 @@ def palettes_router(service: EditorService) -> APIRouter:
     return router
 
 
-def samples_router(service: EditorService, images: ImageProvider) -> APIRouter:
-    """Pictures in palette indices, which the editor paints with any palette to preview it."""
-    router = APIRouter(prefix="/api/palettes/samples")
+def previews_router(service: EditorService, images: ImageProvider, ride_colors: RideColorProvider) -> APIRouter:
+    """What the editor paints with any palette to preview it: pictures in palette indices and the ride colors."""
+    router = APIRouter(prefix="/api/palettes")
 
     def sample(entry: ObjectEntry, group: SampleGroup) -> SampleSprite | None:
         picture = images.picture(entry.path)
         return presenters.sample_sprite(entry, group, picture) if picture is not None else None
 
-    @router.get("")
+    @router.get("/ride-colors")
+    def ride_color_table() -> RideColorTable:
+        table = ride_colors.table()
+        if table is None:
+            raise NoRideColorsError()
+        return table
+
+    @router.get("/samples")
     def list_samples() -> list[SampleSprite]:
         view = service.view
         found = [sample(view.objects[item.key], item.group) for item in SAMPLES if item.key in view.objects]
         return [item for item in found if item is not None]
 
-    @router.get("/{key:path}")
+    @router.get("/samples/{key:path}")
     def get_sample(key: str) -> SampleSprite:
         entry = service.view.object(key)
         found = sample(entry, SampleGroup.SCENERY)
@@ -554,7 +566,7 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     app.include_router(objects_router(context.service))
     app.include_router(themes_router(context.service))
     app.include_router(custom_themes_router(context.service))
-    app.include_router(samples_router(context.service, context.images))
+    app.include_router(previews_router(context.service, context.images, context.ride_colors))
     app.include_router(palettes_router(context.service))
     app.include_router(library_router(context.service))
     app.include_router(files_router(context.service, context.images))

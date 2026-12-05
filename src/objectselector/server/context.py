@@ -9,6 +9,7 @@ from objectselector.server.app import AppContext
 from objectselector.server.fonts import FontProvider
 from objectselector.server.images import ImageProvider
 from objectselector.server.live import LiveHub
+from objectselector.server.ride_colors import RideColorProvider
 from objectselector.settings.model import Settings
 from objectselector.user_data import UserData
 
@@ -31,5 +32,6 @@ def open_context(settings: Settings, catalog: CatalogStore, data: UserData, live
         service=service,
         images=images,
         fonts=FontProvider(settings.openrct2.fonts_file),
+        ride_colors=RideColorProvider(settings.openrct2.palettes_file),
         live=live,
     )
