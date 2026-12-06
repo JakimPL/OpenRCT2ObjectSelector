@@ -2,7 +2,10 @@ import { text } from "../../lib/messages";
 import type { Decision, ObjectCard, Reversal, State } from "../../lib/types";
 
 /** How to undo a saved decision: put back each previous one while it is still the decision this page saved. */
-export function reversals(previous: Record<string, Decision | null>, saved: Decision | null): Record<string, Reversal> {
+export function reversals<Value extends Decision>(
+  previous: Record<string, Value | null>,
+  saved: Value | null,
+): Record<string, Reversal<Value>> {
   return Object.fromEntries(Object.entries(previous).map(([key, restore]) => [key, { restore, expected: saved }]));
 }
 

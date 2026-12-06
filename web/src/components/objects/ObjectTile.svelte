@@ -59,7 +59,7 @@
   onpointerenter={() => onHover(true)}
   onpointerleave={() => onHover(false)}
 >
-  <button type="button" class="box" role="checkbox" aria-checked={marked} aria-label={text.markCard(card.name)} onmousedown={press} onclick={onMark}></button>
+  <button type="button" class="mark-box" role="checkbox" aria-checked={marked} aria-label={text.markCard(card.name)} onmousedown={press} onclick={onMark}></button>
   <button type="button" class="bed picture" aria-label={card.name} onmousedown={press} onclick={click}>
     <Sprite source={card.thumbnail} width={156} height={116} maximumScale={2} />
   </button>
@@ -162,38 +162,6 @@
     height: 124px;
     border: 0;
     padding: 0;
-  }
-
-  /* The box shows only while the card is pointed at or focused, so the frame alone tells which cards are marked. */
-  .box {
-    position: absolute;
-    top: calc(5 * var(--pixel));
-    left: calc(5 * var(--pixel));
-    z-index: 1;
-    width: calc(10 * var(--pixel));
-    height: calc(10 * var(--pixel));
-    padding: 0;
-    border: 0;
-    display: grid;
-    place-items: center;
-    font-size: calc(10 * var(--pixel));
-    line-height: 1;
-    color: var(--paper);
-    background: var(--shade-mid-light);
-    box-shadow:
-      inset var(--pixel) var(--pixel) 0 var(--shade-dark),
-      inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) 0 var(--shade-lighter),
-      0 0 0 var(--pixel) var(--ink);
-    visibility: hidden;
-  }
-
-  article:hover .box,
-  article:focus-within .box {
-    visibility: visible;
-  }
-
-  .box[aria-checked="true"]::after {
-    content: "✓";
   }
 
   .name {

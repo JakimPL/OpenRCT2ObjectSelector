@@ -6,6 +6,7 @@
   import ExportDialog from "./components/ExportDialog.svelte";
   import ExportedDialog from "./components/ExportedDialog.svelte";
   import Header from "./components/Header.svelte";
+  import HelpDialog from "./components/HelpDialog.svelte";
   import OptionsDialog from "./components/OptionsDialog.svelte";
   import RemovalDialog from "./components/RemovalDialog.svelte";
   import StatusBar from "./components/StatusBar.svelte";
@@ -20,11 +21,22 @@
   import { text } from "./lib/messages";
 
   const OBJECT_SCOPES = ["objects", "rides"] as const;
+  const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
   onMount(() => {
     void app.start();
   });
+
+  /** ``?`` opens the help from anywhere outside a text field and a dialog. */
+  function onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    if (event.key !== "?" || TYPING_TARGETS.has(target.tagName) || app.dialogOpen) return;
+    event.preventDefault();
+    app.helpOpen = true;
+  }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <div class="shell">
   <Header />
@@ -60,6 +72,9 @@
   {/if}
   {#if app.exported !== null}
     <ExportedDialog result={app.exported} />
+  {/if}
+  {#if app.helpOpen}
+    <HelpDialog />
   {/if}
   {#if app.optionsOpen}
     <OptionsDialog />

@@ -81,6 +81,7 @@ class AppState {
   selectionsOpen = $state(false);
   optionsOpen = $state(false);
   aboutOpen = $state(false);
+  helpOpen = $state(false);
   pending = $state(0);
   lastSaved = $state<Date | null>(null);
   failure = $state<SaveFailure | null>(null);
@@ -109,6 +110,7 @@ class AppState {
       this.selectionsOpen ||
       this.optionsOpen ||
       this.aboutOpen ||
+      this.helpOpen ||
       this.removal !== null ||
       this.themeDeletion !== null ||
       this.paletteDeletion !== null

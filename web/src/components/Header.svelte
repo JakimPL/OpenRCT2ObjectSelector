@@ -33,6 +33,7 @@
   </div>
   <div class="spacer"></div>
   <div class="block scheme-grey raised">
+    <button type="button" class="button" title={text.helpOpen} onclick={() => (app.helpOpen = true)}>{text.help}</button>
     <button type="button" class="button" onclick={() => (app.optionsOpen = true)}>{text.options}</button>
   </div>
   <div class="block scheme-brown raised">

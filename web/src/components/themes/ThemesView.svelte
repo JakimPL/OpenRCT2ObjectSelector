@@ -5,6 +5,7 @@
   import { app } from "../../lib/app.svelte";
   import { recall, remember } from "../../lib/storage";
   import { sourceLabels, statusLabels, text, typeNames } from "../../lib/messages";
+  import { Marks } from "../../lib/marks.svelte";
   import { PagedList } from "../../lib/paged.svelte";
   import { tray } from "../../lib/theme-tray.svelte";
   import type { ThemeDecision, ObjectType, SourceFilter, StatusFilter, ThemeCard, ThemeQuery, ThemeSort } from "../../lib/types";
@@ -12,11 +13,20 @@
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
+  import MarkBar from "../MarkBar.svelte";
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
-  import { flashOf, type Flash } from "../objects/decisions";
-  import { saveThemeDecision, toggledDecision } from "../../lib/theme-decisions";
-  import { menuAt, themeDecisionEntries, themeRemovalEntries, yourThemeEntries, type OpenMenu } from "../objects/menus";
+  import { flashOf, reversals, type Flash } from "../objects/decisions";
+  import { saveThemeDecision, themesMessage, toggledDecision } from "../../lib/theme-decisions";
+  import {
+    markedRemovalEntries,
+    markEntries,
+    menuAt,
+    themeDecisionEntries,
+    themeRemovalEntries,
+    yourThemeEntries,
+    type OpenMenu,
+  } from "../objects/menus";
   import ThemePanel from "./ThemePanel.svelte";
   import ThemeTile from "./ThemeTile.svelte";
 
@@ -36,6 +46,7 @@
 
   const DEFAULT_QUERY: ThemeQuery = { text: "", source: "all", status: "all", contains: null, sort: "name" };
   const FLASH_DURATION = 450;
+  const TYPING_TARGETS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
   const initialQuery = recall("themes-query", DEFAULT_QUERY);
   let query = $state<ThemeQuery>(initialQuery);
@@ -44,6 +55,15 @@
   let flashes = $state<Record<string, Flash>>({});
   let menu = $state<OpenMenu | null>(null);
   const themes = new PagedList<ThemeCard>((offset, limit) => api.themes(selection, query, offset, limit));
+  /** Themes marked for an action on all of them. */
+  const marks = new Marks("themes");
+  let hovered = $state<number | null>(null);
+  let shiftHeld = $state(false);
+  let marked = $derived(marks.shown(themes.items));
+  let wouldMark = $derived.by((): ReadonlySet<string> => {
+    if (!shiftHeld || hovered === null) return new Set();
+    return marks.wouldMark(themes.items, hovered);
+  });
   let lastSignature = "";
   let loadedRevision = -1;
 
@@ -97,7 +117,58 @@
     if (!(await saveThemeDecision(selection, theme, next))) themes.patch(theme.key, theme);
   }
 
+  /** Saves one decision for every marked theme shown, with one notice and one undo; a failed save puts them back. */
+  async function decideMarked(decision: ThemeDecision | null): Promise<void> {
+    const cards = marks.shown(themes.items);
+    if (cards.length === 0) return;
+    for (const card of cards) {
+      themes.patch(card.key, { decision });
+      flash(card.key, flashOf(decision));
+    }
+    const saved = await app.save(async () => {
+      const result = await api.decideThemes(selection, cards.map((card) => card.key), decision);
+      app.notify(themesMessage(Object.keys(result.previous).length, decision), () =>
+        api.restoreThemes(selection, reversals(result.previous, decision)),
+      );
+    });
+    if (!saved) for (const card of cards) themes.patch(card.key, card);
+    app.changed();
+  }
+
+  function markTheme(event: MouseEvent, index: number): void {
+    const theme = themes.items[index];
+    if (theme === undefined) return;
+    if (event.shiftKey) marks.markRun(themes.items, index);
+    else marks.toggle(theme.key);
+  }
+
+  /** Asks to take the marked themes you added out of the library; their objects stay. */
+  function removeMarked(): void {
+    if (!marked.some((theme) => theme.removable)) return;
+    void app.requestRemoval(marked.map((theme) => theme.key), "object");
+  }
+
+  /** The menu of a marked theme while several are marked: every choice acts on all the marked themes shown. */
+  function openMarkedMenu(event: MouseEvent): void {
+    const decisions = [
+      { label: text.keepTheme, checked: null, run: () => void decideMarked("keep") },
+      { label: text.rejectTheme, checked: null, run: () => void decideMarked("reject") },
+      { label: text.clearChoice, checked: null, run: () => void decideMarked(null) },
+    ];
+    const removal = markedRemovalEntries(
+      marked.map((theme) => theme.key),
+      marked.some((theme) => theme.removable),
+      "object",
+      () => marks.clear(),
+    );
+    menu = menuAt(event, text.markedMenu(marked.length), [...decisions, ...removal]);
+  }
+
   function openMenu(event: MouseEvent, theme: ThemeCard): void {
+    if (marks.has(theme.key) && marked.length > 1) {
+      openMarkedMenu(event);
+      return;
+    }
     const decisions = themeDecisionEntries(theme, (decision) => void decide(theme, decision));
     const yours = theme.editable
       ? yourThemeEntries(
@@ -105,7 +176,8 @@
           () => app.askThemeDeletion(theme.key, theme.name),
         )
       : themeRemovalEntries(theme);
-    menu = menuAt(event, theme.name, [...decisions, ...yours]);
+    const marking = markEntries(marks.has(theme.key), () => marks.toggle(theme.key));
+    menu = menuAt(event, theme.name, [...decisions, ...marking, ...yours]);
   }
 
   function closeMenu(): void {
@@ -116,6 +188,11 @@
 
   $effect(() => {
     if (openKey !== null && app.removed.has(openKey)) openKey = null;
+  });
+
+  $effect(() => {
+    const removed = app.removed;
+    untrack(() => marks.drop(removed));
   });
 
   /** Opens a theme of yours in the tray on the Objects view, where its objects are picked. */
@@ -134,17 +211,45 @@
     app.show("objects");
   }
 
+  function track(event: KeyboardEvent | MouseEvent): void {
+    if (event.shiftKey !== shiftHeld) shiftHeld = event.shiftKey;
+  }
+
+  /** Space marks the open theme; Shift+K, R and F decide every marked theme; Esc clears the marks. */
   function onKey(event: KeyboardEvent): void {
+    track(event);
     const target = event.target as HTMLElement;
-    if (!active || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || app.dialogOpen) return;
-    if (event.key.toLowerCase() === "z" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (!active || TYPING_TARGETS.has(target.tagName) || app.dialogOpen || event.altKey) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (event.ctrlKey || event.metaKey) {
+      if (key !== "a") return;
       event.preventDefault();
-      void app.undoLast();
+      marks.add(themes.items.map((theme) => theme.key));
+      return;
+    }
+    const actions: Record<string, () => void> = {
+      z: () => void app.undoLast(),
+      " ": () => {
+        if (openKey !== null && themes.items.some((theme) => theme.key === openKey)) marks.toggle(openKey);
+      },
+      Escape: () => {
+        if (menu === null) marks.clear();
+      },
+    };
+    const several: Record<string, () => void> = {
+      k: () => void decideMarked("keep"),
+      r: () => void decideMarked("reject"),
+      f: () => void decideMarked(null),
+    };
+    const action = actions[key] ?? (event.shiftKey ? several[key] : undefined);
+    if (action) {
+      event.preventDefault();
+      action();
     }
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onkeyup={track} onpointermove={track} onblur={() => (shiftHeld = false)} />
 
 <div class="layout">
   <Window title={text.themes} frame="brown" page="green" size="fill">
@@ -200,10 +305,44 @@
             </select>
           </label>
         </div>
+        <MarkBar
+          shown={themes.items.length}
+          marked={marked.length}
+          waiting={marks.waiting(themes.items)}
+          onToggleAll={() => marks.toggleAll(themes.items)}
+          onClear={() => marks.clear()}
+        >
+          <button type="button" class="button keep" disabled={marked.length === 0} onclick={() => void decideMarked("keep")}>{text.keep}</button>
+          <button type="button" class="button reject" disabled={marked.length === 0} onclick={() => void decideMarked("reject")}>{text.reject}</button>
+          <button type="button" class="button" disabled={marked.length === 0} onclick={() => void decideMarked(null)}>{text.clearChoice}</button>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="button"
+            title={text.removeMarkedThemesHint}
+            disabled={!marked.some((theme) => theme.removable)}
+            onclick={removeMarked}
+          >
+            {text.removeMarked}
+          </button>
+        </MarkBar>
         <div class="scroller" use:keepScroll={active}>
           <div class="grid">
-            {#each themes.items as theme (theme.key)}
-              <ThemeTile {theme} flash={flashes[theme.key] ?? null} open={theme.key === openKey} onOpen={() => (openKey = theme.key)} onDecide={(decision) => decide(theme, decision)} onMenu={(event) => openMenu(event, theme)} onEdit={() => edit(theme.key)} onAdopt={() => void adopt(theme)} />
+            {#each themes.items as theme, index (theme.key)}
+              <ThemeTile
+                {theme}
+                flash={flashes[theme.key] ?? null}
+                open={theme.key === openKey}
+                marked={marks.has(theme.key)}
+                wouldMark={wouldMark.has(theme.key)}
+                onOpen={() => (openKey = theme.key)}
+                onMark={(event) => markTheme(event, index)}
+                onHover={(inside) => (hovered = inside ? index : hovered === index ? null : hovered)}
+                onDecide={(decision) => decide(theme, decision)}
+                onMenu={(event) => openMenu(event, theme)}
+                onEdit={() => edit(theme.key)}
+                onAdopt={() => void adopt(theme)}
+              />
             {/each}
           </div>
           {#if !themes.loading && themes.items.length === 0}

@@ -132,7 +132,7 @@ export const api = {
       body: JSON.stringify({ reversals }),
     }),
   decideThemes: (selection: number, keys: string[], decision: ThemeDecision | null) =>
-    request<DecisionsResult>(`${base(selection)}/themes/decisions`, {
+    request<DecisionsResult<ThemeDecision>>(`${base(selection)}/themes/decisions`, {
       method: "POST",
       body: JSON.stringify({ keys, decision }),
     }),

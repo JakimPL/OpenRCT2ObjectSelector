@@ -3,6 +3,13 @@ import { app } from "./app.svelte";
 import { text } from "./messages";
 import type { ThemeDecision } from "./types";
 
+/** The notice after one decision saved for several themes. */
+export function themesMessage(count: number, decision: ThemeDecision | null): string {
+  if (decision === "keep") return text.toastThemesKept(count);
+  if (decision === "reject") return text.toastThemesRejected(count);
+  return text.toastThemesCleared(count);
+}
+
 export function themeMessage(name: string, decision: ThemeDecision | null): string {
   if (decision === "keep") return text.toastThemeKept(name);
   if (decision === "reject") return text.toastThemeRejected(name);

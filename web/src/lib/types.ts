@@ -206,8 +206,8 @@ export interface ObjectDecisionResult {
 }
 
 /** The decisions a change for several objects or themes replaced, for its undo. */
-export interface DecisionsResult {
-  previous: Record<string, Decision | null>;
+export interface DecisionsResult<Value extends Decision = Decision> {
+  previous: Record<string, Value | null>;
 }
 
 export interface ThemeDecisionResult {
