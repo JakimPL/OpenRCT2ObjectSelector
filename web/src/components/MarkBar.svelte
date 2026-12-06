@@ -37,7 +37,7 @@
   <span class="tally" class:hint={marked === 0} title={tally}>{tally}</span>
   <span class="actions">
     {@render children()}
-    <span class="divider" aria-hidden="true"></span>
+    <span class="tool-divider" aria-hidden="true"></span>
     <button type="button" class="button quiet" disabled={marked === 0 && waiting === 0} onclick={onClear}>{text.clearMarks}</button>
   </span>
 </div>
@@ -76,14 +76,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: calc(2 * var(--pixel));
-  }
-
-  .divider {
-    align-self: stretch;
-    width: var(--pixel);
-    margin: calc(2 * var(--pixel)) calc(2 * var(--pixel));
-    background: var(--shade-mid-dark);
-    box-shadow: var(--pixel) 0 0 var(--shade-lighter);
   }
 
   .chip:disabled {

@@ -57,6 +57,7 @@
   <div class="window-page scheme-red body">
     <p id="removal-intro" class="warning"><Icon name="warning" size={16} />{text.removeIntro(pending.plan.objects.length)}</p>
     <p class="names">{text.removeSummary(names, pending.plan.objects.length, pending.plan.files)}</p>
+    {#if pending.plan.staying > 0}<p>{text.removeStaying(pending.plan.staying)}</p>{/if}
     <p>{text.removeWhere(pending.plan.quarantine)}</p>
     <p class="faint">{text.removeAgain}</p>
     {#if failure}<p class="failure" role="alert">{failure}</p>{/if}

@@ -16,6 +16,7 @@
     ObjectCard,
     ObjectQuery,
     ObjectSort,
+    RemovalScope,
     RideFacets,
     StatusFilter,
   } from "../../lib/types";
@@ -27,7 +28,17 @@
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
   import { decisionMessage, decisionsMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
-  import { decisionEntries, menuAt, removalEntries, themeBuildingEntries, type OpenMenu } from "./menus";
+  import {
+    decisionEntries,
+    markedDecisionEntries,
+    markedRemovalEntries,
+    markedThemeEntries,
+    markEntries,
+    menuAt,
+    removalEntries,
+    themeBuildingEntries,
+    type OpenMenu,
+  } from "./menus";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
   import ObjectTile from "./ObjectTile.svelte";
@@ -237,6 +248,10 @@
 
   /** A card's choices, matching its keys: keep takes one color, the others the whole card. */
   function openMenu(event: MouseEvent, card: ObjectCard, index: number): void {
+    if (marks.has(card.key) && marked.length > 1) {
+      openMarkedMenu(event);
+      return;
+    }
     const decisions = decisionEntries(card.own, listing?.themeable ?? false, (decision) =>
       void decide(index, decision, decision !== "keep" && query.by_set),
     );
@@ -248,8 +263,46 @@
           () => void tray.start(selection, [asPick(card)]),
         )
       : [];
-    const scope = query.by_set ? "color_set" : "object";
-    menu = menuAt(event, card.name, [...decisions, ...theming, ...removalEntries(card.key, card.removable, scope)]);
+    const marking = markEntries(marks.has(card.key), () => marks.toggle(card.key));
+    const removal = removalEntries(card.key, card.removable, removalScope());
+    menu = menuAt(event, card.name, [...decisions, ...theming, ...marking, ...removal]);
+  }
+
+  /** The menu of a marked card while several are marked: every choice acts on all the marked cards shown. */
+  function openMarkedMenu(event: MouseEvent): void {
+    const decisions = markedDecisionEntries(listing?.themeable ?? false, (decision) =>
+      void decideMarked(decision, decision !== "keep" && query.by_set),
+    );
+    const theming = building ? markedThemeEntries(tray.theme, addMarkedToTheme, startThemeWithMarked) : [];
+    const removal = markedRemovalEntries(
+      marked.map((card) => card.key),
+      marked.some((card) => card.removable),
+      removalScope(),
+      () => marks.clear(),
+    );
+    menu = menuAt(event, text.markedMenu(marked.length), [...decisions, ...theming, ...removal]);
+  }
+
+  /** What a removal takes along: the whole color set when the grid shows one card per set. */
+  function removalScope(): RemovalScope {
+    return query.by_set ? "color_set" : "object";
+  }
+
+  /** Adds the marked cards shown to the theme being built, or starts one when there is none to go to. */
+  function addMarkedToTheme(): void {
+    if (!building || marked.length === 0) return;
+    void tray.addRun(selection, marked.map(asPick));
+  }
+
+  function startThemeWithMarked(): void {
+    if (!building || marked.length === 0) return;
+    void tray.start(selection, marked.map(asPick));
+  }
+
+  /** Asks to take the marked objects shown out of the library; the dialog says how many come with the game. */
+  function removeMarked(): void {
+    if (!marked.some((card) => card.removable)) return;
+    void app.requestRemoval(marked.map((card) => card.key), removalScope());
   }
 
   /** Takes a card out of the open theme when it is a member, and adds it otherwise. */
@@ -429,6 +482,7 @@
       r: () => void decideMarked("reject", query.by_set),
       l: () => void decideMarked("undecided", query.by_set),
       f: () => void decideMarked(null, query.by_set),
+      t: addMarkedToTheme,
       ArrowRight: () => moveMarking(1),
       ArrowLeft: () => moveMarking(-1),
     };
@@ -527,6 +581,25 @@
           <button type="button" class="button" disabled={marked.length === 0 || !listing?.themeable} onclick={() => void decideMarked("undecided", query.by_set)}>{text.later}</button>
           <button type="button" class="button" disabled={marked.length === 0} onclick={() => void decideMarked(null, query.by_set)}>
             {listing?.themeable ? text.followThemes : text.clearChoice}
+          </button>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="button"
+            title={building ? text.addToThemeHint(tray.theme?.name ?? null) : text.themesHoldScenery}
+            disabled={marked.length === 0 || !building}
+            onclick={addMarkedToTheme}
+          >
+            {text.addToTheme}
+          </button>
+          <button
+            type="button"
+            class="button"
+            title={text.removeMarkedHint}
+            disabled={!marked.some((card) => card.removable)}
+            onclick={removeMarked}
+          >
+            {text.removeMarked}
           </button>
         </MarkBar>
         <div class="scroller" use:keepScroll={active}>

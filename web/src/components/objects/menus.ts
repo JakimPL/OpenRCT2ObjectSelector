@@ -44,10 +44,40 @@ export function themeDecisionEntries(theme: ThemeCard, decide: (decision: ThemeD
   ];
 }
 
+/** One decision for every marked card; none is checked, as the cards may differ. */
+export function markedDecisionEntries(themeable: boolean, decide: (decision: Decision | null) => void): MenuEntry[] {
+  return (themeable ? OBJECT_CHOICES : PLAIN_CHOICES).map((choice) => ({
+    label: choice.label,
+    checked: null,
+    run: () => decide(choice.value),
+  }));
+}
+
+/** Adding the marked cards to the theme being built, or to a new one. */
+export function markedThemeEntries(theme: CustomThemeItem | null, add: () => void, start: () => void): MenuEntry[] {
+  const entries: MenuEntry[] = [null];
+  if (theme !== null) entries.push({ label: text.addTo(theme.name), checked: null, run: add });
+  entries.push({ label: text.newThemeWithMarked, checked: null, run: start });
+  return entries;
+}
+
+/** Marking or unmarking one card from its menu. */
+export function markEntries(marked: boolean, toggle: () => void): MenuEntry[] {
+  return [null, { label: marked ? text.unmark : text.mark, checked: null, run: toggle }];
+}
+
 /** A divider and the way out of the library, for cards that hold objects the user added. */
 export function removalEntries(key: string, removable: boolean, scope: RemovalScope): MenuEntry[] {
   if (!removable) return [];
   return [null, { label: text.removeFromLibrary, checked: null, run: () => void app.requestRemoval([key], scope) }];
+}
+
+/** The way out of the library for every marked card; cards that came with the game stay. */
+export function markedRemovalEntries(keys: string[], removable: boolean, scope: RemovalScope, clear: () => void): MenuEntry[] {
+  const entries: MenuEntry[] = [null];
+  if (removable) entries.push({ label: text.removeFromLibrary, checked: null, run: () => void app.requestRemoval(keys, scope) });
+  entries.push({ label: text.clearMarks, checked: null, run: clear });
+  return entries;
 }
 
 /** Removing a theme alone, and removing it with its custom objects; a built-in theme offers only its objects. */

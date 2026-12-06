@@ -454,6 +454,10 @@ export const text = {
     total === 1 ? "This object leaves your library:" : `These ${fmt(total)} objects leave your library:`,
   removeWhere: (folder: string) =>
     `The files move to ${folder}. OpenRCT2 stops loading them, and you can move them back by hand. Your choices about them are kept.`,
+  removeStaying: (count: number) =>
+    count === 1
+      ? "One of the marked objects comes with OpenRCT2, so it stays in the library."
+      : `${fmt(count)} of the marked objects come with OpenRCT2, so they stay in the library.`,
   removeAgain: "Parks that include these objects may bring them back when you open them in OpenRCT2.",
   remove: "Remove",
   removing: "Removing…",
@@ -690,6 +694,11 @@ export const text = {
     name === null ? "Starts a new theme of yours with the marked cards." : `Adds the marked cards to “${name}”.`,
   themesHoldScenery: "Only scenery can join a theme of yours.",
   removeMarked: "Remove…",
+  removeMarkedHint: "Takes the marked objects you added out of the library.",
+  mark: "Mark",
+  unmark: "Unmark",
+  markedMenu: (count: number) => `${fmt(count)} marked cards`,
+  newThemeWithMarked: "New theme with these objects",
   defaultParkName: "My park",
   errorPrefix: "Something went wrong:",
 };

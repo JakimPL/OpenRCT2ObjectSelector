@@ -611,3 +611,12 @@ button.bed:hover {
 ::-webkit-scrollbar-corner {
   background: var(--shade-light);
 }
+
+/* A grooved line between groups of buttons in a row. */
+.tool-divider {
+  align-self: stretch;
+  width: var(--pixel);
+  margin: calc(2 * var(--pixel));
+  background: var(--shade-mid-dark);
+  box-shadow: var(--pixel) 0 0 var(--shade-lighter);
+}

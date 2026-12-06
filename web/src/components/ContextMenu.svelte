@@ -48,6 +48,7 @@
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
+      event.stopPropagation();
       onClose();
     } else if (step !== 0) {
       event.preventDefault();
