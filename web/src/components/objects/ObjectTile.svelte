@@ -7,7 +7,12 @@
   interface Props {
     card: ObjectCard;
     index: number;
-    focused: boolean;
+    /** Whether this is the current card, the one the side panel shows and plain keys act on. */
+    cursor: boolean;
+    /** Whether the card is marked for an action on every marked card. */
+    marked: boolean;
+    /** Whether a Shift+click held right now would mark this card. */
+    wouldMark: boolean;
     flash: Flash | null;
     /** Whether a theme of yours is being built here, so members get a purple border. */
     building: boolean;
@@ -17,17 +22,26 @@
     onFocus: () => void;
     /** A Ctrl+click on the picture, which adds or removes the card from the theme being built. */
     onPick: (event: MouseEvent) => void;
+    /** A click on the card's box, or a Shift+click on its picture, which marks it or a run of cards. */
+    onMark: (event: MouseEvent) => void;
     onHover: (inside: boolean) => void;
     onKeep: () => void;
     onReject: () => void;
     onMenu: (event: MouseEvent) => void;
   }
 
-  let { card, index, focused, flash, building, member, candidate, onFocus, onPick, onHover, onKeep, onReject, onMenu }: Props = $props();
+  let { card, index, cursor, marked, wouldMark, flash, building, member, candidate, onFocus, onPick, onMark, onHover, onKeep, onReject, onMenu }: Props =
+    $props();
 
   function click(event: MouseEvent): void {
     if (event.ctrlKey || event.metaKey) onPick(event);
+    else if (event.shiftKey) onMark(event);
     else onFocus();
+  }
+
+  /** Keeps Shift+click from selecting the text between two cards. */
+  function press(event: MouseEvent): void {
+    if (event.shiftKey) event.preventDefault();
   }
   let fromTheme = $derived(card.origin === "theme" && card.state !== "undecided");
 </script>
@@ -35,15 +49,18 @@
 <article
   id="card-{index}"
   class="tile {ringClass(card)} {flash ? `flash-${flash}` : ''}"
-  class:focused
-  class:dimmed={card.state === "reject" && !focused}
+  class:cursor
+  class:marked
+  class:would-mark={wouldMark}
+  class:dimmed={card.state === "reject" && !cursor}
   class:member={building && member}
   class:candidate
   oncontextmenu={onMenu}
   onpointerenter={() => onHover(true)}
   onpointerleave={() => onHover(false)}
 >
-  <button type="button" class="bed picture" aria-label={card.name} onclick={click}>
+  <button type="button" class="box" role="checkbox" aria-checked={marked} aria-label={text.markCard(card.name)} onmousedown={press} onclick={onMark}></button>
+  <button type="button" class="bed picture" aria-label={card.name} onmousedown={press} onclick={click}>
     <Sprite source={card.thumbnail} width={156} height={116} maximumScale={2} />
   </button>
   <span class="name">{card.name}</span>
@@ -71,11 +88,31 @@
     box-shadow: var(--bevel-raised);
   }
 
-  article.focused {
+  /* Yellow means "you are working on this": a solid frame for a marked card, a dotted line for the current one. */
+  article.marked {
     box-shadow:
       var(--bevel-raised),
       0 0 0 var(--pixel) var(--ink),
       0 0 0 calc(3 * var(--pixel)) var(--attention);
+  }
+
+  article.cursor .picture {
+    outline: var(--pixel) dotted var(--attention);
+    outline-offset: calc(-3 * var(--pixel));
+  }
+
+  /* What a Shift+click would mark is dashed, as a dashed purple frame is what a Ctrl+click would add. */
+  article.would-mark::before {
+    content: "";
+    position: absolute;
+    inset: calc(-3 * var(--pixel));
+    z-index: 1;
+    border: calc(2 * var(--pixel)) dashed var(--attention);
+    pointer-events: none;
+  }
+
+  article.member.would-mark::before {
+    border-width: var(--pixel);
   }
 
   /* The theme border sits outside the tile, so it combines with the decision ring drawn inside it. */
@@ -94,8 +131,8 @@
       inset 0 0 0 1px var(--ink);
   }
 
-  /* A focused member keeps both marks in the focus band: ink, then the theme's purple, then the focus yellow. */
-  article.member.focused {
+  /* A marked member keeps both frames in one band: ink, then the theme's purple, then the yellow. */
+  article.member.marked {
     box-shadow:
       var(--bevel-raised),
       0 0 0 var(--pixel) var(--ink),
@@ -103,7 +140,7 @@
       0 0 0 calc(3 * var(--pixel)) var(--attention);
   }
 
-  article.member.focused::after {
+  article.member.marked::after {
     border-color: transparent;
     box-shadow: none;
   }
@@ -125,6 +162,38 @@
     height: 124px;
     border: 0;
     padding: 0;
+  }
+
+  /* The box shows only while the card is pointed at or focused, so the frame alone tells which cards are marked. */
+  .box {
+    position: absolute;
+    top: calc(5 * var(--pixel));
+    left: calc(5 * var(--pixel));
+    z-index: 1;
+    width: calc(10 * var(--pixel));
+    height: calc(10 * var(--pixel));
+    padding: 0;
+    border: 0;
+    display: grid;
+    place-items: center;
+    font-size: calc(10 * var(--pixel));
+    line-height: 1;
+    color: var(--paper);
+    background: var(--shade-mid-light);
+    box-shadow:
+      inset var(--pixel) var(--pixel) 0 var(--shade-dark),
+      inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) 0 var(--shade-lighter),
+      0 0 0 var(--pixel) var(--ink);
+    visibility: hidden;
+  }
+
+  article:hover .box,
+  article:focus-within .box {
+    visibility: visible;
+  }
+
+  .box[aria-checked="true"]::after {
+    content: "✓";
   }
 
   .name {

@@ -5,6 +5,7 @@
   import { app, COLOR_LISTINGS, RIDE_LISTINGS } from "../../lib/app.svelte";
   import { recall, remember } from "../../lib/storage";
   import { colorsText, issueLabels, listingGroupNames, listingNames, statusLabels, text } from "../../lib/messages";
+  import { Marks } from "../../lib/marks.svelte";
   import { PagedList } from "../../lib/paged.svelte";
   import { tray, type Pick } from "../../lib/theme-tray.svelte";
   import type {
@@ -22,9 +23,10 @@
   import { visible } from "../../lib/visible";
   import GroupBox from "../GroupBox.svelte";
   import Icon from "../Icon.svelte";
+  import MarkBar from "../MarkBar.svelte";
   import Window from "../Window.svelte";
   import ContextMenu from "../ContextMenu.svelte";
-  import { decisionMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
+  import { decisionMessage, decisionsMessage, flashOf, optimistic, reversals, type Flash } from "./decisions";
   import { decisionEntries, menuAt, removalEntries, themeBuildingEntries, type OpenMenu } from "./menus";
   import FilesPanel from "./FilesPanel.svelte";
   import ObjectPanel from "./ObjectPanel.svelte";
@@ -100,6 +102,8 @@
   let held = $state({ ctrl: false, shift: false });
   /** The card Ctrl+clicked last, where a Ctrl+Shift+click run starts. */
   let anchorKey = $state<string | null>(null);
+  /** Cards marked for an action on all of them, kept for each kind of object. */
+  const marks = new Marks(initialQuery.listing);
 
   let listings = $derived(
     (app.summary?.listings ?? []).filter((item) => (item.group === "rides") === inRides && belongsHere(item.listing)),
@@ -120,6 +124,22 @@
     if (!building || !held.ctrl || hovered === null || pointed === undefined) return new Set();
     if (!held.shift || anchorIndex < 0) return new Set([pointed.key]);
     return new Set(runFrom(anchorIndex, hovered).filter((card) => !tray.members.has(card.key)).map((card) => card.key));
+  });
+  /** The cards a Shift+click would mark; Ctrl takes over when both are held, as Ctrl+Shift+click builds a theme. */
+  let wouldMark = $derived.by((): ReadonlySet<string> => {
+    if (held.ctrl || !held.shift || hovered === null) return new Set();
+    return marks.wouldMark(objects.items, hovered);
+  });
+  let marked = $derived(marks.shown(objects.items));
+
+  $effect(() => {
+    const listingShown = query.listing;
+    untrack(() => marks.switchTo(listingShown));
+  });
+
+  $effect(() => {
+    const removed = app.removed;
+    untrack(() => marks.drop(removed));
   });
 
   /** Keeps the tray in step with saved changes, from this page or another. */
@@ -249,6 +269,25 @@
     return objects.items.slice(Math.min(start, end), Math.max(start, end) + 1);
   }
 
+  /** The box marks or unmarks a card; Shift+click marks every card from the one marked or unmarked last. */
+  function markCard(event: MouseEvent, index: number): void {
+    const card = objects.items[index];
+    if (card === undefined) return;
+    if (event.shiftKey) marks.markRun(objects.items, index);
+    else marks.toggle(card.key);
+  }
+
+  /** Shift+arrows: marks the current card and the next one, so holding Shift while moving marks a run. */
+  function moveMarking(step: number): void {
+    const current = objects.items[focus];
+    if (current !== undefined) marks.add([current.key]);
+    move(step);
+    const next = objects.items[focus];
+    if (next === undefined) return;
+    marks.add([next.key]);
+    marks.anchor = next.key;
+  }
+
   /** Ctrl+click adds or removes a card; with Shift it adds every card from the last Ctrl+clicked one. */
   function pickCard(event: MouseEvent, index: number): void {
     const card = objects.items[index];
@@ -282,8 +321,10 @@
     move(1);
   }
 
+  /** Follows the modifier keys from keys and pointer moves alike, so a key let go elsewhere never sticks. */
   function track(event: KeyboardEvent | MouseEvent): void {
-    held = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl !== held.ctrl || event.shiftKey !== held.shift) held = { ctrl, shift: event.shiftKey };
   }
 
   function closeMenu(): void {
@@ -329,26 +370,69 @@
     app.changed();
   }
 
+  /** Saves one decision for every marked card shown, with one notice and one undo; a failed save puts them back. */
+  async function decideMarked(decision: Decision | null, allColors: boolean): Promise<void> {
+    const cards = marks.shown(objects.items);
+    if (cards.length === 0) return;
+    for (const card of cards) {
+      objects.patch(card.key, optimistic(decision));
+      flash(card.key, flashOf(decision));
+    }
+    const saved = await app.save(async () => {
+      const result = await api.decideObjects(selection, cards.map((card) => card.key), decision, allColors);
+      app.notify(decisionsMessage(Object.keys(result.previous).length, decision), () =>
+        api.restoreObjects(selection, reversals(result.previous, decision)),
+      );
+    });
+    if (!saved) for (const card of cards) objects.patch(card.key, card);
+    app.changed();
+  }
+
+  /** Esc clears the marks first, and closes the theme tray once nothing is marked. */
+  function escape(): void {
+    if (menu !== null) return;
+    if (marks.keys.size > 0) marks.clear();
+    else if (!isRides && tray.theme !== null) tray.close();
+  }
+
   function onKey(event: KeyboardEvent): void {
     track(event);
     const target = event.target as HTMLElement;
-    const blocked = !active || app.dialogOpen || event.ctrlKey || event.metaKey || event.altKey;
-    if (TYPING_TARGETS.has(target.tagName) || blocked) return;
-    const actions: Record<string, () => void> = {
+    if (TYPING_TARGETS.has(target.tagName) || !active || app.dialogOpen || event.altKey) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (event.ctrlKey || event.metaKey) {
+      if (key !== "a") return;
+      event.preventDefault();
+      marks.add(objects.items.map((card) => card.key));
+      return;
+    }
+    const shared: Record<string, () => void> = {
+      z: () => void app.undoLast(),
+      " ": () => {
+        if (focused !== null) marks.toggle(focused.key);
+      },
+      Escape: escape,
+    };
+    const single: Record<string, () => void> = {
       k: () => void decide(focus, "keep", false),
       a: () => void decide(focus, "keep", true),
       r: () => void decide(focus, "reject", query.by_set),
       l: () => void decide(focus, "undecided", query.by_set),
       f: () => void decide(focus, null, query.by_set),
-      z: () => void app.undoLast(),
       t: pickFocused,
-      Escape: () => {
-        if (!isRides && menu === null && tray.theme !== null) tray.close();
-      },
       ArrowRight: () => move(1),
       ArrowLeft: () => move(-1),
     };
-    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    const several: Record<string, () => void> = {
+      k: () => void decideMarked("keep", false),
+      a: () => void decideMarked("keep", true),
+      r: () => void decideMarked("reject", query.by_set),
+      l: () => void decideMarked("undecided", query.by_set),
+      f: () => void decideMarked(null, query.by_set),
+      ArrowRight: () => moveMarking(1),
+      ArrowLeft: () => moveMarking(-1),
+    };
+    const action = shared[key] ?? (event.shiftKey ? several : single)[key];
     if (action) {
       event.preventDefault();
       action();
@@ -356,7 +440,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={track} onblur={() => (held = { ctrl: false, shift: false })} />
+<svelte:window onkeydown={onKey} onkeyup={track} onpointermove={track} onblur={() => (held = { ctrl: false, shift: false })} />
 
 <div class="layout">
   <div class="column">
@@ -431,6 +515,20 @@
             </div>
           {/if}
         </div>
+        <MarkBar
+          shown={objects.items.length}
+          marked={marked.length}
+          waiting={marks.waiting(objects.items)}
+          onToggleAll={() => marks.toggleAll(objects.items)}
+          onClear={() => marks.clear()}
+        >
+          <button type="button" class="button keep" disabled={marked.length === 0} onclick={() => void decideMarked("keep", false)}>{text.keep}</button>
+          <button type="button" class="button reject" disabled={marked.length === 0} onclick={() => void decideMarked("reject", query.by_set)}>{text.reject}</button>
+          <button type="button" class="button" disabled={marked.length === 0 || !listing?.themeable} onclick={() => void decideMarked("undecided", query.by_set)}>{text.later}</button>
+          <button type="button" class="button" disabled={marked.length === 0} onclick={() => void decideMarked(null, query.by_set)}>
+            {listing?.themeable ? text.followThemes : text.clearChoice}
+          </button>
+        </MarkBar>
         <div class="scroller" use:keepScroll={active}>
           <div class="grid">
             {#each objects.items as card, index (card.key)}
@@ -440,7 +538,9 @@
               <ObjectTile
                 {card}
                 {index}
-                focused={index === focus && shownKey === null}
+                cursor={index === focus && shownKey === null}
+                marked={marks.has(card.key)}
+                wouldMark={wouldMark.has(card.key)}
                 flash={flashes[card.key] ?? null}
                 {building}
                 member={tray.theme !== null && tray.members.has(card.key)}
@@ -450,6 +550,7 @@
                   shownKey = null;
                 }}
                 onPick={(event) => pickCard(event, index)}
+                onMark={(event) => markCard(event, index)}
                 onHover={(inside) => {
                   if (inside) hovered = index;
                   else if (hovered === index) hovered = null;

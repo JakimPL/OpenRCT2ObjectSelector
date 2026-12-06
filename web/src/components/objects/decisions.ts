@@ -38,6 +38,20 @@ export function flashOf(decision: Decision | null): Flash {
   return decision === "keep" || decision === "reject" ? decision : "neutral";
 }
 
+/** The notice after one decision saved for several cards; ``count`` is the objects it changed. */
+export function decisionsMessage(count: number, decision: Decision | null): string {
+  switch (decision) {
+    case "keep":
+      return text.toastKeptMany(count);
+    case "reject":
+      return text.toastRejectedMany(count);
+    case "undecided":
+      return text.toastLaterMany(count);
+    case null:
+      return text.toastFollowsMany(count);
+  }
+}
+
 export function decisionMessage(name: string, decision: Decision | null, colors: number): string {
   const subject = colors > 1 ? text.withColors(name, colors) : `“${name}”`;
   switch (decision) {
