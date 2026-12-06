@@ -58,7 +58,6 @@
   let overwrite = $state(false);
   let busy = $state(false);
   let preview = $state<ExportResult | null>(null);
-  let written = $state<ExportResult | null>(null);
   let failure = $state<string | null>(null);
   let loaded = $state(false);
   /** The settings as last read or saved, so opening the dialog writes nothing until something changes. */
@@ -66,8 +65,7 @@
 
   let settings = $derived<ExportSettings>({ name, park, ...options });
   let folders = $derived([...new Set(parks.map((item) => item.folder))]);
-  let shown = $derived(written ?? preview);
-  let rows = $derived(OUTCOMES.filter((outcome) => shown?.outcomes[outcome]?.length));
+  let rows = $derived(OUTCOMES.filter((outcome) => preview?.outcomes[outcome]?.length));
   let noRoom = $derived((preview?.outcomes.over_limit?.length ?? 0) > 0);
   let blocked = $derived(busy || !park || !name.trim() || noRoom || ((preview?.exists ?? false) && !overwrite));
 
@@ -117,7 +115,6 @@
         try {
           const result = await api.exportPark(selection, request);
           preview = result;
-          written = null;
           failure = null;
         } catch (error) {
           preview = null;
@@ -137,7 +134,9 @@
     busy = true;
     failure = null;
     try {
-      written = await api.exportPark(selection, { ...settings, overwrite, dry_run: false });
+      const result = await api.exportPark(selection, { ...settings, overwrite, dry_run: false });
+      close();
+      app.exported = result;
     } catch (error) {
       failure = error instanceof Error ? error.message : text.errorPrefix;
     } finally {
@@ -152,7 +151,6 @@
     <button type="button" class="window-close" aria-label={text.close} onclick={close}>✕</button>
   </div>
   <div class="window-page body">
-    {#if parks.length === 0}<p class="notice bad">{text.noTemplates}</p>{/if}
     <div class="fields">
       <label>
         {text.startFrom}
@@ -176,9 +174,12 @@
       <OptionGroup title={text.keptPassiveTitle} options={text.keptPassiveOptions} order={PASSIVE} value={options.kept_passive} onChange={(value) => (options.kept_passive = value)} />
     </div>
     <section class="preview" aria-label={text.preview} aria-live="polite">
-      <h2>{written ? text.exportDone : text.preview}</h2>
-      {#if shown}
-        <span>{written ? text.exportedTo(shown.path) : text.exportWillWrite(shown.path)}</span>
+      <h2>{text.preview}</h2>
+      {#if loaded && parks.length === 0}
+        <p class="notice bad">{text.noTemplates}</p>
+      {:else if preview}
+        {@const shown = preview}
+        <span>{text.exportWillWrite(shown.path)}</span>
         {#if rows.length === 0}<span class="faint">{text.nothingChanges}</span>{/if}
         {#each rows as outcome (outcome)}
           {@const names = shown.outcomes[outcome] ?? []}
@@ -189,18 +190,18 @@
         {/each}
         <span class="faint">{text.exportUntouched(shown.already_present, shown.skipped)}</span>
         {#if !shown.rides_exact}<p class="notice bad">{text.ridesNotExact}</p>{/if}
-        {#if shown.tabs.length > 0}<p class="notice">{written ? text.tabsWritten(shown.tabs) : text.tabsPending(shown.tabs)}</p>{/if}
-        {#if shown.palettes.length > 0}<p class="notice">{written ? colorsText.palettesWritten(shown.palettes) : colorsText.palettesPending(shown.palettes)}</p>{/if}
+        {#if shown.tabs.length > 0}<p class="notice">{text.tabsPending(shown.tabs)}</p>{/if}
+        {#if shown.palettes.length > 0}<p class="notice">{colorsText.palettesPending(shown.palettes)}</p>{/if}
       {:else if !failure}
         <span class="faint">{text.loading}</span>
       {/if}
     </section>
-    {#if preview?.exists && !written}
-      <label class="check"><input type="checkbox" bind:checked={overwrite} />{text.replaceExisting}</label>
-    {/if}
-    {#if failure}<p class="notice bad" role="alert">{failure}</p>{/if}
+    <label class="check" class:faint={!preview?.exists}>
+      <input type="checkbox" bind:checked={overwrite} disabled={!preview?.exists} />{text.replaceExisting}
+    </label>
+    <p class="failure lines" style:--lines={2} role="alert">{failure ?? ""}</p>
     <div class="foot">
-      <button type="button" class="button" onclick={close}>{written ? text.close : text.cancel}</button>
+      <button type="button" class="button" onclick={close}>{text.cancel}</button>
       <button type="button" class="button primary" disabled={blocked} onclick={exportPark}>
         <Icon name="download" />{busy ? text.exporting : text.exportLandscape}
       </button>
@@ -235,10 +236,13 @@
     gap: calc(2 * var(--pixel));
   }
 
+  /* A fixed height, so the dialog keeps its size and place whatever the preview lists. */
   .preview {
     display: flex;
     flex-direction: column;
     gap: calc(2 * var(--pixel));
+    height: min(40vh, calc(150 * var(--pixel)));
+    overflow-y: auto;
     padding: calc(3 * var(--pixel)) calc(4 * var(--pixel));
     background: var(--shade-mid-light);
     box-shadow: var(--bevel-inset);
@@ -270,6 +274,11 @@
     align-items: center;
     gap: calc(4 * var(--pixel));
     cursor: pointer;
+  }
+
+  .failure {
+    margin: 0;
+    color: var(--reject);
   }
 
   .foot {

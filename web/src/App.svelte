@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
 
   import AboutDialog from "./components/AboutDialog.svelte";
+  import ErrorNotice from "./components/ErrorNotice.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
+  import ExportedDialog from "./components/ExportedDialog.svelte";
   import Header from "./components/Header.svelte";
   import OptionsDialog from "./components/OptionsDialog.svelte";
   import RemovalDialog from "./components/RemovalDialog.svelte";
@@ -26,9 +28,6 @@
 
 <div class="shell">
   <Header />
-  {#if app.error}
-    <p class="error scheme-red raised" role="alert">{text.errorPrefix} {app.error}</p>
-  {/if}
   {#if app.selection !== null}
     {#if app.visited.includes("themes")}
       <div class="page" class:shown={app.view === "themes"}>
@@ -52,11 +51,15 @@
   {/if}
   <StatusBar />
   <Toast />
+  <ErrorNotice />
   {#if app.selectionsOpen}
     <SelectionsDialog />
   {/if}
   {#if app.exportOpen && app.selection !== null}
     <ExportDialog selection={app.selection} />
+  {/if}
+  {#if app.exported !== null}
+    <ExportedDialog result={app.exported} />
   {/if}
   {#if app.optionsOpen}
     <OptionsDialog />
@@ -92,10 +95,5 @@
     flex: 1;
     min-height: 0;
     display: flex;
-  }
-
-  .error {
-    margin: 0;
-    padding: calc(3 * var(--pixel)) calc(6 * var(--pixel));
   }
 </style>

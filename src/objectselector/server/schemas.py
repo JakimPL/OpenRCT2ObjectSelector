@@ -475,9 +475,13 @@ class ExportBody(Schema):
 
 
 class ExportResult(Schema):
-    """What an export did or would do: object names per outcome, and whether the file was written."""
+    """What an export did or would do: object names per outcome, and whether the file was written.
+
+    ``park`` names the written park the way the park list does, so the editor can ask to show it in a folder.
+    """
 
     path: str
+    park: str
     written: bool
     exists: bool
     outcomes: dict[Outcome, list[str]]
@@ -486,6 +490,10 @@ class ExportResult(Schema):
     rides_exact: bool
     tabs: list[str]
     palettes: list[str]
+
+
+class ParkName(Schema):
+    park: str
 
 
 class ErrorBody(Schema):

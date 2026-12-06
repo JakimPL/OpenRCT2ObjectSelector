@@ -328,6 +328,8 @@ export interface ExportRequest extends ExportSettings {
 
 export interface ExportResult {
   path: string;
+  /** The written park as the park list names it, for showing it in a folder. */
+  park: string;
   written: boolean;
   exists: boolean;
   outcomes: Partial<Record<Outcome, string[]>>;

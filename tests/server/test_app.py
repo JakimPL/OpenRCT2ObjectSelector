@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
@@ -148,6 +149,7 @@ class TestEditorScenario:
         result = client.post("/api/selections/1/export", json=body).json()
         assert result["written"] and sorted(result["outcomes"]) == ["added"]
         assert Path(result["path"]) == settings.openrct2.landscape_directory / "Mine.park"
+        assert result["park"] == "landscape/Mine.park"
         assert (settings.openrct2.landscape_directory / "Mine.park").is_file()
         assert client.post("/api/selections/1/export", json=body | {"dry_run": True}).json()["exists"]
         assert client.post("/api/selections/1/export", json=body).status_code == 409
@@ -576,3 +578,27 @@ def test_the_standard_palette_has_every_game_color(client: TestClient) -> None:
     colors = client.get("/api/palettes/standard").json()
     assert len(colors) == 256
     assert colors[255] == [255, 255, 255]
+
+
+class TestRevealScenario:
+    """Shows an exported park in the file manager, only for the computer running the editor."""
+
+    def test_a_local_page_opens_the_folder(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        shown: list[Path] = []
+        monkeypatch.setattr("objectselector.server.app.reveal", shown.append)
+        local = TestClient(client.app, headers={CLIENT_HEADER: "local"}, client=("127.0.0.1", 50000))
+        assert local.post("/api/parks/reveal", json={"park": "landscape/Empty.park"}).status_code == 204
+        assert [path.name for path in shown] == ["Empty.park"]
+        assert local.post("/api/parks/reveal", json={"park": "landscape/Nope.park"}).status_code == 404
+
+    def test_another_device_is_refused(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        shown: list[Path] = []
+        monkeypatch.setattr("objectselector.server.app.reveal", shown.append)
+        assert client.post("/api/parks/reveal", json={"park": "landscape/Empty.park"}).status_code == 403
+        assert not shown
+
+
+def test_malformed_requests_are_logged(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING):
+        assert client.post("/api/parks/reveal", json={}).status_code == 422
+    assert "Refused POST /api/parks/reveal" in caplog.text

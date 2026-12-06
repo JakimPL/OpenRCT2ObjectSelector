@@ -95,6 +95,8 @@ NOT_A_PALETTE: Final = "“{name}” isn’t a palette, so a palette can’t sta
 NOT_ADOPTABLE_PALETTE: Final = "“{name}” wasn’t made with Object Selector, so it can’t become a palette of yours."
 NO_PICTURE: Final = "“{name}” has no picture to try the palette on."
 NO_RIDE_COLORS: Final = "Your OpenRCT2 installation has no palette file, so the ride colors can't be shown."
+NO_FILE_MANAGER: Final = "No program to open folders was found on this computer."
+REMOTE_REVEAL: Final = "The folder can only be opened on the computer running the editor."
 NEW_PALETTE_NAME: Final = "New palette"
 COPY_PALETTE_NAME: Final = "Copy of {name}"
 

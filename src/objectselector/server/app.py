@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -5,12 +6,15 @@ from pathlib import Path
 from typing import Annotated, Final
 
 from fastapi import APIRouter, FastAPI, Header, Query, Request, Response, WebSocket
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from objectselector import messages
 from objectselector.browse.importing import ImportOptions
 from objectselector.browse.palettes import palette_keys
+from objectselector.browse.parks import ParkFile
 from objectselector.browse.queries import ObjectQuery, RideFilter, ThemeQuery, find_objects, find_themes
 from objectselector.browse.selection import kept_counts
 from objectselector.browse.service import EditorService
@@ -20,6 +24,7 @@ from objectselector.custom_palettes.recipe import Adjustment, PaletteRecipe
 from objectselector.custom_palettes.ride_colors import RideColorTable
 from objectselector.custom_palettes.samples import SAMPLES, SampleGroup
 from objectselector.decisions.model import RestoreOutcome, Reversal
+from objectselector.desktop import reveal
 from objectselector.errors import (
     CustomPaletteExistsError,
     CustomThemeExistsError,
@@ -27,6 +32,7 @@ from objectselector.errors import (
     IconNotMemberError,
     InvalidParkNameError,
     InvalidThemeDecisionError,
+    NoFileManagerError,
     NoPictureError,
     NoRideColorsError,
     NotAdoptableError,
@@ -37,6 +43,7 @@ from objectselector.errors import (
     ObjectLimitError,
     OutsideObjectFolderError,
     ParkFormatError,
+    RemoteRevealError,
     SelectionExistsError,
     SelectorError,
     UnknownCustomPaletteError,
@@ -88,6 +95,7 @@ from objectselector.server.schemas import (
     PalettePreviewBody,
     PaletteStart,
     ParkItem,
+    ParkName,
     RemovalBody,
     RemovalResult,
     RemovedObject,
@@ -103,7 +111,10 @@ from objectselector.server.schemas import (
     ThemeListParameters,
 )
 
+logger = logging.getLogger(__name__)
+
 PNG_TYPE: Final = "image/png"
+LOCAL_HOSTS: Final = frozenset({"127.0.0.1", "::1", "localhost"})
 FONT_TYPE: Final = "font/ttf"
 IMAGE_CACHE_HEADER: Final = {"Cache-Control": "max-age=86400"}
 ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
@@ -113,6 +124,8 @@ ERROR_STATUS: Final[dict[type[SelectorError], int]] = {
     UnknownCustomThemeError: 404,
     UnknownCustomPaletteError: 404,
     NoPictureError: 404,
+    RemoteRevealError: 403,
+    NoFileManagerError: 501,
     NoRideColorsError: 404,
     SelectionExistsError: 409,
     CustomThemeExistsError: 409,
@@ -237,8 +250,10 @@ def exports_router(service: EditorService) -> APIRouter:
                 selection, park=body.park, name=body.name, options=options, overwrite=body.overwrite
             )
         report = outcome.injection.report
+        folder = service.exports.parks.find(body.park).folder
         return ExportResult(
             path=str(outcome.destination),
+            park=ParkFile(folder=folder, path=outcome.destination).identifier,
             written=not body.dry_run,
             exists=exists,
             outcomes=report.names,
@@ -502,6 +517,13 @@ def files_router(service: EditorService, images: ImageProvider) -> APIRouter:
             for park in service.exports.parks.listing()
         ]
 
+    @router.post("/parks/reveal", status_code=204)
+    def reveal_park(body: ParkName, request: Request) -> None:
+        """Opens the folder of a listed park on the computer running the editor, which only that computer sees."""
+        if request.client is None or request.client.host not in LOCAL_HOSTS:
+            raise RemoteRevealError()
+        reveal(service.exports.parks.find(body.park).path)
+
     @router.get("/rides")
     def ride_facets() -> RideFacets:
         return presenters.ride_facets(service.view)
@@ -563,6 +585,12 @@ def create_app(context: AppContext, web_directory: Path) -> FastAPI:
     @app.exception_handler(SelectorError)
     def handle_selector_error(_: Request, error: SelectorError) -> JSONResponse:
         return JSONResponse(status_code=error_status(error), content=ErrorBody(message=str(error)).model_dump())
+
+    @app.exception_handler(RequestValidationError)
+    async def log_refused_request(request: Request, error: RequestValidationError) -> JSONResponse:
+        """Logs requests the editor itself sent malformed, which the page leaves unmentioned."""
+        logger.warning("Refused %s %s: %s", request.method, request.url.path, error.errors())
+        return await request_validation_exception_handler(request, error)
 
     @app.websocket("/api/live")
     async def live(socket: WebSocket) -> None:

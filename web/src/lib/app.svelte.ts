@@ -4,7 +4,7 @@ import { LiveConnection } from "./live.svelte";
 import { text } from "./messages";
 import { options } from "./options.svelte";
 import { recall, remember } from "./storage";
-import type { ChangeMessage, Listing, RemovalResult, RemovalScope, RestoreOutcome, Selection, Summary } from "./types";
+import type { ChangeMessage, ExportResult, Listing, RemovalResult, RemovalScope, RestoreOutcome, Selection, Summary } from "./types";
 
 export type View = "themes" | "objects" | "rides" | "colors";
 
@@ -77,6 +77,7 @@ class AppState {
   error = $state<string | null>(null);
   revision = $state(0);
   exportOpen = $state(false);
+  exported = $state<ExportResult | null>(null);
   selectionsOpen = $state(false);
   optionsOpen = $state(false);
   aboutOpen = $state(false);
@@ -304,11 +305,15 @@ class AppState {
     this.toastTimer = setTimeout(() => (this.toast = null), TOAST_DURATION);
   }
 
+  /** Runs ``action``, telling the person about failures they can understand; the editor's own slips go to the console. */
   async guard(action: () => Promise<void>): Promise<void> {
     try {
-      this.error = null;
       await action();
     } catch (error) {
+      if (error instanceof ApiError && !error.explained) {
+        console.warn(error);
+        return;
+      }
       this.error = describe(error);
     }
   }

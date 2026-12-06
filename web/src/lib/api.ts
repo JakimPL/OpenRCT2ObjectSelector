@@ -41,10 +41,12 @@ import type {
 } from "./types";
 
 /** A request the server refused; ``status`` is the HTTP status, 404 for something that no longer exists. */
+/** A refused request. ``explained`` tells whether the editor gave a reason a person can read and act on. */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly explained: boolean,
   ) {
     super(message);
   }
@@ -68,9 +70,8 @@ async function request<Result>(path: string, init: RequestInit = {}): Promise<Re
   const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    const message =
-      body !== null && typeof body === "object" && "message" in body ? String(body.message) : response.statusText;
-    throw new ApiError(message, response.status);
+    const explained = body !== null && typeof body === "object" && "message" in body;
+    throw new ApiError(explained ? String(body.message) : response.statusText, response.status, explained);
   }
   if (response.status === 204) return undefined as Result;
   return (await response.json()) as Result;
@@ -91,6 +92,7 @@ export const api = {
     request<Selection>(`${base(selection)}/duplicate`, { method: "POST", body: JSON.stringify({ name }) }),
   deleteSelection: (selection: number) => request<void>(base(selection), { method: "DELETE" }),
   parks: () => request<ParkItem[]>("/api/parks"),
+  revealPark: (park: string) => request<void>("/api/parks/reveal", { method: "POST", body: JSON.stringify({ park }) }),
   importSelection: (name: string, park: string, options: ImportOptions) =>
     request<ImportResult>("/api/selections/import", {
       method: "POST",
