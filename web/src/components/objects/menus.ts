@@ -47,20 +47,20 @@ export function themeDecisionEntries(theme: ThemeCard, decide: (decision: ThemeD
 /** A divider and the way out of the library, for cards that hold objects the user added. */
 export function removalEntries(key: string, removable: boolean, scope: RemovalScope): MenuEntry[] {
   if (!removable) return [];
-  return [null, { label: text.removeFromLibrary, checked: null, run: () => void app.requestRemoval(key, scope) }];
+  return [null, { label: text.removeFromLibrary, checked: null, run: () => void app.requestRemoval([key], scope) }];
 }
 
 /** Removing a theme alone, and removing it with its custom objects; a built-in theme offers only its objects. */
 export function themeRemovalEntries(theme: ThemeCard): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (theme.removable) {
-    entries.push({ label: text.removeTheme, checked: null, run: () => void app.requestRemoval(theme.key, "object") });
+    entries.push({ label: text.removeTheme, checked: null, run: () => void app.requestRemoval([theme.key], "object") });
   }
   if (theme.custom_members > 0) {
     entries.push({
       label: theme.removable ? text.removeThemeWithObjects : text.removeThemeObjects,
       checked: null,
-      run: () => void app.requestRemoval(theme.key, "theme_and_objects"),
+      run: () => void app.requestRemoval([theme.key], "theme_and_objects"),
     });
   }
   return entries.length > 0 ? [null, ...entries] : [];

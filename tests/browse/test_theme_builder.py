@@ -41,7 +41,7 @@ class TestCustomThemeScenario:
         key = service.yours.themes.create("Village", origin=ME).key
         assert service.snapshot(selection).state.objects[TOWER].state == State.UNDECIDED
         add(service, key, TOWER)
-        service.decide_theme(selection, key, Decision.KEEP, origin=ME)
+        service.decide_themes(selection, {key: Decision.KEEP}, origin=ME)
         state = service.snapshot(selection).state
         assert state.objects[TOWER] == Resolution(state=State.KEEP, origin=Origin.THEME)
         assert state.objects[RED].state == State.UNDECIDED
@@ -81,7 +81,7 @@ class TestCustomThemeScenario:
         key = service.yours.themes.create("Village", origin=ME).key
         add(service, key, TOWER)
         for chosen in (selection, other):
-            service.decide_theme(chosen, key, Decision.KEEP, origin=ME)
+            service.decide_themes(chosen, {key: Decision.KEEP}, origin=ME)
         service.yours.themes.delete(key, origin=ME)
         for chosen in (selection, other):
             assert service.decisions.theme_decisions(chosen) == {}
@@ -109,7 +109,7 @@ class TestCustomThemeScenario:
     def test_removed_objects_leave_themes_of_yours(self, service: EditorService) -> None:
         key = service.yours.themes.create("Village", origin=ME).key
         add(service, key, TOWER, RED)
-        service.remove_from_library(TOWER, RemovalScope.OBJECT, origin=ME)
+        service.remove_from_library([TOWER], RemovalScope.OBJECT, origin=ME)
         assert service.view.theme(key).members == [RED]
         assert service.yours.themes.store.theme(key).members == (TOWER, RED)
 
@@ -119,7 +119,7 @@ class TestAdoptScenario:
 
     def test_an_exported_group_becomes_a_theme_of_yours(self, shared_service: EditorService) -> None:
         selection = shared_service.create("Park", origin=ME).identifier
-        shared_service.decide_theme(selection, SHARED_GROUP, Decision.KEEP, origin=ME)
+        shared_service.decide_themes(selection, {SHARED_GROUP: Decision.KEEP}, origin=ME)
         adopted = shared_service.yours.themes.adopt(SHARED_GROUP, origin=ME)
         assert (adopted.key, adopted.name) == (custom_key(SHARED_TOKEN), "Shared village")
         assert (set(adopted.members), adopted.icon) == ({TOWER, RED}, RED)

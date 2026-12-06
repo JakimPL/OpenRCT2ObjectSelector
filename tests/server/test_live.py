@@ -71,7 +71,7 @@ class TestLiveScenario:
 
     def test_a_library_removal_reaches_every_page(self, client: TestClient) -> None:
         with client.websocket_connect(LIVE) as socket:
-            body = {"key": FENCE, "scope": "object", "dry_run": False}
+            body = {"keys": [FENCE], "scope": "object", "dry_run": False}
             client.post("/api/library/removals", json=body, headers={CLIENT_HEADER: OTHER_EDITOR})
             change = next_change(socket)
             assert (change["kind"], change["selection"], change["keys"]) == ("library", 0, [FENCE])

@@ -205,6 +205,11 @@ export interface ObjectDecisionResult {
   previous: Record<string, Decision | null>;
 }
 
+/** The decisions a change for several objects or themes replaced, for its undo. */
+export interface DecisionsResult {
+  previous: Record<string, Decision | null>;
+}
+
 export interface ThemeDecisionResult {
   theme: ThemeCard;
   previous: ThemeDecision | null;
@@ -236,6 +241,8 @@ export type RemovalScope = "object" | "color_set" | "theme_and_objects";
 export interface RemovalResult {
   objects: { key: string; name: string }[];
   files: number;
+  /** How many of the named objects ship with OpenRCT2 and stay in the library. */
+  staying: number;
   quarantine: string;
 }
 

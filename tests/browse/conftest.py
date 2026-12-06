@@ -93,7 +93,7 @@ def selection(service: EditorService, listener: RecordingListener) -> int:
 def files_stay(service: EditorService, monkeypatch: pytest.MonkeyPatch) -> None:
     """Removals leave the files where they are and record nothing, so only the view changes."""
 
-    def take_out(view: CatalogView, entries: list[ObjectEntry]) -> list[Removal]:
+    def take_out(view: CatalogView, entries: tuple[ObjectEntry, ...]) -> list[Removal]:
         return []
 
     monkeypatch.setattr(service.removals, "take_out", take_out)

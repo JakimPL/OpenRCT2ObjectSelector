@@ -165,8 +165,12 @@ class UnknownParkError(SelectorError):
 class NotRemovableError(SelectorError):
     """Raised for objects that ship with OpenRCT2, or have a copy that does; the library keeps those."""
 
-    def __init__(self, name: str) -> None:
-        super().__init__(messages.NOT_REMOVABLE.format(name=name))
+    def __init__(self, names: tuple[str, ...]) -> None:
+        match names:
+            case (name,):
+                super().__init__(messages.NOT_REMOVABLE.format(name=name))
+            case _:
+                super().__init__(messages.NONE_REMOVABLE.format(count=len(names)))
 
 
 class OutsideObjectFolderError(SelectorError):

@@ -33,7 +33,7 @@ class TestSelectionScenario:
     def test_object_and_theme_decisions_are_kept_apart(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
         assert store.set_objects(selection, {"a": Decision.KEEP, "b": Decision.UNDECIDED}) == {"a": None, "b": None}
-        assert store.set_theme(selection, "theme", Decision.REJECT) is None
+        assert store.set_themes(selection, {"theme": Decision.REJECT}) == {"theme": None}
         assert store.set_objects(selection, {"b": None, "a": Decision.REJECT}) == {
             "b": Decision.UNDECIDED,
             "a": Decision.KEEP,
@@ -44,7 +44,7 @@ class TestSelectionScenario:
     def test_themes_take_only_keep_and_reject(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
         with pytest.raises(InvalidThemeDecisionError):
-            store.set_theme(selection, "theme", Decision.UNDECIDED)
+            store.set_themes(selection, {"theme": Decision.UNDECIDED})
 
     def test_deleting_a_selection_drops_its_decisions(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
@@ -56,10 +56,10 @@ class TestSelectionScenario:
     def test_theme_decisions_move_or_go_in_every_selection(self, store: DecisionStore) -> None:
         park = store.create("Park").identifier
         city = store.create("City").identifier
-        store.set_theme(park, "json:group", Decision.KEEP)
-        store.set_theme(city, "json:group", Decision.REJECT)
-        store.set_theme(city, "custom:theme", Decision.KEEP)
-        store.set_theme(city, "json:other", Decision.KEEP)
+        store.set_themes(park, {"json:group": Decision.KEEP})
+        store.set_themes(city, {"json:group": Decision.REJECT})
+        store.set_themes(city, {"custom:theme": Decision.KEEP})
+        store.set_themes(city, {"json:other": Decision.KEEP})
         store.move_theme_decisions("json:group", "custom:theme")
         assert store.theme_decisions(park) == {"custom:theme": Decision.KEEP}
         assert store.theme_decisions(city) == {"custom:theme": Decision.REJECT, "json:other": Decision.KEEP}
@@ -77,7 +77,7 @@ class TestSelectionScenario:
 
     def test_writing_to_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):
-            store.set_theme(42, "theme", Decision.KEEP)
+            store.set_themes(42, {"theme": Decision.KEEP})
 
 
 def test_threads_can_read_and_write_at_the_same_time(store: DecisionStore) -> None:
@@ -120,17 +120,17 @@ class TestRestoreScenario:
 
     def test_restoring_a_cleared_decision_expects_it_cleared(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
-        store.set_theme(selection, "theme", Decision.KEEP)
+        store.set_themes(selection, {"theme": Decision.KEEP})
         cleared = Reversal(restore=Decision.KEEP, expected=None)
-        assert store.restore_theme(selection, "theme", cleared).skipped == ("theme",)
-        store.set_theme(selection, "theme", None)
-        assert store.restore_theme(selection, "theme", cleared).restored == ("theme",)
+        assert store.restore_themes(selection, {"theme": cleared}).skipped == ("theme",)
+        store.set_themes(selection, {"theme": None})
+        assert store.restore_themes(selection, {"theme": cleared}).restored == ("theme",)
         assert store.theme_decisions(selection) == {"theme": Decision.KEEP}
 
     def test_themes_are_restored_only_to_keep_or_reject(self, store: DecisionStore) -> None:
         selection = store.create("Park").identifier
         with pytest.raises(InvalidThemeDecisionError):
-            store.restore_theme(selection, "theme", Reversal(restore=Decision.UNDECIDED, expected=None))
+            store.restore_themes(selection, {"theme": Reversal(restore=Decision.UNDECIDED, expected=None)})
 
     def test_restoring_into_a_missing_selection_fails(self, store: DecisionStore) -> None:
         with pytest.raises(UnknownSelectionError):

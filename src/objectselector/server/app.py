@@ -23,7 +23,7 @@ from objectselector.custom_palettes.mixing import base_color_adjustment, resolve
 from objectselector.custom_palettes.recipe import Adjustment, PaletteRecipe
 from objectselector.custom_palettes.ride_colors import RideColorTable
 from objectselector.custom_palettes.samples import SAMPLES, SampleGroup
-from objectselector.decisions.model import RestoreOutcome, Reversal
+from objectselector.decisions.model import RestoreOutcome
 from objectselector.desktop import reveal
 from objectselector.errors import (
     CustomPaletteExistsError,
@@ -72,6 +72,7 @@ from objectselector.server.schemas import (
     CustomThemeItem,
     CustomThemeName,
     DecisionBody,
+    DecisionsResult,
     ErrorBody,
     ExportBody,
     ExportResult,
@@ -85,6 +86,7 @@ from objectselector.server.schemas import (
     ObjectCard,
     ObjectDecisionBody,
     ObjectDecisionResult,
+    ObjectDecisionsBody,
     ObjectDetail,
     ObjectListParameters,
     Page,
@@ -107,6 +109,7 @@ from objectselector.server.schemas import (
     Summary,
     ThemeCard,
     ThemeDecisionResult,
+    ThemeDecisionsBody,
     ThemeDetail,
     ThemeListParameters,
 )
@@ -297,6 +300,12 @@ def objects_router(service: EditorService) -> APIRouter:
     def restore_objects(selection: int, body: ReversalsBody, client: EditorClient) -> RestoreOutcome:
         return service.restore_objects(selection, body.reversals, origin=client)
 
+    @router.post("/decisions")
+    def decide_objects(selection: int, body: ObjectDecisionsBody, client: EditorClient) -> DecisionsResult:
+        keys = service.view.widened(body.keys, all_colors=body.all_colors)
+        previous = service.decide_objects(selection, dict.fromkeys(keys, body.decision), origin=client)
+        return DecisionsResult(previous=previous)
+
     @router.put("/{key:path}/decision")
     def decide_object(selection: int, key: str, body: ObjectDecisionBody, client: EditorClient) -> ObjectDecisionResult:
         keys = service.view.widened([key], all_colors=body.all_colors)
@@ -335,14 +344,20 @@ def themes_router(service: EditorService) -> APIRouter:
 
     @router.put("/{key:path}/decision")
     def decide_theme(selection: int, key: str, body: DecisionBody, client: EditorClient) -> ThemeDecisionResult:
-        previous = service.decide_theme(selection, key, body.decision, origin=client)
+        previous = service.decide_themes(selection, {key: body.decision}, origin=client)
         snapshot = service.snapshot(selection)
         snapshot.view.theme(key)
-        return ThemeDecisionResult(theme=presenters.theme_card(snapshot.view, snapshot.state, key), previous=previous)
+        card = presenters.theme_card(snapshot.view, snapshot.state, key)
+        return ThemeDecisionResult(theme=card, previous=previous[key])
 
-    @router.post("/{key:path}/restore")
-    def restore_theme(selection: int, key: str, body: Reversal, client: EditorClient) -> RestoreOutcome:
-        return service.restore_theme(selection, key, body, origin=client)
+    @router.post("/decisions")
+    def decide_themes(selection: int, body: ThemeDecisionsBody, client: EditorClient) -> DecisionsResult:
+        previous = service.decide_themes(selection, dict.fromkeys(body.keys, body.decision), origin=client)
+        return DecisionsResult(previous=previous)
+
+    @router.post("/restore")
+    def restore_themes(selection: int, body: ReversalsBody, client: EditorClient) -> RestoreOutcome:
+        return service.restore_themes(selection, body.reversals, origin=client)
 
     @router.get("/{key:path}")
     def get_theme(selection: int, key: str) -> ThemeDetail:
@@ -494,15 +509,22 @@ def library_router(service: EditorService) -> APIRouter:
 
     @router.post("/removals")
     def remove_from_library(body: RemovalBody, client: EditorClient) -> RemovalResult:
+        quarantine = str(service.removals.quarantine_directory)
         if body.dry_run:
-            entries = service.removal_plan(body.key, body.scope)
-            objects = [RemovedObject(key=entry.key, name=entry.name) for entry in entries]
-            files = sum(len(entry.files) for entry in entries)
-        else:
-            removals = service.remove_from_library(body.key, body.scope, origin=client)
-            objects = [RemovedObject(key=removal.key, name=removal.name) for removal in removals]
-            files = sum(len(removal.files) for removal in removals)
-        return RemovalResult(objects=objects, files=files, quarantine=str(service.removals.quarantine_directory))
+            plan = service.removal_plan(body.keys, body.scope)
+            return RemovalResult(
+                objects=[RemovedObject(key=entry.key, name=entry.name) for entry in plan.entries],
+                files=sum(len(entry.files) for entry in plan.entries),
+                staying=plan.staying,
+                quarantine=quarantine,
+            )
+        outcome = service.remove_from_library(body.keys, body.scope, origin=client)
+        return RemovalResult(
+            objects=[RemovedObject(key=removal.key, name=removal.name) for removal in outcome.removals],
+            files=sum(len(removal.files) for removal in outcome.removals),
+            staying=outcome.staying,
+            quarantine=quarantine,
+        )
 
     return router
 

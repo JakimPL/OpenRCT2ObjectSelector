@@ -248,8 +248,29 @@ class ObjectDecisionBody(Schema):
     all_colors: bool
 
 
+class ObjectDecisionsBody(Schema):
+    """One decision for several objects at once; ``all_colors`` takes every color of each object's set."""
+
+    keys: list[str] = Field(min_length=1)
+    decision: Decision | None
+    all_colors: bool
+
+
+class ThemeDecisionsBody(Schema):
+    """One decision for several themes at once; ``None`` clears it."""
+
+    keys: list[str] = Field(min_length=1)
+    decision: Decision | None
+
+
+class DecisionsResult(Schema):
+    """The decisions a change replaced, so the editor can undo it."""
+
+    previous: dict[str, Decision | None]
+
+
 class ReversalsBody(Schema):
-    """Object decisions an undo puts back, each with the decision it expects to replace."""
+    """Decisions an undo puts back, each with the decision it expects to replace."""
 
     reversals: dict[str, Reversal]
 
@@ -501,9 +522,9 @@ class ErrorBody(Schema):
 
 
 class RemovalBody(Schema):
-    """A request to take objects out of the library; ``dry_run`` asks only what would go."""
+    """A request to take the objects of one or more cards out of the library; ``dry_run`` asks only what would go."""
 
-    key: str
+    keys: list[str] = Field(min_length=1)
     scope: RemovalScope
     dry_run: bool
 
@@ -514,8 +535,12 @@ class RemovedObject(Schema):
 
 
 class RemovalResult(Schema):
-    """What a removal takes out of the library, or would take with ``dry_run``, and where the files go."""
+    """What a removal takes out of the library, or would take with ``dry_run``, and where the files go.
+
+    ``staying`` counts the named objects that ship with OpenRCT2 and stay in the library.
+    """
 
     objects: list[RemovedObject]
     files: int
+    staying: int
     quarantine: str

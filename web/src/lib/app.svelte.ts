@@ -40,7 +40,7 @@ export interface StatusNote {
 
 /** A removal waiting for the person to confirm it, with what it would take out of the library. */
 export interface PendingRemoval {
-  key: string;
+  keys: string[];
   scope: RemovalScope;
   plan: RemovalResult;
 }
@@ -205,9 +205,9 @@ class AppState {
   }
 
   /** Asks what a removal would take out of the library, then opens the confirmation for it. */
-  async requestRemoval(key: string, scope: RemovalScope): Promise<void> {
+  async requestRemoval(keys: string[], scope: RemovalScope): Promise<void> {
     await this.guard(async () => {
-      this.removal = { key, scope, plan: await api.removeFromLibrary(key, scope, true) };
+      this.removal = { keys, scope, plan: await api.removeFromLibrary(keys, scope, true) };
     });
   }
 
@@ -215,7 +215,7 @@ class AppState {
   async confirmRemoval(): Promise<void> {
     const pending = this.removal;
     if (pending === null) return;
-    const result = await api.removeFromLibrary(pending.key, pending.scope, false);
+    const result = await api.removeFromLibrary(pending.keys, pending.scope, false);
     this.removal = null;
     this.forget(result.objects.map((item) => item.key));
     this.showToast({ message: text.removedNotice(result.objects.length), undo: null });

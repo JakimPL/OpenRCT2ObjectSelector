@@ -115,11 +115,32 @@ class TestEditorScenario:
     def test_theme_decisions_can_be_undone(self, client: TestClient) -> None:
         url = f"/api/selections/1/themes/{path_key(THEME)}"
         decided = client.put(f"{url}/decision", json={"decision": "keep"}).json()
-        undo = {"restore": decided["previous"], "expected": "keep"}
-        assert client.post(f"{url}/restore", json=undo).json() == {"restored": [THEME], "skipped": []}
+        undo = {"reversals": {THEME: {"restore": decided["previous"], "expected": "keep"}}}
+        restore = "/api/selections/1/themes/restore"
+        assert client.post(restore, json=undo).json() == {"restored": [THEME], "skipped": []}
         assert client.get(url).json()["theme"]["decision"] is None
-        later = {"restore": "undecided", "expected": None}
-        assert client.post(f"{url}/restore", json=later).status_code == 422
+        later = {"reversals": {THEME: {"restore": "undecided", "expected": None}}}
+        assert client.post(restore, json=later).status_code == 422
+
+    def test_several_objects_are_decided_at_once(self, client: TestClient) -> None:
+        url = "/api/selections/1/objects/decisions"
+        result = client.post(url, json={"keys": [TREE, FENCE], "decision": "reject", "all_colors": False}).json()
+        assert result == {"previous": {TREE: None, FENCE: None}}
+        for key in (TREE, FENCE):
+            assert client.get(f"/api/selections/1/objects/{path_key(key)}").json()["own"] == "reject"
+        again = client.post(url, json={"keys": [TREE, FENCE], "decision": None, "all_colors": True}).json()
+        assert again == {"previous": {TREE: "reject", FENCE: "reject"}}
+        assert client.post(url, json={"keys": [], "decision": "keep", "all_colors": False}).status_code == 422
+        missing = {"keys": [TREE, "json:missing"], "decision": "keep", "all_colors": False}
+        assert client.post(url, json=missing).status_code == 404
+        assert client.get(f"/api/selections/1/objects/{path_key(TREE)}").json()["own"] is None
+
+    def test_several_themes_are_decided_at_once(self, client: TestClient) -> None:
+        url = "/api/selections/1/themes/decisions"
+        assert client.post(url, json={"keys": [THEME], "decision": "keep"}).json() == {"previous": {THEME: None}}
+        assert client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()["theme"]["decision"] == "keep"
+        assert client.post(url, json={"keys": [THEME], "decision": "undecided"}).status_code == 422
+        assert client.post(url, json={"keys": ["json:missing"], "decision": "keep"}).status_code == 404
 
     def test_changes_need_to_name_their_editor_page(self, client: TestClient) -> None:
         response = client.post("/api/selections", json={"name": "City"}, headers={CLIENT_HEADER: ""})
@@ -233,9 +254,9 @@ class TestEditorScenario:
     ) -> None:
         card = client.get("/api/selections/1/objects", params={"listing": "scenery_wall"}).json()["items"][0]
         assert (card["key"], card["removable"]) == (FENCE, True)
-        body = {"key": FENCE, "scope": "object", "dry_run": True}
+        body = {"keys": [FENCE], "scope": "object", "dry_run": True}
         plan = client.post("/api/library/removals", json=body).json()
-        assert (plan["objects"], plan["files"]) == ([{"key": FENCE, "name": "Fence"}], 1)
+        assert (plan["objects"], plan["files"], plan["staying"]) == ([{"key": FENCE, "name": "Fence"}], 1, 0)
         assert plan["quarantine"] == str(settings.openrct2.quarantine_directory)
         fence = settings.openrct2.object_directory / "fence.parkobj"
         assert fence.exists()
@@ -250,17 +271,27 @@ class TestEditorScenario:
     def test_a_built_in_theme_gives_up_only_its_custom_objects(self, client: TestClient, settings: Settings) -> None:
         theme = client.get("/api/selections/1/themes").json()["items"][0]
         assert (theme["removable"], theme["custom_members"]) == (False, 2)
-        alone = {"key": THEME, "scope": "object", "dry_run": False}
+        alone = {"keys": [THEME], "scope": "object", "dry_run": False}
         assert client.post("/api/library/removals", json=alone).status_code == 422
         with_objects = alone | {"scope": "theme_and_objects"}
         removed = client.post("/api/library/removals", json=with_objects).json()
         assert sorted(item["key"] for item in removed["objects"]) == sorted([TREE, FENCE])
+        assert removed["staying"] == 1
         left = client.get(f"/api/selections/1/themes/{path_key(THEME)}").json()
         assert (left["theme"]["members"], left["members"]) == (0, [])
         assert sorted(path.name for path in settings.openrct2.quarantine_directory.iterdir()) == [
             "TREE1.DAT",
             "fence.parkobj",
         ]
+
+    def test_several_cards_leave_the_library_together(self, client: TestClient, library: LibraryStore) -> None:
+        body = {"keys": [TREE, FENCE, THEME], "scope": "object", "dry_run": True}
+        plan = client.post("/api/library/removals", json=body).json()
+        assert ([item["key"] for item in plan["objects"]], plan["staying"]) == ([TREE, FENCE], 1)
+        removed = client.post("/api/library/removals", json=body | {"dry_run": False}).json()
+        assert removed == plan
+        assert sorted(removal.key for removal in library.removals()) == sorted([TREE, FENCE])
+        assert client.post("/api/library/removals", json=body | {"keys": []}).status_code == 422
 
     def test_web_page_is_served(self, client: TestClient) -> None:
         assert "editor" in client.get("/").text

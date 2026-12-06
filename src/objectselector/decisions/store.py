@@ -218,10 +218,11 @@ class DecisionStore:
         return self._apply(OBJECT_TABLE, selection, changes)
 
     @one_at_a_time
-    def set_theme(self, selection: int, key: str, decision: Decision | None) -> Decision | None:
-        if decision is not None and decision not in THEME_DECISIONS:
-            raise InvalidThemeDecisionError(decision)
-        return self._apply(THEME_TABLE, selection, {key: decision})[key]
+    def set_themes(self, selection: int, changes: dict[str, Decision | None]) -> dict[str, Decision | None]:
+        for decision in changes.values():
+            if decision is not None and decision not in THEME_DECISIONS:
+                raise InvalidThemeDecisionError(decision)
+        return self._apply(THEME_TABLE, selection, changes)
 
     @one_at_a_time
     def _restore(self, table: str, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
@@ -237,7 +238,8 @@ class DecisionStore:
         return self._restore(OBJECT_TABLE, selection, reversals)
 
     @one_at_a_time
-    def restore_theme(self, selection: int, key: str, reversal: Reversal) -> RestoreOutcome:
-        if reversal.restore is not None and reversal.restore not in THEME_DECISIONS:
-            raise InvalidThemeDecisionError(reversal.restore)
-        return self._restore(THEME_TABLE, selection, {key: reversal})
+    def restore_themes(self, selection: int, reversals: dict[str, Reversal]) -> RestoreOutcome:
+        for reversal in reversals.values():
+            if reversal.restore is not None and reversal.restore not in THEME_DECISIONS:
+                raise InvalidThemeDecisionError(reversal.restore)
+        return self._restore(THEME_TABLE, selection, reversals)

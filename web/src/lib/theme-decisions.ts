@@ -23,7 +23,7 @@ export async function saveThemeDecision(
   const saved = await app.save(async () => {
     const result = await api.decideTheme(selection, theme.key, next);
     app.notify(themeMessage(theme.name, next), () =>
-      api.restoreTheme(selection, theme.key, { restore: result.previous, expected: next }),
+      api.restoreThemes(selection, { [theme.key]: { restore: result.previous, expected: next } }),
     );
   });
   app.changed();

@@ -54,7 +54,7 @@ class TestThemeTabScenario:
         (openrct2.landscape_directory / "Empty.park").write_bytes(write_park(container))
         key = service.yours.themes.create("Village", origin=EDITOR).key
         service.yours.themes.change(key, [TOWER], wanted=True, all_colors=False, origin=EDITOR)
-        service.decide_theme(selection, key, Decision.KEEP, origin=EDITOR)
+        service.decide_themes(selection, {key: Decision.KEEP}, origin=EDITOR)
         options = InjectionOptions(
             new_rides=NewRides.AVAILABLE,
             unused_undecided=UnusedUndecided.KEEP,

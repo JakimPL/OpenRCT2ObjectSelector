@@ -3,6 +3,7 @@ import type {
   CombineResult,
   CustomThemeItem,
   Decision,
+  DecisionsResult,
   ExportRequest,
   ExportResult,
   ExportSettings,
@@ -120,20 +121,30 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ reversals }),
     }),
-  restoreTheme: (selection: number, key: string, reversal: Reversal<ThemeDecision>) =>
-    request<RestoreOutcome>(`${base(selection)}/themes/${encodeKey(key)}/restore`, {
+  decideObjects: (selection: number, keys: string[], decision: Decision | null, allColors: boolean) =>
+    request<DecisionsResult>(`${base(selection)}/objects/decisions`, {
       method: "POST",
-      body: JSON.stringify(reversal),
+      body: JSON.stringify({ keys, decision, all_colors: allColors }),
+    }),
+  restoreThemes: (selection: number, reversals: Record<string, Reversal<ThemeDecision>>) =>
+    request<RestoreOutcome>(`${base(selection)}/themes/restore`, {
+      method: "POST",
+      body: JSON.stringify({ reversals }),
+    }),
+  decideThemes: (selection: number, keys: string[], decision: ThemeDecision | null) =>
+    request<DecisionsResult>(`${base(selection)}/themes/decisions`, {
+      method: "POST",
+      body: JSON.stringify({ keys, decision }),
     }),
   decideTheme: (selection: number, key: string, decision: ThemeDecision | null) =>
     request<ThemeDecisionResult>(`${base(selection)}/themes/${encodeKey(key)}/decision`, {
       method: "PUT",
       body: JSON.stringify({ decision }),
     }),
-  removeFromLibrary: (key: string, scope: RemovalScope, dryRun: boolean) =>
+  removeFromLibrary: (keys: string[], scope: RemovalScope, dryRun: boolean) =>
     request<RemovalResult>("/api/library/removals", {
       method: "POST",
-      body: JSON.stringify({ key, scope, dry_run: dryRun }),
+      body: JSON.stringify({ keys, scope, dry_run: dryRun }),
     }),
   rideFacets: () => request<RideFacets>("/api/rides"),
   exportSettings: (selection: number) => request<ExportSettings | null>(`${base(selection)}/export/settings`),
