@@ -6,7 +6,7 @@ from objectselector.graphics.gx import GxArchive
 from objectselector.graphics.sprite import Sprite
 from objectselector.interface.codepoints import glyph_offsets
 
-GLYPHS_PER_STYLE: Final = 341
+MINIMUM_GLYPHS_PER_STYLE: Final = 341
 FILL_INDEX: Final = 1
 
 
@@ -44,9 +44,14 @@ class Glyph:
     advance: int
 
 
+def glyphs_per_style(archive: GxArchive) -> int:
+    """The size of one style's glyph block; it grows when a game release adds characters to its font."""
+    return len(archive) // STYLE_BLOCK_COUNT
+
+
 def has_font_layout(archive: GxArchive) -> bool:
-    """Tells whether the archive holds the glyph blocks of every font style."""
-    return len(archive) >= STYLE_BLOCK_COUNT * GLYPHS_PER_STYLE
+    """Tells whether the archive splits into equal glyph blocks, one per font style, that hold every mapped glyph."""
+    return len(archive) % STYLE_BLOCK_COUNT == 0 and glyphs_per_style(archive) >= MINIMUM_GLYPHS_PER_STYLE
 
 
 def fill_runs(sprite: Sprite) -> tuple[PixelRun, ...]:
@@ -73,7 +78,7 @@ def glyph_advance(sprite: Sprite) -> int:
 
 def read_glyphs(archive: GxArchive, style: FontStyle) -> list[Glyph]:
     """Reads one style of the game font as drawable glyphs, one per supported character."""
-    first = style.block * GLYPHS_PER_STYLE
+    first = style.block * glyphs_per_style(archive)
     glyphs: list[Glyph] = []
     for codepoint, offset in sorted(glyph_offsets().items()):
         sprite = archive.sprite(first + offset)
